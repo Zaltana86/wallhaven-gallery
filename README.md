@@ -102,11 +102,12 @@ config.json 不用改，照样跑。
 
 ```
 config.example.json        配置模板（带 # 注释；分发包里另有干净的 config.json）
-src/wallhaven/             壁纸：爬虫 / 本地服务 / 索引 / 登录 / 打包脚本
+src/wallhaven/             运行时代码：爬虫 / 本地服务 / 索引 / 登录
 src/wallhaven/common/jsonc.py   剥 JSON 注释的小模块（读配置 + 打包出干净版都用它）
 src/danbooru/              danbooru 抓取
 src/bilibili/              B 站评论抓取
 src/HANDOFF.md             开发交接与踩坑记录
+tools/                     构建脚本，不进包：build_dist.py（打 zip）、build_manual.py（出说明书）
 dist/                      打出来的分发包（不入库）
 wallpaper/                 下载结果（按 out_root，不入库）
 ```
@@ -114,11 +115,14 @@ wallpaper/                 下载结果（按 out_root，不入库）
 ## 打包分发（维护者）
 
 ```powershell
-python src\wallhaven\build_manual.py      # 生成 使用说明.md / _manual.html
+python tools\build_manual.py      # 生成 使用说明.md / _manual.html
 # 用 Chrome 打印 _manual.html -> 使用说明.pdf
-python src\wallhaven\make_dist.py --portable   # 内置 Python，解压即用
-python src\wallhaven\make_dist.py              # 轻量版（对方自备 Python）
+python tools\build_dist.py --portable   # 内置 Python，解压即用
+python tools\build_dist.py              # 轻量版（对方自备 Python）
 ```
+
+构建脚本放在 `tools/` 而不是 `src/`：`src/` 下的东西会被原样复制进发布包，
+`tools/` 只用来产出发布包。判据就一条 —— **这个文件会不会被复制进包**。
 
 便携运行时从本机 `.venv/pyvenv.cfg` 的 `home=` 自动推断，也可以用环境变量 `WDLD_RUNTIME` 指定。
 
@@ -141,5 +145,5 @@ python src\wallhaven\make_dist.py              # 轻量版（对方自备 Python
 |---|---|
 | `src/wallhaven/common/jsonc.py` | 一百来行剥 JSON 注释（`#` / `//` / `/* */`），字符串里的符号不误伤，比引 json5 轻 |
 | `src/wallhaven/build_index.py` | 把目录树压成「分类 → 分级 → 比例 → 分辨率」四级菜单的建模方式；纯 CSS 多列瀑布流排版，不写 JS 算位置 |
-| `src/wallhaven/make_dist.py` | 免安装分发包：内置 python-build-standalone 当运行时，不走 PyInstaller，没有打包器特征，42 MB 压到 16 MB |
+| `tools/build_dist.py` | 免安装分发包：内置 python-build-standalone 当运行时，不走 PyInstaller，没有打包器特征，42 MB 压到 16 MB |
 | `src/wallhaven/wall_serve.py` | 本地 `127.0.0.1` 服务 + Chrome `--app` 无边框窗口当客户端，窗口关掉进程就退，不用 Electron |

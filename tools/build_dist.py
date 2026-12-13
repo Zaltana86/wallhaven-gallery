@@ -1,8 +1,11 @@
 """打可分发包：把脚本、依赖清单、配置、一键脚本攒成一个 zip。
 
-    python make_dist.py                # 轻量包（对方要自己装 Python 3.10+）
-    python make_dist.py --portable     # 自带精简 Python 运行时，解压即用
-    python make_dist.py --no-zip       # 只生成目录
+    python tools/build_dist.py                # 轻量包（对方要自己装 Python 3.10+）
+    python tools/build_dist.py --portable     # 自带精简 Python 运行时，解压即用
+    python tools/build_dist.py --no-zip       # 只生成目录
+
+放在 tools/ 而不是 src/ 的原因：src/ 下的东西会被原样复制进包，构建脚本不该进去。
+所以这里没有任何「排除我自己」的黑名单 —— copy_tree(SRC/"wallhaven") 天然不含本文件。
 
 包里放两份配置：
     config.json          生效文件，纯合法 JSON、没有注释（改它）
@@ -30,15 +33,15 @@ from pathlib import Path
 VERSION = "0.4.8"
 NAME = "wallhaven-dl"
 
-# 脚本在 src/wallhaven/ 里，项目根是上两级；所有路径都相对它算，换机器不用改
-ROOT = Path(__file__).resolve().parents[2]
+# 脚本在 tools/ 里，项目根是上一级；所有路径都相对它算，换机器不用改
+ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 DIST = ROOT / "dist"
 MANUAL_DIR = ROOT
 MANUALS = ("使用说明.pdf", "使用说明.md")
 
-# 打配置用的工具和运行时共用：把带 # 注释的模板转成纯合法 JSON
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# 剥注释的实现在运行时代码里（读配置和打包出干净版共用同一套扫描逻辑）
+sys.path.insert(0, str(SRC / "wallhaven"))
 from common.jsonc import to_plain  # noqa: E402
 
 
@@ -82,10 +85,9 @@ RUNTIME_TRIM_GLOBS = [
 # 目录级排除（任意层级命中就跳过）
 SKIP_DIRS = {".wallhaven_profile", "__pycache__", "wallpaper", "pics", "_thumbs",
              "_videos", ".venv", ".idea", "node_modules"}
-# 文件名级排除（含打包脚本本身：它们和代码放在一起，但不该进包）
+# 文件级排除：这些是「本机运行状态」，不是代码
 SKIP_FILES = {"apikey.txt", "auth.json", ".downloaded.txt", ".screen.txt",
-              "purity_cache.json", "app_state.json",
-              "make_dist.py", "build_manual.py"}
+              "purity_cache.json", "app_state.json"}
 SKIP_SUFFIXES = {".log", ".pyc", ".pyo", ".csv"}
 
 REQUIREMENTS = """\
@@ -245,7 +247,7 @@ def bundle_manuals(out: Path) -> None:
         shutil.copy2(src, out / name)
     if missing:
         print("警告：说明书缺失，包里没有：" + "、".join(missing)
-              + "\n  先跑 build_manual.py 生成 使用说明.md / 使用说明.pdf")
+              + "\n  先跑 python tools/build_manual.py 生成 使用说明.md / 使用说明.pdf")
 
 
 def bundle_runtime(out: Path) -> Path:
@@ -324,7 +326,7 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
 
     scrub_credentials(out / "wallhaven" / "wallhaven_login.py")
 
-    # 3) 依赖与说明书（使用说明.pdf / 使用说明.md，由 build_manual.py 生成）
+    # 3) 依赖与说明书（使用说明.pdf / 使用说明.md，由 tools/build_manual.py 生成）
     write(out / "requirements.txt", REQUIREMENTS)
     bundle_manuals(out)
     write(out / "LICENSE.txt", LICENSE_TXT)

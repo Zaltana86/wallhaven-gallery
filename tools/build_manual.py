@@ -1,8 +1,14 @@
 """生成中文使用说明（HTML → 交给 Chrome 打印成 PDF）。
 
+    python tools/build_manual.py     # 写 _manual.html 和 使用说明.md
+    # 再用 Chrome 打印 _manual.html -> 使用说明.pdf
+
 刻意写得短：只讲「下载 / 参数 / 补 cookie / 常见问题」。
 页面上的按钮、面板这些一看就懂的东西不写进说明书。
 图片按 1000px 宽转 JPEG 再内嵌 base64，离线可渲染。
+
+本文件放在 tools/ 而不是 src/：src/ 下的东西会被 build_dist.py 原样复制进包，
+说明书生成器不该跟着发出去。
 """
 import base64
 import io
@@ -10,8 +16,8 @@ from pathlib import Path
 
 from PIL import Image
 
-# 脚本在 src/wallhaven/，产物写到项目根目录
-WS = Path(__file__).resolve().parents[2]
+# 脚本在 tools/，产物写到项目根目录
+WS = Path(__file__).resolve().parents[1]
 OUT_HTML = WS / "_manual.html"
 OUT_PDF = WS / "使用说明.pdf"
 

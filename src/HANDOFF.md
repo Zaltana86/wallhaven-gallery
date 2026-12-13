@@ -5,8 +5,8 @@
 
 > 2026-12-13 结构调整：仓库根目录改名 **spider**（原 `test`），`src/test/` 这层去掉，
 > 现在是 `src/wallhaven|danbooru|bilibili`；`common/` 挪到了 `src/wallhaven/common/`。
-> 打包脚本 `make_dist.py` 和说明书脚本 `build_manual.py` 放在 `src/wallhaven/` 里，
-> 项目根 = `Path(__file__).parents[2]`；便携运行时从 `.venv/pyvenv.cfg` 的 `home=` 推出来
+> **构建脚本移到 `tools/`**（不进包）：`build_dist.py` 打包、`build_manual.py` 出说明书，
+> 项目根 = `Path(__file__).parents[1]`；便携运行时从 `.venv/pyvenv.cfg` 的 `home=` 推出来
 > （不再写死某个用户目录），也可用 `WDLD_RUNTIME` 覆盖。
 
 ```
@@ -15,10 +15,11 @@ src/
 │  ├─ wallpaper.py     主爬虫
 │  ├─ wallhaven_login.py  浏览器登录 + 抓 API Key
 │  ├─ wall_serve.py    本地看图服务（设壁纸 / 收藏 / 轮放 / 删图）
-│  ├─ build_index.py   索引页（单下拉三级筛选）
-│  ├─ make_dist.py     打包脚本（分发包）
-│  ├─ build_manual.py  生成使用说明（PDF/MD）
+│  ├─ build_index.py   索引页（分类 → 分级 → 比例 → 分辨率 四级筛选）
 │  ├─ reorganize.py    存量重排
+│  ├─ reclassify_purity.py  老图补分级目录
+│  ├─ set_slideshow.ps1  轮放用的幻灯片脚本
+│  ├─ common/          公用件：jsonc（剥 JSON 注释）/ cdp / gallery
 │  ├─ apikey.txt       API Key（自动生成，不入库）
 │  ├─ auth.json        登录态 cookie（自动生成，不入库）
 │  ├─ .downloaded.txt  去重库
@@ -31,6 +32,10 @@ src/
 ├─ bilibili/           视频评论（B站）
 │  └─ bili_comments.py 主爬虫
 └─ HANDOFF.md          本文件
+
+tools/                 构建脚本，不进包（src/ 下的东西会被原样复制进 zip）
+├─ build_dist.py       打分发包（轻量版 / --portable 免安装版）
+└─ build_manual.py     生成 使用说明.md / _manual.html
 ```
 
 索引页**每个分类目录各一份，只收自己目录的图**：
@@ -585,7 +590,7 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
   - `config.json` —— **纯合法 JSON、零注释**，用户拿记事本直接改。标准 JSON（RFC 8259）不允许注释，
     带 `#` 的文件丢给 VS Code / IDEA / 在线校验器会满屏红，报错还是
     `JSONDecodeError: Expecting property name enclosed in double quotes`（不提“注释”两个字，
-    用户只会以为文件坏了）。所以**发给别人的那份必须是干净的**：`make_dist.py` 用
+    用户只会以为文件坏了）。所以**发给别人的那份必须是干净的**：`build_dist.py` 用
     `common.jsonc.to_plain()` 从模板现生成，**绝不用仓库根那份 config.json**（含账号密码）。
   - `config.example.json` —— 带 `#` 注释的参考版，看懂字段用。49 行注释把 query 语法、
     purity/categories 编码、proxy 三种填法、账号字段都写清了。
@@ -597,7 +602,7 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
   `username` / `password` / `email` 是给 `wallhaven_login.py` 用的：`load_credentials()`
   读同一个文件，填了就不用在浏览器里手输；`load_user_config()` 对这三个键不报警。
   登录脚本还会读 `proxy`，显式地址会通过 `CDP(proxy=...)` 传给 Chrome（`--proxy-server`）。
-- **打包脚本**：`<项目根>\src\wallhaven\make_dist.py`
+- **打包脚本**：`<项目根>\tools\build_dist.py`
   - `--portable` → `dist/wallhaven-dl-0.4.8-portable.zip`（**内置精简 CPython 3.10**，对方不用装 Python）
   - 不带参数 → `dist/wallhaven-dl-0.4.8.zip`（0.5 MB，对方要自己装 Python）
   - **包里只有 3 个 .cmd**：`run-login.cmd`（登录取 token）、`run-serve.cmd`（看图/设壁纸/收藏）、
@@ -605,10 +610,12 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
     `run-index.cmd` 已删（下载结尾会自动重建索引，用户不用点）、`run-purity.cmd` 删、
     `run-danbooru.cmd` 连同 danbooru 代码一起删（要代理、要另配 tag，小白用不上）。
   - 依赖也砍到 `pillow / requests / websocket-client`（gallery-dl 只为 danbooru 存在，已移出）。
-  刻意排除 `apikey.txt` / `auth.json` / `.wallhaven_profile/` / `.downloaded.txt` / `*.log` / 图片。
-- **说明书**：`<项目根>\src\wallhaven\build_manual.py` 生成 `使用说明.pdf`（A4 **3 页**）
-  与 `使用说明.md`，`make_dist.py` 把两份拷进包根目录。版本号在
-  `build_manual.py:VER` 与 `make_dist.py:VERSION` 两处，改包版本时一起改。
+  刻意排除 `apikey.txt` / `auth.json` / `.*_profile/`（浏览器 profile，几十~上百 MB，还带本机登录态）
+  / `.downloaded.txt` / `*.log` / 图片。**构建脚本不用再手写了**：它们已经在 `tools/`，
+  `copy_tree(SRC/"wallhaven")` 天然复制不到，`SKIP_FILES` 里原来那两行黑名单已删。
+- **说明书**：`<项目根>\tools\build_manual.py` 生成 `使用说明.pdf`（A4 **3 页**）
+  与 `使用说明.md`，`build_dist.py` 把两份拷进包根目录。版本号在
+  `build_manual.py:VER` 与 `build_dist.py:VERSION` 两处，改包版本时一起改。
   结构（面向完全不懂代码的人）：三步开始 → **登录并获取 Token（重点，含 4 条排错）** →
   **配置 config.json（关键词语法 / 代理 / 账号）** → 看图/收藏/轮放 → 再抓新图 → 常见问题 → 卸载。
   参数表和目录树删了；代理那段给了 auto / 显式地址 / 直连三种写法和常见端口（7890 / 7897 / 10809）。

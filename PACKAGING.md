@@ -10,8 +10,10 @@
 - `danbooru/fetch.py` 支持同目录 `config.json` 覆盖 `tags / count / images_only / proxy / out_root /
   passes / retries / sleep_request`。
 - 两份 JSON 都按 `utf-8-sig` 读 —— Windows 记事本和 `Set-Content` 默认带 BOM，不兼容就白给。
-- 打包脚本 `<项目根>\src\wallhaven\make_dist.py`，产物在 `dist/wallhaven-dl-<ver>.zip`。
-- **配置在包里是两份**（v0.4.8 起）：`config.json` 是纯合法 JSON、零注释（`make_dist.py`
+- 打包脚本 `<项目根>\tools\build_dist.py`，产物在 `dist/wallhaven-dl-<ver>.zip`。
+  构建脚本一律放 `tools/`：`src/` 下的东西会被原样复制进包，放里面就只能靠 `SKIP_FILES`
+  手写黑名单把自己排除掉（v0.4.8 之前就是这样，现在不需要了）。
+- **配置在包里是两份**（v0.4.8 起）：`config.json` 是纯合法 JSON、零注释（`build_dist.py`
   用 `common/jsonc.py` 的 `to_plain()` 从模板现生成，不用仓库根那份含账号密码的），
   `config.example.json` 是带 `#` 注释的参考版。理由见下面「配置为什么不能带注释」。
 
@@ -33,9 +35,9 @@ wallhaven-dl-0.3.1-portable/
   LICENSE.txt  requirements.txt
 ```
 
-说明书由 `<项目根>\src\wallhaven\build_manual.py` 生成：一份 HTML（内嵌缩放后的截图），
+说明书由 `<项目根>\tools\build_manual.py` 生成：一份 HTML（内嵌缩放后的截图），
 再让 Chrome `--print-to-pdf` 打出 A4 PDF；同时写出一份等价的 Markdown。改文案只需要改这个脚本，
-`make_dist.py` 会把两个文件拷进包里（顺带 `VERSION` 与说明书里的版本号要一致）。
+`build_dist.py` 会把两个文件拷进包里（顺带 `VERSION` 与说明书里的版本号要一致）。
 
 做法：拿 **python-build-standalone**（uv 管理的那种 CPython）当运行时塞进包里，不是一个 venv：
 
@@ -61,8 +63,8 @@ wallhaven-dl-0.3.1-portable/
 构建命令：
 
 ```
-python <项目根>\src\wallhaven\make_dist.py --portable    # 免安装版（17.0 MB）
-python <项目根>\src\wallhaven\make_dist.py               # 轻量版（0.6 MB，要装 Python）
+python <项目根>\tools\build_dist.py --portable    # 免安装版（17.0 MB）
+python <项目根>\tools\build_dist.py               # 轻量版（0.6 MB，要装 Python）
 ```
 
 运行时来源默认是 `%APPDATA%\uv\python\cpython-3.10.22-windows-x86_64-none`，
@@ -92,8 +94,8 @@ wallhaven-dl-0.3.1/
 ```
 
 - 前提：对方装 Python 3.10+（勾选 Add to PATH）。
-- 打包命令：`python <项目根>\src\wallhaven\make_dist.py`
-- 升级：改 `make_dist.py` 里的 `VERSION`，重新打包；对方覆盖同名文件即可（配置和图片都在自己的目录里）。
+- 打包命令：`python <项目根>\tools\build_dist.py`
+- 升级：改 `build_dist.py` 里的 `VERSION`，重新打包；对方覆盖同名文件即可（配置和图片都在自己的目录里）。
 - 适合：会解压、会双击 bat 的人（大多数非程序员够用）。
 
 **不打包的东西**（脚本里已按名字/后缀排除）：`apikey.txt`、`auth.json`、`.wallhaven_profile/`
@@ -219,11 +221,11 @@ C 等要发到 GitHub 长期维护再说；D 等要定时/多机跑再说。
 
 ## 说明书（中文 PDF）
 
-`<项目根>\src\wallhaven\build_manual.py` 生成 `_manual.html`（含缩放后的截图），再用
+`<项目根>\tools\build_manual.py` 生成 `_manual.html`（含缩放后的截图），再用
 Chrome `--print-to-pdf` 出 A4 八页 PDF，同时写一份等价的 `使用说明.md`。两份都会被
-`make_dist.py` 拷进包根目录，文件名是中文的 `使用说明.pdf` / `使用说明.md`。
+`build_dist.py` 拷进包根目录，文件名是中文的 `使用说明.pdf` / `使用说明.md`。
 
-- 版本号两处要一起改：`build_manual.py` 的 `VER`、`make_dist.py` 的 `VERSION`。
+- 版本号两处要一起改：`build_manual.py` 的 `VER`、`build_dist.py` 的 `VERSION`。
 - 截图来自工作目录的 `menu_ok.png`（筛选菜单）与 `lightbox.png`（看大图），按 1000px 宽转 JPEG
   再 base64 内嵌，所以 PDF 离线可看，约 700 KB。
 - **中文文件名的坑**：zip 里是 UTF-8 名字，Win10 自带解压 / 7-Zip / Bandizip / WinRAR 都正常；
