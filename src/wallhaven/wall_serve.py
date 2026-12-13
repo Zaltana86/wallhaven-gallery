@@ -468,6 +468,24 @@ class Handler(SimpleHTTPRequestHandler):
                 APP["favorites"] = [f for f in APP["favorites"] if f["href"] != rel]
                 if len(APP["favorites"]) != before:
                     save_state()
+
+                # 轮放正在跑：列表变了就得让 Windows 也知道，否则它还在转这张已经删掉的图。
+                # drop_from_slideshow 只删了目录里的副本，播放列表还是旧的，必须整套重新应用。
+                note = ""
+                if APP["running"]:
+                    rest = [f["href"] for f in APP["favorites"]]
+                    left = sync_slideshow(rest)
+                    if left:
+                        _ok, out = _run_ps(
+                            ["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(APP["interval"])])
+                        note = f"  轮放剩 {left} 张"
+                        print(f"[Windows 轮放] 移出已删的图，剩 {left} 张 -> {out}", flush=True)
+                    else:
+                        # 收藏被删空了：没东西可转，账上标成停止，别留一个指向空目录的幻灯片
+                        APP["running"] = False
+                        save_state()
+                        note = "  收藏已空，轮放停止"
+                        print("[Windows 轮放] 收藏已空，轮放停止", flush=True)
                 stats = {}
                 with INDEX_LOCK:
                     try:
@@ -475,9 +493,10 @@ class Handler(SimpleHTTPRequestHandler):
                     except Exception as exc:          # noqa: BLE001
                         print("索引重建失败：", exc, flush=True)
                 print(f"[删除] {rel}  {size / 1048576:.1f} MB  "
-                      f"轮放副本 {links} 张  索引剩 {stats.get('images')} 张", flush=True)
+                      f"轮放副本 {links} 张  索引剩 {stats.get('images')} 张{note}", flush=True)
                 return self._json({"ok": True, "deleted": rel, "images": stats.get("images"),
-                                   "favorites": APP["favorites"]})
+                                   "favorites": APP["favorites"],
+                                   "slideshow": slideshow_status()})
             if path == "/api/reveal":
                 img = safe_image(data.get("path", ""))
                 subprocess.Popen(["explorer", "/select,", str(img)])
