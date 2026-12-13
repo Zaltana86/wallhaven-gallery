@@ -1,0 +1,1619 @@
+#!/usr/bin/env python3
+"""生成图片索引页：一个按钮，点开是「分类 → 比例 → 分辨率」的向右弹出菜单。
+
+默认输出：wallhaven/wallpaper/wall.html（只收该目录下的图，433 张）
+
+用法：
+    python build_index.py                     # 默认：只扫 Config.index_root
+    python build_index.py "目录" -o 路径        # 指定范围 / 输出
+    python build_index.py "目录" --each         # 目录下每个分类各生成一份 wall.html
+
+交互：
+    * 点行右侧的 ›   → 子项在右侧弹出（再点更深的还会继续往右弹）
+    * 点行里的文字   → 选中这一级过滤
+    * 每次展开 / 选中都会写一条浏览器历史，按后退就是退回上一层（不是直接回主层级）
+"""
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from string import Template
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wallpaper as W  # noqa: E402
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+# _slideshow 是 wall_serve.py 给 Windows 幻灯片放映准备的硬链接目录（轮放列表的副本），
+# 不跳过的话它会作为第 6 个分类混进索引，轮放里有几张就多几张重复图。
+SKIP_DIRS = {"_thumbs", "_videos", "_slideshow", "node_modules", "__pycache__"}
+DIM_RE = re.compile(r"_(\d{3,5})x(\d{3,5})\.[a-z0-9]+$", re.I)
+RES_ORDER = ("sub_1080p", "1080p", "1440p", "4K", "4K_plus", "unknown")
+NOISE_PARTS = {"pics", "wallpaper"}
+
+# 分级目录名（全年龄 / 擦边 / NSFW…）。这些也是「电脑生成的中间层」，
+# 往上找分类时要越过它们；同时要在建树时单独成一层。
+# 名字来自 wallpaper.py 的 Config.purity_dir_names，用户改名字这里跟着变。
+PURITY_DIRS = set()
+try:
+    PURITY_DIRS = set((W.CONFIG.purity_dir_names or {}).values())
+except Exception:                                        # noqa: BLE001
+    pass
+PURITY_DIRS |= {"全年龄", "擦边", "全年龄+擦边", "NSFW", "未知"}
+
+
+def skipped(path: Path) -> bool:
+    for part in path.parts:
+        if part in SKIP_DIRS or part.startswith("."):
+            return True
+    return False
+
+
+def find_collection(path: Path, root: Path) -> Path:
+    """图片所属的「分类」目录。
+
+    判定不看 _thumbs 存不存在——那种标记一删缓存就全塌成一个大分类。
+    改成按层级名往上跳：ratio_* / 分辨率档都是电脑生成的中间层，
+    越过它们之后遇到的第一层才是人分的类。
+    """
+    current = path.parent
+    while current != root and root in current.parents:
+        if (current.name.startswith("ratio_") or current.name in RES_ORDER
+                or current.name in PURITY_DIRS):
+            current = current.parent
+            continue
+        return current
+    return root
+
+
+def cat_label(rel: str) -> str:
+    parts = [p for p in rel.split("/") if p not in NOISE_PARTS] or [rel]
+    return " / ".join(parts)
+
+
+def dims_of(path: Path):
+    m = DIM_RE.search(path.name)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    try:
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = 400_000_000
+        with Image.open(path) as im:
+            return im.width, im.height
+    except Exception:
+        return 0, 0
+
+
+def res_sort_key(name: str) -> tuple:
+    return (RES_ORDER.index(name) if name in RES_ORDER else 99, name)
+
+
+def collect(root: Path):
+    """扫描 root，返回 (图片列表, 分类 -> 图片列表)。"""
+    images = [p for p in root.rglob("*")
+              if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+              and not skipped(p.relative_to(root))]
+    groups = {}
+    for path in images:
+        groups.setdefault(find_collection(path, root), []).append(path)
+    return images, groups
+
+
+def build_entries(images, root: Path):
+    """把图片整理成 (tree, entries)。
+
+    tree: 分类 -> [分级] -> 比例 -> 分辨率 -> 张数。
+    目录里没有分级层时，tree 就是老结构（分类 -> 比例 -> 分辨率），完全兼容。
+    """
+    merge = W.CONFIG.ratio_merge
+    tree = {}
+    entries = []
+
+    for path in sorted(images):
+        collection = find_collection(path, root)
+        cat = collection.relative_to(root).as_posix() if collection != root else "."
+
+        # 分级 / 比例 / 分辨率优先从路径里读实际目录名，读不到才按像素算。
+        rel_parts = path.relative_to(collection).parts
+        purity = next((p for p in rel_parts if p in PURITY_DIRS), "")
+        ratio = next((p for p in rel_parts if p.startswith("ratio_")), "")
+        res = next((p for p in rel_parts if p in RES_ORDER), "")
+
+        width, height = dims_of(path)
+        if not ratio:
+            ratio = W.ratio_bucket(width, height, merge) if width else "ratio_other"
+        if not res:
+            res = W.resolution_bucket(width, height) if width else "unknown"
+
+        node = tree.setdefault(cat, {"count": 0})
+        node["count"] += 1
+        if purity:
+            holder = node.setdefault("purities", {}).setdefault(
+                purity, {"count": 0, "ratios": {}})
+            holder["count"] += 1
+        else:
+            holder = node
+        ratios = holder.setdefault("ratios", {})
+        rnode = ratios.setdefault(ratio, {"count": 0, "reses": {}})
+        rnode["count"] += 1
+        rnode["reses"][res] = rnode["reses"].get(res, 0) + 1
+
+        entries.append((path, collection, cat, ratio, res, width, height, purity))
+
+    # 同一个分类里既有「分级目录」下的图、又有直接平铺的图（老图没分级）时，
+    # 把平铺那批归到「未知」分级下，否则菜单里点不中它们。
+    UNKNOWN = "未知"
+    for cat, node in tree.items():
+        if not node.get("purities") or not node.get("ratios"):
+            continue
+        bucket = node["purities"].setdefault(UNKNOWN, {"count": 0, "ratios": {}})
+        for ratio, rnode in node["ratios"].items():
+            tgt = bucket["ratios"].setdefault(ratio, {"count": 0, "reses": {}})
+            tgt["count"] += rnode["count"]
+            for res, num in rnode["reses"].items():
+                tgt["reses"][res] = tgt["reses"].get(res, 0) + num
+            bucket["count"] += rnode["count"]
+        del node["ratios"]
+        entries = [(*e[:7], UNKNOWN) if (e[2] == cat and not e[7]) else e for e in entries]
+
+    return tree, entries
+
+
+def build_menu_nodes(tree):
+    """把树转成前端用的嵌套结构；只有一个分类时省掉分类这一层。
+
+    层级：分类 -> 分级（可选）-> 比例 -> 分辨率。
+    value 编码靠「段数」区分有没有分级层：
+        C|cat                     分类
+        P|cat|purity              分级
+        R|cat|ratio               比例（无分级层）
+        R|cat|purity|ratio        比例（有分级层）
+        S|cat|ratio|res           分辨率（无分级层）
+        S|cat|purity|ratio|res    分辨率（有分级层）
+    """
+    cats = []
+    for cat, node in sorted(tree.items(), key=lambda kv: (-kv[1]["count"], kv[0])):
+        purities = node.get("purities")
+        if purities:
+            kids = []
+            for pur, pnode in sorted(purities.items(), key=lambda kv: (-kv[1]["count"], kv[0])):
+                kids.append({
+                    "l": pur, "v": f"P|{cat}|{pur}", "n": pnode["count"],
+                    "kids": _ratio_nodes(cat, pnode["ratios"], prefix=pur),
+                })
+            cats.append({"l": cat_label(cat), "v": f"C|{cat}",
+                         "n": node["count"], "kids": kids})
+        else:
+            cats.append({"l": cat_label(cat), "v": f"C|{cat}", "n": node["count"],
+                         "kids": _ratio_nodes(cat, node["ratios"])})
+    return cats[0]["kids"] if len(cats) == 1 else cats
+
+
+def _ratio_nodes(cat, ratios, prefix: str = ""):
+    """比例层 → 分辨率层。prefix 是分级目录名，有空则 value 多一段。"""
+    head = f"{cat}|{prefix}" if prefix else cat
+    out = []
+    for ratio, rnode in sorted(ratios.items(), key=lambda kv: (-kv[1]["count"], kv[0])):
+        reses = [{"l": res, "v": f"S|{head}|{ratio}|{res}", "n": rnode["reses"][res]}
+                 for res in sorted(rnode["reses"], key=res_sort_key)]
+        out.append({"l": ratio, "v": f"R|{head}|{ratio}",
+                    "n": rnode["count"], "kids": reses})
+    return out
+
+
+PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>$title — $total 张</title>
+<style>
+ :root{
+   --bg:#0d0f12; --bar:rgba(15,17,21,.88); --line:#23262c; --ink:#e6e8eb;
+   --muted:#8b919b; --accent:#4a86d8; --accent-2:#5c9be8; --card:#15181d;
+ }
+ *{box-sizing:border-box}
+ /* body 不能给固定高度：它一旦是 100%（= 一屏），.bar 的 sticky 只在一屏内有效，
+    往下滚就跟着跑了。height:auto + min-height:100% 才让 sticky 覆盖整页。 */
+ html{height:100%}
+ body{height:auto;min-height:100%}
+ body{background:radial-gradient(1200px 600px at 15% -10%,#161b23 0%,var(--bg) 55%) fixed,
+      var(--bg);
+      color:var(--ink);margin:0;padding:0 22px 28px;
+      font:13.5px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+      -webkit-font-smoothing:antialiased}
+ ::-webkit-scrollbar{width:10px;height:10px}
+ ::-webkit-scrollbar-thumb{background:#2b2f37;border-radius:6px}
+ ::-webkit-scrollbar-thumb:hover{background:#3a4048}
+ ::-webkit-scrollbar-track{background:transparent}
+
+ .bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;
+      padding:12px 0 13px;margin-bottom:4px;
+      background:var(--bar);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+      border-bottom:1px solid var(--line);
+      box-shadow:0 8px 18px -14px rgba(0,0,0,.9)}
+ h1{font-size:15px;font-weight:600;letter-spacing:.02em;margin:0 10px 0 0;color:#f2f4f7}
+ h1::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
+            background:var(--accent);margin-right:8px;vertical-align:1px}
+ .hint{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap}
+
+ /* ---- 向右弹出的菜单链 ---- */
+ .pick{position:relative}
+ .pick>button{background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;
+   padding:8px 32px 8px 13px;font:inherit;cursor:pointer;min-width:210px;text-align:left;
+   position:relative;max-width:min(520px,68vw);white-space:nowrap;overflow:hidden;
+   text-overflow:ellipsis;transition:border-color .15s,background .15s}
+ .pick>button:hover{background:#1e222a;border-color:#3b4250}
+ .pick>button::after{content:"▾";position:absolute;right:11px;opacity:.65}
+ .menu{position:absolute;min-width:236px;max-width:360px;max-height:64vh;overflow:auto;
+   background:#12151a;border:1px solid #2b3038;border-radius:10px;padding:6px;z-index:20;
+   box-shadow:0 18px 44px rgba(0,0,0,.6)}
+ .row{padding:3px 3px 3px 11px;border-radius:7px;cursor:pointer;display:flex;
+   align-items:center;gap:6px;white-space:nowrap;min-height:42px}
+ .row:hover{background:#1c2027}
+ .row.on{background:#233a55;color:#fff}
+ .row .lbl{overflow:hidden;text-overflow:ellipsis}
+ .row .n{color:#777;margin-left:auto;font-size:11px;padding-right:2px}
+ /* 展开热区：46×38 的方块，外加行尾整段（见 JS 里的 clientX 判断），别再缩小。
+    箭头也要「大 + 亮」：以前 19px / #9a9a9a，深色菜单里几乎看不见。 */
+ .row .go{flex:0 0 46px;width:46px;height:38px;line-height:38px;text-align:center;
+   color:#c9d6e5;font-size:22px;font-weight:700;border-radius:7px;user-select:none;
+   text-shadow:0 0 7px rgba(140,190,250,.45);
+   transition:background .12s ease,color .12s ease}
+ .row .go:hover{background:#3a5c80;color:#fff}
+ .row.expanded .go{color:#fff;background:#33506e}
+
+ /* ---- 瀑布流：卡片按自身高度堆叠，矮图下面不留空白 ---- */
+ .grid{columns:250px;column-gap:14px;margin-top:18px}
+ figure{break-inside:avoid;page-break-inside:avoid;display:inline-block;width:100%;
+        margin:0 0 14px;background:var(--card);border:1px solid #1d2127;
+        border-radius:10px;overflow:hidden;position:relative;
+        transition:border-color .15s,transform .15s}
+ figure:hover{border-color:#39414d;transform:translateY(-2px)}
+ figure img{width:100%;display:block;background:#101317}
+ figcaption{padding:7px 10px;font-size:11.5px;color:#9aa1ab;white-space:nowrap;
+            overflow:hidden;text-overflow:ellipsis;border-top:1px solid #191d23}
+ /* 卡片右上角的收藏心：没收藏时鼠标移上去才出现，收藏过的常显 */
+ figure .heart{position:absolute;top:8px;right:8px;z-index:3;width:32px;height:32px;padding:0;
+   border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(12,14,18,.66);
+   color:#ffd9e4;font:14px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:pointer;
+   display:flex;align-items:center;justify-content:center;opacity:0;
+   transition:opacity .15s,background .15s,transform .12s,color .15s}
+ figure:hover .heart,figure .heart.on{opacity:1}
+ figure .heart:hover{background:rgba(60,20,34,.92);transform:scale(1.08);color:#fff}
+ figure .heart.on{color:#ff6f95;background:rgba(70,14,32,.86);border-color:#e8608a;
+   text-shadow:0 0 8px rgba(255,120,160,.7)}
+
+ /* ---- 看大图：左右翻页，按钮只在鼠标放上去时出现 ---- */
+ #lb{position:fixed;inset:0;z-index:100;background:rgba(6,7,9,.96);
+     display:flex;align-items:center;justify-content:center;
+     padding:0 0 64px;                 /* 给底部按钮栏留位置，图片不再压着按钮 */
+     opacity:0;pointer-events:none;transition:opacity .15s ease}
+ #lb.on{opacity:1;pointer-events:auto}
+ #lb img{max-width:100vw;max-height:calc(100vh - 64px);width:auto;height:auto;
+         object-fit:contain;background:#0b0b0b;border-radius:0;box-shadow:none}
+ #lb .cap{position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 18px;font-size:12px;
+          color:#a2a9b3;background:#0a0c0f;border-top:1px solid #20242b;
+          display:flex;gap:10px;align-items:center}
+ #lbIdx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #lb .cap .act{background:var(--accent);color:#fff;border:1px solid #5c9be8;border-radius:999px;
+               padding:5px 14px;font:inherit;font-size:12px;cursor:pointer;
+               transition:background .15s,transform .1s}
+ #lb .cap .act:hover{background:var(--accent-2)}
+ #lb .cap .act:active{transform:scale(.97)}
+ #lb .cap .act.ghost{background:rgba(30,34,40,.9);border-color:#3a4048;color:#cfd5dd}
+ #lb .cap .act.ghost:hover{background:#2b313a;color:#fff}
+ #lb .cap .act.on{background:#8a2d49;border-color:#e8608a;color:#fff}
+ #lb .cap .act.on:hover{background:#a33a58}
+ #lb .cap .act.danger{background:#8a2430;border-color:#c2536f;color:#fff}
+ #lb .cap .act.danger:hover{background:#a83244}
+ #lb .cap .act[hidden]{display:none}
+ #lb .cap .msg{color:#7fb0ea;font-size:12px}
+ #lb .nav,#lb .x{position:absolute;opacity:0;transition:opacity .16s ease;
+                 background:rgba(18,21,26,.86);border:1px solid #313742;color:#e6e8eb;
+                 cursor:pointer;user-select:none;display:flex;align-items:center;
+                 justify-content:center;font:inherit;z-index:2;border-radius:12px}
+ #lb:hover .nav,#lb:hover .x,#lb.navon .nav,#lb.navon .x{opacity:1}
+ #lb .nav{top:50%;transform:translateY(-50%);width:70px;height:140px;font-size:26px}
+ #lb .nav:hover{background:rgba(60,90,130,.95);border-color:#4a86d8;color:#fff}
+ #lb .prev{left:16px}
+ #lb .next{right:16px}
+ #lb .x{top:14px;right:14px;width:44px;height:44px;font-size:22px;border-radius:50%}
+ #lb .nav:disabled{opacity:0;pointer-events:none}
+ /* 双击放大到原始像素：图片不再被 max-width/height 压着，用 transform 拖动 */
+ #lb img{cursor:zoom-in;transform-origin:center center;transition:transform .12s ease}
+ #lb.zoom img{cursor:grab;max-width:none;max-height:none;transition:none}
+ #lb.zoom img.dragging{cursor:grabbing}
+ #lb .zoomhint{position:absolute;top:14px;left:14px;font-size:12px;color:#8ab4f8;
+               opacity:0;transition:opacity .16s ease;pointer-events:none}
+ #lb:hover .zoomhint,#lb.zoom .zoomhint{opacity:1}
+ /* 右下角的小提示 */
+ #toast{position:fixed;right:18px;bottom:18px;z-index:140;background:#1f3a5c;color:#fff;
+        border:1px solid #2b6cb0;border-radius:6px;padding:8px 12px;font-size:12px;
+        opacity:0;transform:translateY(8px);transition:opacity .16s,transform .16s;
+        pointer-events:none}
+ #toast.on{opacity:1;transform:none}
+ /* 收藏夹：一整屏，不再是居中弹出的小窗 */
+ #fav{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;
+      background:radial-gradient(1200px 600px at 15% -10%,#171c24 0%,#0b0d10 55%) fixed,#0b0d10}
+ #fav.on{display:flex}
+ #fav .head{padding:14px 22px;border-bottom:1px solid #23262c;display:flex;gap:12px;flex:0 0 auto;
+            align-items:center;font-size:13px;color:#ddd;background:rgba(15,17,21,.94);
+            backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+ #fav .head b{font-size:15px;color:#fff}
+ #fav .head .grow{flex:1;color:#8b919b;font-size:12px}
+ #fav .grid2{flex:1;padding:18px 22px 32px;overflow:auto;display:grid;align-content:start;
+             grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+ #fav .item{position:relative;background:#15181d;border:1px solid #232830;border-radius:10px;
+            overflow:hidden;transition:border-color .15s,transform .15s}
+ #fav .item:hover{border-color:#3d4552;transform:translateY(-2px)}
+ #fav .item img{width:100%;height:200px;object-fit:cover;display:block;cursor:zoom-in}
+ #fav .item .del{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;
+                 background:rgba(20,20,20,.85);color:#fff;border:1px solid #444;cursor:pointer;
+                 font-size:12px;line-height:1;padding:0;display:flex;align-items:center;
+                 justify-content:center}
+ #fav .item .del:hover{background:#b03030;border-color:#d05050}
+ #fav .item .no{position:absolute;left:6px;top:6px;background:rgba(20,20,20,.8);color:#aaa;
+                font-size:11px;padding:1px 6px;border-radius:4px}
+ #fav .item.cur{outline:2px solid #3b82c4;outline-offset:-2px}
+ #fav .empty{grid-column:1/-1;padding:60px 20px;color:#777;font-size:14px;text-align:center}
+ #fav button{background:#2a2a2a;color:#ddd;border:1px solid #444;border-radius:6px;
+             padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
+ #fav button:hover{background:#3a3a3a;color:#fff}
+ #fav button.primary{background:#2b6cb0;border-color:#3b82c4;color:#fff}
+ #fav button.primary:hover{background:#3b82c4}
+ #fav .sec{display:flex;align-items:center;gap:6px;color:#bbb;font-size:12px}
+ #fav .sec input{width:62px;background:#101010;color:#eee;border:1px solid #3a3a3a;
+                 border-radius:5px;padding:5px 6px;font:inherit;font-size:12px;text-align:right}
+ /* 顶栏按钮：收藏夹 / 轮放收藏夹 */
+ .tbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;
+   background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;cursor:pointer;
+   font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
+   transition:background .15s,border-color .15s,color .15s}
+ .tbtn:hover{background:#1e222a;border-color:#3b4250}
+ .tbtn .cnt{color:#ff7fa2;font-weight:700;margin-left:1px}
+ .tbtn.on{background:#3a1a26;border-color:#c2536f;color:#ffd7e2}
+ .tbtn.running{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
+ .tbtn.running:hover{background:linear-gradient(#6d2c3c,#52242f)}
+ /* 预览图右上角的删除按钮，摆在收藏心左边 */
+ figure .kill{position:absolute;top:8px;right:46px;z-index:3;width:32px;height:32px;padding:0;
+   border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(12,14,18,.66);
+   color:#ffd9e4;font:13px/1 "Segoe UI",sans-serif;cursor:pointer;display:flex;
+   align-items:center;justify-content:center;opacity:0;
+   transition:opacity .15s,background .15s,transform .12s,color .15s}
+ figure:hover .kill{opacity:1}
+ figure .kill:hover{background:#8a2430;border-color:#e0556a;color:#fff;transform:scale(1.08)}
+ /* 删除确认 */
+ #cf{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;
+     background:rgba(4,5,7,.72)}
+ #cf.on{display:flex}
+ #cf .box{width:min(470px,92vw);background:#171a1f;border:1px solid #333c48;border-radius:12px;
+          padding:18px 20px 16px;box-shadow:0 24px 60px rgba(0,0,0,.65)}
+ #cf .msg{font-size:13.5px;line-height:1.65;color:#e6e8eb;margin-bottom:16px;word-break:break-all}
+ #cf .row{display:flex;gap:10px;justify-content:flex-end}
+ #cf button{padding:7px 16px;border-radius:8px;border:1px solid #3a4048;background:#22262c;
+            color:#dfe3e8;font:inherit;font-size:13px;cursor:pointer}
+ #cf button:hover{background:#2c313a}
+ #cf button.danger{background:#9d2f3f;border-color:#c2536f;color:#fff}
+ #cf button.danger:hover{background:#b53a4c}
+ /* ---- 层级导航：◀ 上一层 / 面包屑 / 下一层 ▶ ----
+     早期是 34x29、#2a2a2a 底、灰掉时 opacity:.45 —— 深色背景上等于看不见。
+     现在 48x38、蓝底亮字 + 发光；灰掉也留 .62，还看得出是「暂时不能用」。 */
+  .lvlnav{display:flex;align-items:center;gap:5px;min-width:0;flex:0 0 auto}
+  .lvlnav .lvl{background:linear-gradient(#33547a,#22334a);color:#eaf3ff;
+    border:1px solid #6ea3dc;border-radius:9px;
+    width:48px;height:38px;line-height:1;font-size:23px;font-weight:700;cursor:pointer;
+    flex:0 0 48px;text-align:center;padding:0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 10px rgba(0,0,0,.38);
+    text-shadow:0 0 9px rgba(150,200,255,.75)}
+  .lvlnav .lvl:hover:not(:disabled){background:linear-gradient(#4470a2,#2d5075);
+    border-color:#9ccbfa;color:#fff;text-shadow:0 0 11px rgba(200,230,255,.95)}
+  .lvlnav .lvl:active:not(:disabled){transform:translateY(1px)}
+  .lvlnav .lvl:disabled{opacity:.82;color:#c6d4e2;background:#2a3746;border-color:#4b6076;
+    text-shadow:none;box-shadow:none;cursor:default}
+  /* 面包屑现在是 .bar 的直接子项（在下拉框前面），渲染宽度不够时自己缩 */
+  .crumb{font-size:14px;color:#c8d1dc;white-space:nowrap;overflow:hidden;
+         text-overflow:ellipsis;max-width:34vw;min-width:0;flex:0 1 auto;
+         padding:0 2px}
+  .crumb b{color:#fff;font-weight:600}
+  /* 面包屑之间的 › 分隔符：放大、提亮 */
+  .crumb i{color:#a9d0f5;font-style:normal;font-size:21px;font-weight:700;
+           line-height:1;margin:0 8px;text-shadow:0 0 8px rgba(130,190,255,.6)}
+</style>
+<div class="bar">
+  <h1>$title</h1>
+  <div class="pick" id="pick">
+    <button id="pickBtn" type="button">全部 ($total)</button>
+    <div id="menus"></div>
+  </div>
+  <span class="crumb" id="crumb">全部</span>
+  <div class="lvlnav">
+    <button class="lvl" id="lvlBack" type="button" title="上一层 (退一格)">◀</button>
+    <button class="lvl" id="lvlFwd" type="button" title="下一层 (回到刚才退出的那层)">▶</button>
+  </div>
+  <span class="hint" id="stat"></span>
+  <button class="tbtn" id="favBtn" type="button" title="打开收藏夹（整屏看收藏的图）">♥ 收藏夹
+    <span class="cnt" id="favCount">0</span></button>
+  <button class="tbtn" id="playBtn" type="button"
+          title="用 Windows 幻灯片放映轮放收藏夹里的图">▶ 轮放收藏夹</button>
+</div>
+<div class="grid">$cards</div>
+<div id="lb" aria-hidden="true">
+  <button class="nav prev" id="lbPrev" type="button" title="上一张 (←)">‹</button>
+  <img id="lbImg" alt="">
+  <button class="nav next" id="lbNext" type="button" title="下一张 (→)">›</button>
+  <button class="x" id="lbX" type="button" title="关闭 (Esc)">×</button>
+  <div class="zoomhint" id="lbHint">双击放大到原始像素 · 拖动移动 · 再双击复原</div>
+  <div class="cap"><span id="lbIdx"></span>
+    <button class="act" id="lbWall" type="button">设为壁纸</button>
+    <button class="act ghost" id="lbReveal" type="button">打开位置</button>
+    <button class="act ghost danger" id="lbDel" type="button">删除</button>
+    <button class="act ghost" id="lbFav" type="button">♡ 收藏</button>
+    <span class="msg" id="lbMsg"></span>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="cf" aria-hidden="true">
+  <div class="box">
+    <div class="msg" id="cfMsg"></div>
+    <div class="row">
+      <button id="cfNo" type="button">取消</button>
+      <button class="danger" id="cfOk" type="button">删除</button>
+    </div>
+  </div>
+</div>
+<div id="fav" aria-hidden="true">
+  <div class="head">
+    <b>收藏夹</b><span id="favTip" class="grow">（图片右上角点 ♡ 收藏；这几张就是轮放的图。点图 = 整屏看大图，右上角 × = 取消收藏）</span>
+    <label class="sec">每 <input id="favSec" type="number" min="1" max="86400" step="1" value="5"> 秒</label>
+    <button class="primary" id="favPlay" type="button">▶ 轮放收藏夹</button>
+    <button id="favClear" type="button">清空</button>
+    <button id="favClose" type="button">关闭</button>
+  </div>
+  <div class="grid2" id="favGrid"></div>
+</div>
+<script>window.__TREE__ = $data;</script>
+<script>
+(function () {
+  var DATA = window.__TREE__;
+  var pick = document.getElementById('pick');
+  var menus = document.getElementById('menus');
+  var btn = document.getElementById('pickBtn');
+  var stat = document.getElementById('stat');
+
+  // 每次打开页面把图片顺序打乱一次（洗牌）；之后切分类 / 筛选都保持这个顺序，
+  // 不会因为你点了下分类就重新乱一遍。
+  (function shuffleOnce() {
+    var grid = document.querySelector('.grid');
+    if (!grid) return;
+    var kids = Array.prototype.slice.call(grid.children);
+    for (var i = kids.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = kids[i];
+      kids[i] = kids[j];
+      kids[j] = tmp;
+    }
+    kids.forEach(function (k) { grid.appendChild(k); });
+  })();
+
+  var figures = Array.prototype.slice.call(document.querySelectorAll('figure'));
+  var ROOT_ITEMS = [{l: '全部', v: '', n: DATA.total}].concat(DATA.nodes);
+
+  var stack = [];   // 已打开的菜单元素，stack[i] 是第 i 层
+  var path = [];    // 与 stack 等长：path[i] = 打开 stack[i] 的那个父项 v（根为 ''）
+  var sel = '';
+  var open = false;
+  var crumb = document.getElementById('crumb');
+  var lvlBack = document.getElementById('lvlBack');
+  var lvlFwd = document.getElementById('lvlFwd');
+  var fwdStack = [];   // ◀ 退出过的层级，▶ 用来回退（新选一层就清空）
+
+  function findNode(value, list) {
+    var found = null;
+    (function walk(items) {
+      items.forEach(function (it) {
+        if (found) return;
+        if (it.v === value) { found = it; return; }
+        if (it.kids) walk(it.kids);
+      });
+    })(list || DATA.nodes);
+    return found;
+  }
+
+  function labelFor(value) {
+    var it = findNode(value);
+    return it ? it.l + ' ' + it.n : value;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+    });
+  }
+
+  // 当前层级路径，从根到叶子：全部 › 分类 › 分级 › 比例 › 分辨率
+  function levelPath(value) {
+    var out = [];
+    var v = value;
+    var guard = 0;
+    while (v && guard++ < 10) { out.unshift(v); v = parentOf(v) || ''; }
+    return out;
+  }
+
+  // 面包屑 + 两个按钮的可用状态（在全集时 ◀ 灰掉，没退过时 ▶ 灰掉）
+  function renderNav() {
+    var html = ['<b>全部</b>'];
+    levelPath(sel).forEach(function (v) {
+      var it = findNode(v);
+      html.push('<b>' + esc(it ? it.l : v) + '</b>');
+    });
+    crumb.innerHTML = html.join('<i>›</i>');
+    lvlBack.disabled = (parentOf(sel) === null);
+    lvlFwd.disabled = (fwdStack.length === 0);
+  }
+
+  function setBtn() {
+    btn.textContent = sel ? labelFor(sel) : '全部 (' + DATA.total + ')';
+    renderNav();
+  }
+
+  // 每个节点的父节点 v：面板只显示「当前层级的子项」，上一层那一行靠它算出来
+  var PARENT = {};
+  (function walkParents(items, parent) {
+    items.forEach(function (it) {
+      PARENT[it.v] = parent || '';
+      if (it.kids) walkParents(it.kids, it.v);
+    });
+  })(DATA.nodes, '');
+
+  // 点下拉时该列哪些项：
+  //   选中项有子项  → 列它的子项（当前层级的下层）
+  //   选中项是叶子  → 列它同层的兄弟项（这样还能换个分辨率）
+  //   什么都没选    → 列根层（分类）
+  // 退回上一层不再放菜单里——那是浏览器「后退」的活（见下面的 push / popstate）。
+  function openItems() {
+    if (!sel) return ROOT_ITEMS;
+    var node = findNode(sel);
+    if (!node) return ROOT_ITEMS;
+    if (node.kids && node.kids.length) return node.kids;
+    var up = PARENT[sel] || '';
+    var upNode = up ? findNode(up) : null;
+    return (upNode && upNode.kids) || ROOT_ITEMS;
+  }
+
+  // 把 sel 拆成 {cat, purity, ratio, res}。
+  // 有没有「分级」这一层，靠段数判断（目录里没分级层时 value 少一段），
+  // 所以同一个页面里带分级、不带分级的图混着也能筛对。
+  function parseSel(value) {
+    var p = value ? value.split('|') : null;
+    if (!p) return null;
+    var out = {kind: p[0], cat: p[1], purity: '', ratio: '', res: ''};
+    if (p[0] === 'P') {
+      out.purity = p[2];
+    } else if (p[0] === 'R') {
+      if (p.length === 4) { out.purity = p[2]; out.ratio = p[3]; }
+      else { out.ratio = p[2]; }
+    } else if (p[0] === 'S') {
+      if (p.length === 5) { out.purity = p[2]; out.ratio = p[3]; out.res = p[4]; }
+      else { out.ratio = p[2]; out.res = p[3]; }
+    }
+    return out;
+  }
+
+  function apply() {
+    var q = parseSel(sel);
+    var shown = 0;
+    figures.forEach(function (f) {
+      var ok = true;
+      if (q) {
+        ok = f.dataset.cat === q.cat;
+        if (ok && q.purity) ok = f.dataset.purity === q.purity;
+        if (ok && q.ratio) ok = f.dataset.ratio === q.ratio;
+        if (ok && q.res) ok = f.dataset.res === q.res;
+      }
+      f.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    stat.textContent = '显示 ' + shown + ' / ' + figures.length + ' 张';
+  }
+
+  // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
+  function truncate(depth) {
+    while (stack.length > depth) { stack.pop().remove(); }
+    path.length = depth;
+  }
+
+  function markExpanded() {
+    Array.prototype.forEach.call(menus.querySelectorAll('.row'), function (r) {
+      r.classList.remove('expanded');
+      var g = r.querySelector('.go');
+      if (g) g.textContent = '\u25b8';           // ▸ 收起
+    });
+    for (var i = 1; i < path.length; i++) {
+      var parent = stack[i - 1];
+      if (!parent || !path[i]) continue;
+      var row = parent.querySelector('.row[data-v="' + path[i].replace(/"/g, '') + '"]');
+      if (!row) continue;
+      row.classList.add('expanded');
+      var go = row.querySelector('.go');
+      if (go) go.textContent = '\u25be';         // ▾ 已展开
+    }
+  }
+
+  function openAt(depth, items, anchorRow, parentValue) {
+    truncate(depth);
+
+    var el = document.createElement('div');
+    el.className = 'menu';
+
+    items.forEach(function (it) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.v = it.v;
+      if (sel === it.v) row.classList.add('on');
+
+      var lbl = document.createElement('span');
+      lbl.className = 'lbl';
+      lbl.textContent = it.l;
+      var n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = it.n;
+      row.appendChild(lbl);
+      row.appendChild(n);
+
+      var hasKids = !!(it.kids && it.kids.length);
+      if (hasKids) {
+        var go = document.createElement('span');
+        go.className = 'go';
+        go.textContent = '\u25b8';               // ▸ 收起态，展开后由 markExpanded() 改成 ▾
+        row.appendChild(go);
+      }
+
+      row.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (hasKids) {
+          // 热区：箭头方块，或行尾 70px 以内
+          var rect = row.getBoundingClientRect();
+          if (e.target.closest('.go') || e.clientX > rect.right - 70) {
+            var alreadyOpen = stack.length > depth + 1 && path[depth + 1] === it.v;
+            if (alreadyOpen) {
+              truncate(depth + 1);          // 再点一次 → 收起这一支
+            } else {
+              openAt(depth + 1, it.kids, row, it.v);
+            }
+            markExpanded();
+            return;
+          }
+        }
+        choose(it.v);                        // 点文字是选中
+      });
+
+      el.appendChild(row);
+    });
+
+    menus.appendChild(el);
+    stack.push(el);
+    path.push(parentValue || '');
+
+    // 定位：根菜单贴按钮下方，子菜单贴父行右侧；右边放不下就翻到左边
+    var pr = pick.getBoundingClientRect();
+    var left;
+    var top;
+    if (!anchorRow) {
+      left = 0;
+      top = btn.offsetHeight + 6;
+    } else {
+      var r = anchorRow.getBoundingClientRect();
+      var w = el.offsetWidth;
+      top = r.top - pr.top - 6;
+      left = r.right - pr.left - 6;
+      if (pr.left + left + w > window.innerWidth - 8) {
+        left = r.left - pr.left - w + 6;
+      }
+    }
+    el.style.left = Math.max(0, left) + 'px';
+    el.style.top = Math.max(0, top) + 'px';
+    el.style.visibility = 'visible';
+    return el;
+  }
+
+  // 只开一列：当前层级的子项
+  function openPanel() {
+    truncate(0);
+    open = true;
+    openAt(0, openItems(), null, '');
+    markExpanded();
+  }
+
+  function choose(value) {
+    fwdStack = [];          // 重新选了一层，▶ 的历史作废
+    goLevel(value, false);
+  }
+
+  function closeAll() {
+    truncate(0);
+    open = false;
+    markExpanded();
+  }
+
+  // ---- 历史与层级导航 ----
+  //
+  // 浏览器自己的前进/后退：**原生行为**，不再拦截 popstate（只把 URL 和一个 state 记下来）。
+  // 想要「一层一层走」用 ◀ / ▶ 两个按钮：
+  //   ◀ 上一层 = parentOf(sel)，永远只退相邻的那一层；
+  //   ▶ 下一层 = 回到刚才 ◀ 退出来的那一层（自己维护的 fwdStack，选新层级就清空）。
+
+  function stateHash(value) {
+    return value ? '#s=' + encodeURIComponent(value) : '#';
+  }
+
+  function decodeHash() {
+    var h = (location.hash || '').replace(/^#/, '');
+    if (!h) return {sel: ''};
+    var m = /(?:^|&)s=([^&]*)/.exec(h);
+    return {sel: m ? decodeURIComponent(m[1]) : ''};
+  }
+
+  // 相邻上一层；返回 null 表示已经在最外层（没法再退）。
+  // 值里带不带「分级」那一段，靠段数判断（见 parseSel）。
+  function parentOf(value) {
+    if (!value) return null;
+    var p = value.split('|');
+    var up = '';
+    if (p[0] === 'P') {
+      up = 'C|' + p[1];
+    } else if (p[0] === 'R') {
+      up = (p.length === 4) ? ('P|' + p[1] + '|' + p[2]) : ('C|' + p[1]);
+    } else if (p[0] === 'S') {
+      up = (p.length === 5)
+        ? ('R|' + p[1] + '|' + p[2] + '|' + p[3])
+        : ('R|' + p[1] + '|' + p[2]);
+    }
+    // 单分类页面没有「分类」这一层，算出来的上一层不存在 —— 那就直接回根层
+    if (up && !findNode(up)) return '';
+    return up;
+  }
+
+  function push() {
+    var st = {sel: sel};
+    try {
+      history.pushState(st, '', stateHash(sel));
+    } catch (e) {
+      try { history.pushState(st, ''); } catch (e2) { /* file:// 下个别版本会拒，忽略 */ }
+    }
+  }
+
+  // 换成某个层级：菜单收起，界面和 hash 跟着变
+  function restore(st) {
+    sel = (st && st.sel) || '';
+    closeAll();
+    setBtn();
+    apply();
+    var h = stateHash(sel);
+    if (location.hash !== h) {
+      try { history.replaceState({sel: sel}, '', h); } catch (e) { /* ignore */ }
+    }
+  }
+
+  // 切到某个层级：remember=true 时把当前层级塞进 fwdStack（◀ 用），▶ 再取回来
+  function goLevel(value, remember) {
+    if (remember && sel) fwdStack.push(sel);
+    sel = value;
+    closeAll();
+    setBtn();
+    apply();
+    push();
+  }
+
+  lvlBack.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var up = parentOf(sel);
+    if (up === null) return;
+    goLevel(up, true);
+  });
+
+  lvlFwd.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!fwdStack.length) return;
+    goLevel(fwdStack.pop(), false);
+  });
+
+  // ---- 看大图：点缩略图开灯箱，←/→ 翻页，按钮只在悬停时出现 ----
+  var lb = document.getElementById('lb');
+  var lbImg = document.getElementById('lbImg');
+  var lbIdx = document.getElementById('lbIdx');
+  var lbPrev = document.getElementById('lbPrev');
+  var lbNext = document.getElementById('lbNext');
+  var lbWall = document.getElementById('lbWall');
+  var lbFav = document.getElementById('lbFav');
+  var lbMsg = document.getElementById('lbMsg');
+  var lbAt = 0;
+  var preload = {};
+
+  // 设壁纸只有被 wall_serve.py（http://127.0.0.1）打开时才可用
+  var SERVE = (location.protocol === 'http:' && window.__SERVE__) || null;
+
+  // ---- 双击放大到原始像素 + 拖动 ----
+  var zoomed = false;
+  var dragging = false;
+  var dragFrom = null;
+  var offset = {x: 0, y: 0};
+
+  function applyZoom() {
+    lbImg.style.transform = 'translate(' + offset.x + 'px,' + offset.y + 'px)';
+  }
+
+  function resetZoom() {
+    zoomed = false;
+    dragging = false;
+    offset = {x: 0, y: 0};
+    lb.classList.remove('zoom');
+    lbImg.classList.remove('dragging');
+    lbImg.style.transform = '';
+  }
+
+  function toggleZoom() {
+    if (!lbImg.getAttribute('src')) return;
+    if (zoomed) { resetZoom(); return; }
+    zoomed = true;
+    offset = {x: 0, y: 0};
+    lb.classList.add('zoom');
+    applyZoom();
+  }
+
+  lbImg.addEventListener('dblclick', function (e) {
+    e.stopPropagation();
+    toggleZoom();
+  });
+
+  lbImg.addEventListener('mousedown', function (e) {
+    if (!zoomed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragging = true;
+    dragFrom = {x: e.clientX - offset.x, y: e.clientY - offset.y};
+    lbImg.classList.add('dragging');
+  });
+
+  document.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    offset = {x: e.clientX - dragFrom.x, y: e.clientY - dragFrom.y};
+    applyZoom();
+  });
+
+  document.addEventListener('mouseup', function () {
+    if (!dragging) return;
+    dragging = false;
+    lbImg.classList.remove('dragging');
+  });
+
+  // 灯箱翻页的范围有两种：
+  //   grid = 当前筛选下看得见的图（默认）
+  //   fav  = 收藏夹本身（从收藏夹点进来的，左右翻只在这几张里转）
+  var lbMode = 'grid';
+
+  function shownFigures() {
+    return figures.filter(function (f) { return f.style.display !== 'none'; });
+  }
+
+  function figureInfo(f) {
+    var a = f.querySelector('a');
+    var cap = f.querySelector('figcaption');
+    // figcaption 里用 <br> 分两行，转成「 · 」再取纯文本
+    var capTxt = cap
+      ? cap.innerHTML.replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, '')
+          .replace(/\s+/g, ' ').trim()
+      : '';
+    return {href: a ? a.getAttribute('href') : '', cap: capTxt};
+  }
+
+  function currentList() {
+    if (lbMode === 'fav') {
+      return FAV.map(function (it) { return {href: it.href, cap: it.cap || ''}; });
+    }
+    return shownFigures().map(figureInfo);
+  }
+
+  function showAt(i) {
+    var list = currentList();
+    if (!list.length) { closeLb(); return; }
+    lbAt = ((i % list.length) + list.length) % list.length;
+    var info = list[lbAt];
+    resetZoom();                       // 换图一定复原缩放，别带着上一张的位置
+    lbImg.src = info.href;
+    lbIdx.textContent = (lbAt + 1) + ' / ' + list.length + (info.cap ? ' · ' + info.cap : '');
+    lb.classList.add('on');
+    lb.setAttribute('aria-hidden', 'false');
+    syncFavBtn();
+    // 顺手预取前后各一张，翻页几乎瞬间
+    [lbAt + 1, lbAt - 1].forEach(function (k) {
+      var j = ((k % list.length) + list.length) % list.length;
+      var src = list[j].href;
+      if (src && !preload[src]) { preload[src] = new Image(); preload[src].src = src; }
+    });
+  }
+
+  // 注意：名字不能叫 openAt —— 菜单那边已经有一个 openAt(depth, items, …)，
+  // 同名函数声明在同一个 IIFE 里后者会覆盖前者，表现就是「点下拉直接开图」。
+  function openFigureLb(f) {
+    lbMode = 'grid';
+    var info = figureInfo(f);
+    var list = currentList();
+    var i = -1;
+    for (var k = 0; k < list.length; k++) if (list[k].href === info.href) { i = k; break; }
+    showAt(i < 0 ? 0 : i);
+  }
+
+  // 从收藏夹点进来：左右翻页只在这几张收藏里转
+  function openFavAt(i) {
+    lbMode = 'fav';
+    showAt(i);
+  }
+
+  function closeLb() {
+    resetZoom();
+    lb.classList.remove('on');
+    lb.setAttribute('aria-hidden', 'true');
+    lbImg.removeAttribute('src');
+  }
+
+  figures.forEach(function (f) {
+    var a = f.querySelector('a');
+    if (!a) return;
+    a.addEventListener('click', function (e) {
+      // Ctrl/Cmd/Shift/中键 仍然走浏览器默认（新标签打开原图）
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
+      e.preventDefault();
+      openFigureLb(f);
+    });
+
+    // 右上角的收藏心：不点开大图也能收藏
+    var heart = document.createElement('button');
+    heart.type = 'button';
+    heart.className = 'heart';
+    heart.textContent = '♡';
+    heart.title = '收藏 / 取消收藏';
+    heart.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var info = figureInfo(f);
+      toggleFav(info.href, info.cap);
+    });
+    f.appendChild(heart);
+
+    // 红心左边的删除：确认后连本地文件一起删，服务端会重建索引
+    var kill = document.createElement('button');
+    kill.type = 'button';
+    kill.className = 'kill';
+    kill.textContent = '✕';
+    kill.title = '从本地删除这张图片';
+    kill.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteImage(figureInfo(f));
+    });
+    f.appendChild(kill);
+  });
+
+  // 鼠标一动才把左右按钮显出来，移出灯箱就收回去（触屏点一下也算）
+  lb.addEventListener('mousemove', function () { lb.classList.add('navon'); });
+  lb.addEventListener('mouseleave', function () { lb.classList.remove('navon'); });
+
+  lbPrev.addEventListener('click', function (e) { e.stopPropagation(); showAt(lbAt - 1); });
+  lbNext.addEventListener('click', function (e) { e.stopPropagation(); showAt(lbAt + 1); });
+  document.getElementById('lbX').addEventListener('click', function (e) {
+    e.stopPropagation();
+    closeLb();
+  });
+  // 点空白处（图以外）也关
+  lb.addEventListener('click', function (e) {
+    if (e.target === lb) closeLb();
+  });
+  lbImg.addEventListener('click', function (e) { e.stopPropagation(); });
+
+  // ---- 收藏夹（收藏的这几张 = Windows 轮放列表）----
+  //
+  // 以前列表存在 localStorage：每次启动端口都变（origin = 协议+主机+端口），
+  // 等于换了一个站点，列表当然就「被清空」了。现在存在本地服务里
+  // （wallhaven/app_state.json），关程序、换端口、重开都还在。
+  // file:// 下没有服务，退回 localStorage（同一路径的 origin 稳定，够用）。
+  var FAV_KEY = 'wall_fav_v1';
+  var SEC_KEY = 'wall_fav_sec_v1';
+  var FAV = [];
+  var favPanel = document.getElementById('fav');
+  var favGrid = document.getElementById('favGrid');
+  var favBtn = document.getElementById('favBtn');
+  var favCount = document.getElementById('favCount');
+  var favPlay = document.getElementById('favPlay');
+  var favSec = document.getElementById('favSec');
+  var playBtn = document.getElementById('playBtn');
+  var slideRunning = false;
+
+  function api(path, body) {
+    if (!SERVE) return Promise.reject(new Error('no-serve'));
+    var opt = {headers: {'X-Token': SERVE.token}};
+    if (body !== undefined) {
+      opt.method = 'POST';
+      opt.headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(body);
+    }
+    return fetch(path, opt).then(function (r) { return r.json(); });
+  }
+
+  function favIndex(href) {
+    for (var i = 0; i < FAV.length; i++) if (FAV[i].href === href) return i;
+    return -1;
+  }
+
+  function isFav(href) { return !!href && favIndex(href) >= 0; }
+
+  function renderFav() {
+    favCount.textContent = FAV.length;
+    // 卡片右上角的心
+    figures.forEach(function (f) {
+      var a = f.querySelector('a');
+      var heart = f.querySelector('.heart');
+      if (!a || !heart) return;
+      var on = isFav(a.getAttribute('href'));
+      heart.classList.toggle('on', on);
+      heart.textContent = on ? '\u2665' : '\u2661';
+    });
+    syncFavBtn();
+    renderFavGrid();
+  }
+
+  function syncFavBtn() {
+    var cur = lbImg.getAttribute('src');
+    var on = isFav(cur);
+    lbFav.textContent = on ? '\u2665 已收藏' : '\u2661 收藏';
+    lbFav.classList.toggle('on', on);
+    Array.prototype.forEach.call(favGrid.children, function (el) {
+      if (!el.dataset) return;
+      el.classList.toggle('cur', el.dataset.href === cur);
+    });
+  }
+
+  function saveSec(v) {
+    try { localStorage.setItem(SEC_KEY, String(v)); } catch (e) { /* 忽略 */ }
+    if (SERVE) api('/api/interval', {sec: v}).catch(function () {});
+  }
+
+  var lastSec = 5;          // 输入框里「上一次算数的值」，输入不合法时退回它
+  var appliedSec = 0;
+
+  function readSec() {
+    var v = parseInt(favSec.value, 10);
+    if (!(v >= 1 && v <= 86400)) v = lastSec;     // 别偷偷改成 5，退回上次的值
+    favSec.value = v;
+    lastSec = v;
+    saveSec(v);
+    return v;
+  }
+
+  // 失焦 / 回车 / 开始轮放都按输入框里的秒数来；正在跑就立刻改周期
+  function applyInterval() {
+    var sec = readSec();
+    if (!SERVE || !slideRunning || sec === appliedSec) return;
+    api('/api/slideshow', {
+      action: 'start', interval: sec,
+      items: FAV.map(function (it) { return it.href; })
+    }).then(function (j) {
+      if (j && j.ok) { appliedSec = sec; setSlide(true); toast('轮放周期已改成 ' + sec + ' 秒'); }
+      else { toast('改周期失败：' + ((j && j.error) || '未知')); }
+    }).catch(function () { toast('连不上本地服务'); });
+  }
+
+  function saveFav() {
+    if (!SERVE) {
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(FAV)); } catch (e) { /* 忽略 */ }
+      return;
+    }
+    api('/api/fav', {favorites: FAV}).then(function (j) {
+      if (j && j.favorites) FAV = j.favorites;
+      renderFav();
+    }).catch(function () { toast('收藏没存上：连不上本地服务'); });
+  }
+
+  // 收藏夹面板用的缩略图：拿卡片里那张 _thumbs 的地址，别让面板去加载几张 10 MB 的原图
+  function thumbOf(href) {
+    for (var i = 0; i < figures.length; i++) {
+      var a = figures[i].querySelector('a');
+      if (a && a.getAttribute('href') === href) {
+        var im = figures[i].querySelector('img');
+        return im ? im.getAttribute('src') : href;
+      }
+    }
+    return href;
+  }
+
+  function toggleFav(href, cap, thumb) {
+    if (!href) return;
+    var at = favIndex(href);
+    if (at >= 0) {
+      // 取消收藏也要确认（用户要求）；只动收藏夹，不碰本地文件
+      ask('把这张从收藏夹移除？（不会删除本地文件）', '移除').then(function (ok) {
+        if (!ok) return;
+        var idx = favIndex(href);
+        if (idx < 0) return;
+        FAV.splice(idx, 1);
+        renderFav();
+        saveFav();
+        toast('已取消收藏');
+      });
+      return;
+    }
+    FAV.push({href: href, thumb: thumb || thumbOf(href), cap: cap || ''});
+    renderFav();
+    saveFav();
+    toast('已收藏（共 ' + FAV.length + ' 张）');
+  }
+
+  function renderFavGrid() {
+    favGrid.innerHTML = '';
+    if (!FAV.length) {
+      favGrid.innerHTML = '<div class="empty">收藏夹是空的：鼠标放到图片上，点右上角的 \u2661 就收藏了；'
+        + '收藏的这几张就是 Windows 轮放的图片列表。</div>';
+      return;
+    }
+    FAV.forEach(function (item, i) {
+      var box = document.createElement('div');
+      box.className = 'item';
+      box.dataset.href = item.href;
+      var img = document.createElement('img');
+      img.src = item.thumb || item.href;
+      img.loading = 'lazy';
+      img.title = '点开整屏看大图（左右翻只在这几张收藏里转）';
+      img.addEventListener('click', function () {
+        openFavAt(i);          // 收藏夹整屏留着，关掉灯箱就回到收藏夹
+      });
+      var no = document.createElement('span');
+      no.className = 'no';
+      no.textContent = i + 1;
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.type = 'button';
+      del.title = '取消收藏';
+      del.textContent = '\u00d7';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleFav(item.href, item.cap, item.thumb);
+      });
+      box.appendChild(img);
+      box.appendChild(no);
+      box.appendChild(del);
+      favGrid.appendChild(box);
+    });
+    syncFavBtn();
+  }
+
+  function openFavPanel() {
+    renderFavGrid();
+    favPanel.classList.add('on');
+    favPanel.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeFavPanel() {
+    favPanel.classList.remove('on');
+    favPanel.setAttribute('aria-hidden', 'true');
+  }
+
+  // 轮放状态：现在只有一种实现 —— Windows 自带的桌面幻灯片放映
+  function setSlide(on) {
+    slideRunning = !!on;
+    playBtn.textContent = slideRunning ? '\u25a0 停止轮放' : '\u25b6 轮放收藏夹';
+    playBtn.classList.toggle('running', slideRunning);
+    favPlay.textContent = slideRunning ? '\u25a0 停止轮放' : '\u25b6 轮放收藏夹';
+    favPlay.classList.toggle('primary', !slideRunning);
+  }
+
+  function startSlide() {
+    if (!SERVE) { toast('轮放要用 run-serve.cmd 打开页面才能用'); return; }
+    if (!FAV.length) { toast('收藏夹是空的，先收藏几张'); return; }
+    var sec = readSec();
+    api('/api/slideshow', {
+      action: 'start', interval: sec,
+      items: FAV.map(function (it) { return it.href; })
+    }).then(function (j) {
+      if (j && j.ok) {
+        appliedSec = sec;
+        setSlide(true);
+        toast('已交给 Windows 幻灯片放映（每 ' + sec + ' 秒）：关掉本程序也会继续换');
+      } else {
+        toast('启动失败：' + ((j && j.error) || '未知'));
+      }
+    }).catch(function () { toast('连不上本地服务'); });
+  }
+
+  function stopSlide() {
+    if (!SERVE) return;
+    api('/api/slideshow', {action: 'stop'}).then(function (j) {
+      setSlide(false);
+      toast(j && j.ok ? '轮放已停止，壁纸停在当前这张' : ('停止失败：' + ((j && j.error) || '未知')));
+    }).catch(function () { toast('连不上本地服务'); });
+  }
+
+  // 开页面先拉一次服务端状态：收藏夹 / 间隔 / 轮放是否还在跑
+  function loadFav() {
+    if (!SERVE) {
+      try { FAV = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { FAV = []; }
+      if (!Array.isArray(FAV)) FAV = [];
+      var sec0 = parseInt(localStorage.getItem(SEC_KEY) || '', 10);
+      lastSec = (sec0 >= 1 && sec0 <= 86400) ? sec0 : 5;
+      favSec.value = lastSec;
+      renderFav();
+      return;
+    }
+    api('/api/state').then(function (j) {
+      FAV = (j && j.favorites) || [];
+      var sec = (j && j.interval) || 5;
+      lastSec = (sec >= 1 && sec <= 86400) ? sec : 5;
+      favSec.value = lastSec;
+      setSlide(!!(j && j.running));
+      // 老版本把轮放列表塞在 localStorage（wall_plan_v1），搬一次过来
+      if (!FAV.length) {
+        var old = [];
+        try { old = JSON.parse(localStorage.getItem('wall_plan_v1') || '[]'); } catch (e) { old = []; }
+        if (Array.isArray(old) && old.length) {
+          FAV = old.map(function (it) {
+            return {href: it.href, thumb: it.thumb || it.href, cap: it.cap || ''};
+          });
+          saveFav();
+          toast('已把原来的轮放列表搬进收藏夹');
+        }
+      }
+      renderFav();
+    }).catch(function () {
+      favSec.value = 5;
+      renderFav();
+    });
+  }
+
+  favBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (favPanel.classList.contains('on')) closeFavPanel();
+    else openFavPanel();
+  });
+
+  playBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (slideRunning) stopSlide();
+    else startSlide();
+  });
+
+  favPlay.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (slideRunning) stopSlide();
+    else startSlide();
+  });
+
+  document.getElementById('favClose').addEventListener('click', function (e) {
+    e.stopPropagation();
+    closeFavPanel();
+  });
+
+  document.getElementById('favClear').addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!FAV.length) return;
+    ask('清空收藏夹？只是取消收藏，图片不会被删除。', '清空').then(function (ok) {
+      if (!ok) return;
+      FAV = [];
+      renderFav();
+      saveFav();
+      toast('收藏夹已清空');
+    });
+  });
+
+  favSec.addEventListener('change', applyInterval);
+  favSec.addEventListener('blur', applyInterval);
+  favSec.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); favSec.blur(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    // 灯箱开着时 Esc 只关灯箱（那个监听器注册得晚，先在这里让开）
+    if (e.key === 'Escape' && favPanel.classList.contains('on')
+        && !lb.classList.contains('on')) closeFavPanel();
+  });
+
+  // ---- 删除图片：确认 → 服务端删文件 + 重建索引 → 页面上把这张抹掉 ----
+  var cf = document.getElementById('cf');
+  var cfMsg = document.getElementById('cfMsg');
+  var cfOk = document.getElementById('cfOk');
+  var cfNo = document.getElementById('cfNo');
+
+  function ask(msg, okLabel) {
+    return new Promise(function (resolve) {
+      cfMsg.textContent = msg;
+      cfOk.textContent = okLabel || '确定';
+      cf.classList.add('on');
+      cf.setAttribute('aria-hidden', 'false');
+      function finish(v) {
+        cf.classList.remove('on');
+        cf.setAttribute('aria-hidden', 'true');
+        cfOk.removeEventListener('click', yes);
+        cfNo.removeEventListener('click', no);
+        document.removeEventListener('keydown', onKey, true);
+        resolve(v);
+      }
+      function yes(e) { e.stopPropagation(); finish(true); }
+      function no(e) { e.stopPropagation(); finish(false); }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+      }
+      cfOk.addEventListener('click', yes);
+      cfNo.addEventListener('click', no);
+      document.addEventListener('keydown', onKey, true);
+    });
+  }
+
+  // 从 figures / DOM 里摘掉一张（不碰服务端）
+  function dropFigure(href) {
+    for (var i = 0; i < figures.length; i++) {
+      var a = figures[i].querySelector('a');
+      if (a && a.getAttribute('href') === href) {
+        figures[i].remove();
+        figures.splice(i, 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function deleteImage(info) {
+    var href = info && info.href;
+    if (!href) return;
+    if (!SERVE) { toast('删除要用 run-serve.cmd 打开页面才能用'); return; }
+    ask('从本地删除这张图片？删掉之后不可恢复，索引会同时重建。', '删除').then(function (ok) {
+      if (!ok) return;
+      toast('正在删除，重建索引…');
+      api('/api/delete', {path: href}).then(function (j) {
+        if (!j || !j.ok) { toast('删除失败：' + ((j && j.error) || '未知')); return; }
+        dropFigure(href);
+        if (j.favorites) FAV = j.favorites;
+        renderFav();
+        apply();
+        // 灯箱里正看着这张：换成当前位次上的下一张，没有了就关掉
+        if (lb.classList.contains('on') && lbImg.getAttribute('src') === href) {
+          var list = currentList();
+          if (list.length) showAt(lbAt); else closeLb();
+        }
+        toast('已删除，索引已重建（共 ' + (j.images == null ? '?' : j.images) + ' 张）');
+      }).catch(function () { toast('连不上本地服务'); });
+    });
+  }
+
+  // 灯箱里的「收藏 / 已收藏」
+  lbFav.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var href = lbImg.getAttribute('src');
+    if (!href) return;
+    var list = currentList();
+    var cap = (list[lbAt] && list[lbAt].cap) || '';
+    toggleFav(href, cap);
+  });
+
+  // 灯箱底部：设为壁纸 / 打开位置 / 删除 都要有本地服务
+  var lbReveal = document.getElementById('lbReveal');
+  var lbDel = document.getElementById('lbDel');
+  if (!SERVE) {
+    [lbWall, lbReveal, lbDel].forEach(function (b) {
+      b.disabled = true;
+      b.style.opacity = '.45';
+      b.style.cursor = 'default';
+      b.title = '要用 run-serve.cmd 打开页面才能用';
+    });
+  } else {
+    lbWall.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setWall(lbImg.getAttribute('src'));
+    });
+    lbReveal.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var href = lbImg.getAttribute('src');
+      if (!href) return;
+      api('/api/reveal', {path: href}).then(function () { toast('已在资源管理器里定位'); })
+        .catch(function () { toast('连不上本地服务'); });
+    });
+    lbDel.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var href = lbImg.getAttribute('src');
+      if (!href) return;
+      var list = currentList();
+      deleteImage({href: href, cap: (list[lbAt] && list[lbAt].cap) || ''});
+    });
+  }
+
+  loadFav();
+
+  // ---- 缩略图右键菜单 ----
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 2200);
+  }
+
+  function setWall(href) {
+    if (!SERVE) return;
+    toast('正在设置壁纸…');
+    api('/api/wallpaper', {path: href, style: 'fill'}).then(function (j) {
+      if (!j || !j.ok) { toast('失败：' + ((j && j.error) || '未知')); return; }
+      var was = slideRunning;
+      if (j.slideshow) setSlide(!!j.slideshow.running);
+      else setSlide(false);
+      toast(was && !slideRunning ? '壁纸已更新 ✔（轮放已停止）' : '壁纸已更新 ✔');
+    }).catch(function () { toast('连不上本地服务（run-serve.cmd 还开着吗）'); });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (!lb.classList.contains('on')) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); showAt(lbAt - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); showAt(lbAt + 1); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeLb(); }
+  });
+
+  // 开关菜单不进历史：后退只用来「退回上一级筛选」
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (open) { closeAll(); return; }
+    openPanel();
+  });
+
+  document.addEventListener('click', function () {
+    if (open) closeAll();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && open) closeAll();
+  });
+
+  // 浏览器的前进/后退：原生行为，按历史记录走（可能就是跨层的跳跃），
+  // 不再像上一版那样把后退改写成「退一层」——那个职责交给 ◀ 按钮。
+  window.addEventListener('popstate', function (e) {
+    fwdStack = [];
+    restore(e.state || {sel: ''});
+  });
+
+  // 点窗口右上角的 × 要「彻底关掉程序」：窗口消失时给本地服务发一个下班信号。
+  // 服务端会等 0.9 秒，这期间有新页面请求（就是按了 F5）就不退。
+  window.addEventListener('beforeunload', function () {
+    if (!SERVE) return;
+    try {
+      navigator.sendBeacon('/api/quit?t=' + encodeURIComponent(SERVE.token));
+    } catch (e) { /* 没有 sendBeacon 时靠服务端的进程守望兜底 */ }
+  });
+
+  // 初始状态：URL 带 #s= 就按它恢复，否则从「全部」开始
+  var boot = decodeHash();
+  try { history.replaceState(boot, '', stateHash(boot.sel)); } catch (err) { /* ignore */ }
+  restore(boot);
+})();
+</script></html>""")
+
+
+def render_page(entries, tree, title: str, base_dir: Path) -> str:
+    cards = []
+    for path, collection, cat, ratio, res, width, height, purity in entries:
+        rel_from_coll = path.relative_to(collection).as_posix()
+        thumb = collection / "_thumbs" / W.thumb_name_for(rel_from_coll)
+        target = thumb if thumb.exists() else path
+        thumb_ref = os.path.relpath(target, base_dir).replace("\\", "/")
+        href = os.path.relpath(path, base_dir).replace("\\", "/")
+        size_mb = path.stat().st_size / 1024 / 1024
+        dims = f"{width}x{height}" if width else "未知"
+        cap = f"{dims} · {size_mb:.1f} MB<br>{ratio} / {res}"
+        if purity:
+            cap = f"{dims} · {size_mb:.1f} MB<br>{purity} · {ratio} / {res}"
+        cards.append(
+            f'<figure data-cat="{cat}" data-purity="{purity}" '
+            f'data-ratio="{ratio}" data-res="{res}">'
+            f'<a href="{href}" target="_blank" rel="noopener">'
+            f'<img loading="lazy" src="{thumb_ref}" alt=""></a>'
+            f"<figcaption>{cap}</figcaption></figure>"
+        )
+
+    data = {"total": len(cards), "nodes": build_menu_nodes(tree)}
+    return PAGE.safe_substitute(
+        title=title,
+        total=len(cards),
+        cards="".join(cards),
+        data=json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+    )
+
+
+def build_index(root: Path, out: Path = None) -> dict:
+    root = Path(root).expanduser().resolve()
+    out_file = Path(out) if out else W.CONFIG.index_out
+
+    images, groups = collect(root)
+
+    # 一张图都没有也照样写一个空页面：新解压的包第一次打开 run-serve 时，
+    # 没有 wall.html 会直接报错退出，用户就卡在第一步了。
+    if not images:
+        title = out_file.parent.name if out_file.parent != root else root.name
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        out_file.write_text(render_page([], {}, title, out_file.parent), encoding="utf-8")
+        return {"images": 0, "categories": 0, "ratios": 0, "resolutions": 0,
+                "thumbs": {}, "output": out_file}
+
+    # 缩略图缺的当场补，否则页面里会留一堆原图直连（几十 MB 一张）。
+    thumbs = {"made": 0, "reused": 0, "total": 0}
+    for collection in groups:
+        stats = W.ensure_thumbs(collection)
+        for key in thumbs:
+            thumbs[key] += stats.get(key, 0)
+
+    tree, entries = build_entries(images, root)
+    title = out_file.parent.name if out_file.parent != root else root.name
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(render_page(entries, tree, title, out_file.parent), encoding="utf-8")
+
+    # 统计：树可能是「分类→分级→比例→分辨率」，也可能是老结构，两种都走一遍
+    def ratio_tables():
+        for node in tree.values():
+            if node.get("purities"):
+                for pnode in node["purities"].values():
+                    yield pnode.get("ratios", {})
+            yield node.get("ratios", {})
+
+    tables = list(ratio_tables())
+    all_ratios = {r for t in tables for r in t}
+    all_res = {res for t in tables for r in t.values() for res in r["reses"]}
+    return {
+        "images": len(entries),
+        "categories": len(tree),
+        "ratios": len(all_ratios),
+        "resolutions": len(all_res),
+        "thumbs": thumbs,
+        "output": out_file,
+    }
+
+
+def build_each(root: Path) -> list:
+    """root 下每个分类目录各生成一份 wall.html（只含本目录的图）。"""
+    root = Path(root).expanduser().resolve()
+    _, groups = collect(root)
+    results = []
+    for collection in sorted(groups):
+        stats = build_index(collection, collection / "wall.html")
+        if stats["output"]:
+            results.append(stats)
+    return results
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root", nargs="?", default=None,
+                    help="要汇总的根目录，默认 W.CONFIG.index_root")
+    ap.add_argument("-o", "--out", default=None,
+                    help="输出 html，默认 W.CONFIG.index_out")
+    ap.add_argument("--each", action="store_true",
+                    help="root 下每个分类目录各生成一份 wall.html")
+    args = ap.parse_args()
+
+    root = Path(args.root) if args.root else W.CONFIG.index_root
+
+    if args.each:
+        results = build_each(root)
+        if not results:
+            raise SystemExit(f"{root} 下没有图片")
+        for stats in results:
+            print(f"{stats['output']}  {stats['images']} 张 / "
+                  f"{stats['ratios']} 比例 / {stats['resolutions']} 分辨率档")
+        print(f"共 {len(results)} 个分类，"
+              f"缩略图新建 {sum(s['thumbs']['made'] for s in results)}")
+        return
+
+    stats = build_index(root, Path(args.out) if args.out else None)
+    if not stats["output"]:
+        raise SystemExit(f"{root} 下没有图片")
+    print(f"输出: {stats['output']}")
+    print(f"图片: {stats['images']} 张")
+    print(f"分类: {stats['categories']} 个")
+    print(f"比例: {stats['ratios']} 个")
+    print(f"分辨率档: {stats['resolutions']} 个")
+    print(f"缩略图: 新建 {stats['thumbs']['made']}，复用 {stats['thumbs']['reused']}")
+
+
+if __name__ == "__main__":
+    main()

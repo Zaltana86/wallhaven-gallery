@@ -1,0 +1,354 @@
+"""打可分发包：把脚本、依赖清单、配置模板、一键脚本攒成一个 zip。
+
+    python make_dist.py                # 轻量包（对方要自己装 Python 3.10+）
+    python make_dist.py --portable     # 自带精简 Python 运行时，解压即用
+    python make_dist.py --no-zip       # 只生成目录
+
+刻意不打包的东西（这些是「我这台机器的状态」，不是程序）：
+    apikey.txt / auth.json            登录凭据
+    .wallhaven_profile/               Chrome profile（~152 MB）
+    .downloaded.txt                   已下载清单
+    *.log                             日志
+    wallpaper/ pics/ _thumbs/          实际图片
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+VERSION = "0.4.7"
+NAME = "wallhaven-dl"
+
+# 脚本在 src/wallhaven/ 里，项目根是上两级；所有路径都相对它算，换机器不用改
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"
+DIST = ROOT / "dist"
+MANUAL_DIR = ROOT
+MANUALS = ("使用说明.pdf", "使用说明.md")
+
+
+def _default_runtime() -> Path:
+    """便携运行时 = 本机 .venv 背后那个独立 Python（uv 装的 python-build-standalone）。
+
+    不去写死某个用户目录：读 .venv/pyvenv.cfg 里的 home=，那才是真正可搬家、
+    不含 pyvenv.cfg 的解释器目录。读不到就退回 .venv 本身，再由下面的检查报错。
+    """
+    cfg = ROOT / ".venv" / "pyvenv.cfg"
+    if cfg.is_file():
+        for line in cfg.read_text(encoding="utf-8", errors="ignore").splitlines():
+            key, _, val = line.partition("=")
+            if key.strip() == "home" and val.strip():
+                cand = Path(val.strip())
+                if (cand / "python.exe").exists():
+                    return cand
+    return ROOT / ".venv"
+
+
+RUNTIME = Path(os.environ.get("WDLD_RUNTIME") or _default_runtime())
+
+# 精简运行时：删掉跟「跑脚本 + 下载 + 画缩略图」无关的部分
+# （开发头文件、Tcl/Tk、测试套件、pip/setuptools，还有一堆 pyc）
+RUNTIME_TRIM_DIRS = [
+    "include", "libs", "tcl", "Scripts", "share",
+    r"Lib\tkinter", r"Lib\idlelib", r"Lib\ensurepip", r"Lib\venv",
+    r"Lib\distutils", r"Lib\lib2to3", r"Lib\test", r"Lib\turtledemo",
+    r"Lib\site-packages\pip", r"Lib\site-packages\setuptools",
+    r"Lib\site-packages\_distutils_hack", r"Lib\site-packages\pkg_resources",
+]
+RUNTIME_TRIM_FILES = [
+    r"DLLs\_tkinter.pyd", r"DLLs\tcl86t.dll", r"DLLs\tk86t.dll",
+    r"pythonw.exe", r"Lib\turtle.py", r"Lib\EXTERNALLY-MANAGED",
+]
+RUNTIME_TRIM_GLOBS = [
+    r"Lib\site-packages\pip-*.dist-info", r"Lib\site-packages\setuptools-*.dist-info",
+    r"Lib\site-packages\distutils-precedence.pth", r"Lib\site-packages\README.txt",
+]
+
+# 目录级排除（任意层级命中就跳过）
+SKIP_DIRS = {".wallhaven_profile", "__pycache__", "wallpaper", "pics", "_thumbs",
+             "_videos", ".venv", ".idea", "node_modules"}
+# 文件名级排除（含打包脚本本身：它们和代码放在一起，但不该进包）
+SKIP_FILES = {"apikey.txt", "auth.json", ".downloaded.txt", ".screen.txt",
+              "purity_cache.json", "app_state.json",
+              "make_dist.py", "build_manual.py"}
+SKIP_SUFFIXES = {".log", ".pyc", ".pyo", ".csv"}
+
+REQUIREMENTS = """\
+# 只列「下载 + 看图 + 登录」真正用到的
+pillow>=12.3.0
+requests>=2.34.2
+websocket-client>=1.9.2
+"""
+
+LICENSE_TXT = """\
+个人使用许可 / Personal Use License
+
+1. 你可以自由复制、修改、分发本程序及其源码。
+2. 本程序按「现状」提供，不附带任何明示或暗示的担保。
+3. 使用者自行负责其使用行为，包括但不限于账号、带宽、目标网站的服务条款。
+4. 分发时请保留本文件与作者署名。
+
+（把这里换成你自己的协议也可以：MIT / Apache-2.0 等，
+  注意 gallery-dl 是 GPL-2.0，二进制分发时要把它的许可一并带上。）
+"""
+
+SETUP = """\
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+echo === 1/2 检查 Python ===
+where python >nul 2>nul
+if errorlevel 1 (
+  echo [x] 没找到 python。装 Python 3.10+ 并勾选 "Add python.exe to PATH"，然后重开这个窗口。
+  pause
+  exit /b 1
+)
+python -c "import sys; assert sys.version_info>=(3,10), sys.version; print('python', sys.version.split()[0])"
+if errorlevel 1 (
+  echo [x] Python 版本太低，需要 3.10 以上。
+  pause
+  exit /b 1
+)
+
+echo === 2/2 建虚拟环境并装依赖 ===
+if not exist ".venv\\Scripts\\python.exe" (
+  python -m venv .venv
+  if errorlevel 1 (
+    echo [x] 建虚拟环境失败。
+    pause
+    exit /b 1
+  )
+)
+".venv\\Scripts\\python.exe" -m pip install --upgrade pip
+rem 国内网络慢就加镜像： -i https://pypi.tuna.tsinghua.edu.cn/simple
+".venv\\Scripts\\python.exe" -m pip install -r requirements.txt
+if errorlevel 1 (
+  echo [x] 依赖安装失败，往上翻看 pip 的报错。
+  pause
+  exit /b 1
+)
+echo.
+echo [ok] 装好了，双击 run-wallhaven.cmd 开始。
+pause
+"""
+
+RUN_TMPL = """\
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+if not exist ".venv\\Scripts\\python.exe" (
+  echo 还没装依赖，先双击 setup.cmd
+  pause
+  exit /b 1
+)
+".venv\\Scripts\\python.exe" -X utf8 {script} %*
+echo.
+pause
+"""
+
+RUN_PORTABLE = """\
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+if not exist "{py}" (
+  echo 找不到内置 Python 运行时：{py}
+  echo 包解压不完整，重新解压一次（别只复制部分文件）
+  pause
+  exit /b 1
+)
+"{py}" -X utf8 {script} %*
+echo.
+pause
+"""
+
+
+def write(p: Path, text: str, crlf: bool = False, encoding: str = "utf-8") -> None:
+    """写文本文件，默认 UTF-8，可选 CRLF。
+
+    .cmd 用 **UTF-8 无 BOM + 首行 chcp 65001**：实测这台机器上 UTF-8 批处理的中文 echo 正常，
+    GBK 编码的反而因为代码页已是 65001 而变乱码。Python 侧统一 `-X utf8`，两边一致。
+    """
+    p.parent.mkdir(parents=True, exist_ok=True)
+    data = text.replace("\n", "\r\n") if crlf else text
+    with open(p, "w", encoding=encoding, newline="") as fh:
+        fh.write(data)
+
+
+def should_skip(p: Path) -> bool:
+    if any(part in SKIP_DIRS for part in p.parts):
+        return True
+    if p.name in SKIP_FILES or p.suffix.lower() in SKIP_SUFFIXES:
+        return True
+    return False
+
+
+def copy_tree(src: Path, dst: Path, files=None) -> list:
+    copied = []
+    dst.mkdir(parents=True, exist_ok=True)
+    for item in sorted(src.rglob("*")):
+        if item.is_dir() or should_skip(item):
+            continue
+        if files and item.suffix.lower() not in files:
+            continue
+        rel = item.relative_to(src)
+        target = dst / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(item, target)
+        copied.append(target)
+    return copied
+
+
+def scrub_credentials(path: Path) -> None:
+    """开发版把账号密码写在 Config 默认值里；进包前必须抹掉，别跟着发出去。"""
+    import re
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r'(username: str\s*=\s*)".*?"', r'\1""', text)
+    text = re.sub(r'(password: str\s*=\s*)".*?"', r'\1""', text)
+    path.write_text(text, encoding="utf-8")
+
+
+def bundle_manuals(out: Path) -> None:
+    """把生成好的中文说明书拷进包里（PDF 给人看，MD 给记事本/浏览器看）。"""
+    missing = []
+    for name in MANUALS:
+        src = MANUAL_DIR / name
+        if not src.is_file():
+            missing.append(name)
+            continue
+        shutil.copy2(src, out / name)
+    if missing:
+        print("警告：说明书缺失，包里没有：" + "、".join(missing)
+              + "\n  先跑 build_manual.py 生成 使用说明.md / 使用说明.pdf")
+
+
+def bundle_runtime(out: Path) -> Path:
+    """把便携 CPython 复制进 out/python，装好依赖并精简。
+
+    顺序不能反：先去掉 PEP 668 的 EXTERNALLY-MANAGED 标记，uv/pip 才肯往里面装东西；
+    装完再删 pip/setuptools 和 Tcl/Tk 那些用不上的东西。
+    """
+    exe = RUNTIME / "python.exe"
+    if not exe.exists():
+        raise SystemExit(
+            f"找不到便携运行时：{RUNTIME}\n"
+            "  uv python install 3.10\n"
+            "  或设环境变量 WDLD_RUNTIME 指向已有的 python-build-standalone 目录"
+        )
+
+    dst = out / "python"
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(RUNTIME, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for marker in (dst / "Lib" / "EXTERNALLY-MANAGED", dst / "EXTERNALLY-MANAGED"):
+        marker.unlink(missing_ok=True)
+
+    req = out / "requirements.txt"
+    uv = shutil.which("uv")
+    if uv:
+        cmd = [uv, "pip", "install", "--python", str(dst / "python.exe"),
+               "--link-mode", "copy", "-r", str(req)]
+    else:
+        cmd = [str(dst / "python.exe"), "-m", "pip", "install",
+               "--no-warn-script-location", "-r", str(req)]
+    print("装依赖:", " ".join(cmd))
+    subprocess.run(cmd, check=True)
+
+    for rel in RUNTIME_TRIM_DIRS:
+        p = dst / rel
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+    for rel in RUNTIME_TRIM_FILES:
+        (dst / rel).unlink(missing_ok=True)
+    for rel in RUNTIME_TRIM_GLOBS:
+        for p in dst.glob(rel):
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink(missing_ok=True)
+    for cache in dst.rglob("__pycache__"):
+        shutil.rmtree(cache, ignore_errors=True)
+
+    size = sum(f.stat().st_size for f in dst.rglob("*") if f.is_file()) / 1024 / 1024
+    print("运行时: %.1f MB（精简后）" % size)
+    return dst
+
+
+def build(no_zip: bool = False, portable: bool = False) -> Path:
+    tag = f"{NAME}-{VERSION}" + ("-portable" if portable else "")
+    out = DIST / tag
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+
+    # 1) 代码：只带 wallhaven/（含 common/）。
+    #    danbooru 那套要代理、要另配 tag，小白用不上，不往包里塞。
+    copy_tree(SRC / "wallhaven", out / "wallhaven", {".py", ".ps1"})
+
+    # 2) 配置模板：直接用仓库根目录那份（用户复制成 config.json 就能改）
+    #    放在包根目录（和 run-*.cmd 同层），一眼能看到
+    example = ROOT / "config.example.json"
+    write(out / "config.example.json", example.read_text(encoding="utf-8"))
+
+    scrub_credentials(out / "wallhaven" / "wallhaven_login.py")
+
+    # 3) 依赖与说明书（使用说明.pdf / 使用说明.md，由 build_manual.py 生成）
+    write(out / "requirements.txt", REQUIREMENTS)
+    bundle_manuals(out)
+    write(out / "LICENSE.txt", LICENSE_TXT)
+
+    # 4) 运行时 + 一键脚本
+    if portable:
+        bundle_runtime(out)
+        py_expr = r"python\python.exe"
+        # 只给三个：登录拿 token → 看图 → 下载。
+        # 重建索引 run-index.cmd 已经去掉：下载脚本结尾会自动重建，用户不用点。
+        for name, script in [
+            ("run-login.cmd", r"wallhaven\wallhaven_login.py"),
+            ("run-serve.cmd", r"wallhaven\wall_serve.py --hide-console"),
+            ("run-wallhaven.cmd", r"wallhaven\wallpaper.py"),
+        ]:
+            write(out / name, RUN_PORTABLE.format(py=py_expr, script=script), crlf=True)
+    else:
+        write(out / "setup.cmd", SETUP, crlf=True)
+        # 同上：只留三个
+        for name, script in [
+            ("run-login.cmd", r"wallhaven\wallhaven_login.py"),
+            ("run-serve.cmd", r"wallhaven\wall_serve.py --hide-console"),
+            ("run-wallhaven.cmd", r"wallhaven\wallpaper.py"),
+        ]:
+            write(out / name, RUN_TMPL.format(script=script), crlf=True)
+
+    if no_zip:
+        return out
+
+    zip_path = DIST / f"{tag}.zip"
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for f in sorted(out.rglob("*")):
+            if f.is_file():
+                zf.write(f, f"{tag}/{f.relative_to(out).as_posix()}")
+    return zip_path
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--portable", action="store_true",
+                    help="把精简 Python 运行时打进包里（对方不用装 Python）")
+    ap.add_argument("--no-zip", action="store_true")
+    args = ap.parse_args()
+    path = build(args.no_zip, args.portable)
+    print("输出:", path)
+    if path.is_file():
+        print("大小: %.1f MB" % (path.stat().st_size / 1024 / 1024))
+    else:
+        total = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+        print("目录大小: %.1f MB" % (total / 1024 / 1024))
+

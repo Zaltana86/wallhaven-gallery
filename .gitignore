@@ -1,0 +1,45 @@
+# 本机运行时状态：开源/分享时都不要带上
+.venv/
+__pycache__/
+*.py[oc]
+
+# 登录凭据与索引缓存（等于账号，别提交）
+src/wallhaven/apikey.txt
+src/wallhaven/auth.json
+src/wallhaven/app_state.json
+src/wallhaven/purity_cache.json
+src/wallhaven/.downloaded.txt
+src/danbooru/.downloaded.txt
+src/wallhaven/.wallhaven_profile/
+src/wallhaven/.wall_app_profile/
+src/danbooru/.danbooru_profile/
+.*_profile/
+
+# 用户自己的配置（仓库里只有 config.example.json）
+config.json
+src/wallhaven/config.json
+src/danbooru/config.json
+
+# 下载结果 / 日志 / 数据
+wallpaper/
+pics/
+*.log
+*.csv
+
+# 构建产物
+dist/
+build/
+wheels/
+*.egg-info
+_manual.html
+使用说明.pdf
+使用说明.md
+
+# IDE / 工具
+.idea/
+.vscode/
+.codeartsdoer
+.security
+
+# IDE / 工具
+*.iml
