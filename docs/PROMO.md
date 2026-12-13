@@ -65,17 +65,45 @@ docs/social-preview.png（1280×640）已经画好了，直接上传：
 
 现在是空的（`body: ""`）。每个版本补一段，模板：
 
+Release 只有一个 body，所以中英放同一份：英文在上（国际用户默认看到），
+中文用 `<details>` 折起来（想看的点开，不想看的也不碍事）。GitHub 的 Release
+正文支持 HTML，折叠块是有效的。
+
 ````markdown
 ### Download
 - **`wallhaven-dl-<ver>-portable.zip`** — Windows x64, unzip and double-click, no Python needed (16 MB)
 - `wallhaven-dl-<ver>.zip` — slim build, requires Python 3.10+
 
-### What changed
-- …
+### What it does
+Bulk-download from wallhaven with your own query, then auto-organise into
+`<query>/<purity>/ratio_x/resolution/`. A local gallery lets you filter, view
+full screen, favorite, delete, and hand favorites to the Windows slideshow.
 
 ### Notes
-- Console output is in Chinese; the manual ships in English (`Manual-EN.pdf`) and Chinese (`Manual-ZH.pdf`).
+- Console output is in Chinese; the manual ships in English and Chinese.
 - NSFW requires a one-time sign-in via `run-login.cmd`.
+
+---
+
+<details>
+<summary>中文说明</summary>
+
+### 下载
+- **`wallhaven-dl-<ver>-portable.zip`** — Windows x64，解压双击即用，不用装 Python（16 MB）
+- `wallhaven-dl-<ver>.zip` — 轻量版，需要 Python 3.10+
+
+### 它做什么
+用你自己的关键词从 wallhaven 批量下载，下完自动按
+`<关键词>/<分级>/ratio_x/<分辨率>/` 归档。自带本地图库：按分类/分级/比例/分辨率
+筛选、全屏灯箱、收藏、删图，还能把收藏一键交给 Windows 幻灯片轮放。
+
+### 说明
+- 控制台输出是中文，说明书有中英两份（`Manual-ZH.pdf` / `Manual-EN.pdf`）。
+- 成人内容需要在 `run-login.cmd` 里登录一次。
+- 首次运行默认用 `toplist` 排序，保证能下到东西；想要新图就把 `config.json`
+  里的 `sorting` 改成 `"random"`。
+
+</details>
 ````
 
 ---
