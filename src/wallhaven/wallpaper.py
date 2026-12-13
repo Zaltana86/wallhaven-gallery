@@ -78,6 +78,39 @@ BUCKET_GRANULARITY = 0.05
 #                         配 置 区
 # ============================================================
 
+# Wallhaven 的榜单时间范围（topRange），页面上一共就这几个值。
+# 键是能接受的写法（大小写不敏感、可带 "1"/"day" 这类别名），值是真正发出去的参数。
+TOP_RANGE_ALIASES = {
+    "1d": "1d", "1day": "1d", "day": "1d",
+    "3d": "3d", "3day": "3d",
+    "1w": "1w", "1week": "1w", "week": "1w",
+    "1m": "1M", "1month": "1M", "month": "1M",
+    "3m": "3M", "3month": "3M", "quarter": "3M",
+    "6m": "6M", "6month": "6M", "halfyear": "6M",
+    "1y": "1y", "1year": "1y", "year": "1y",
+}
+
+
+def normalize_top_range(value) -> str:
+    """把 config 里的 top_range 收成 Wallhaven 认的写法。
+
+    留空（"" 或 null）返回 ""，含义是**不发 topRange 参数**，交给站点默认（最近 1 个月）。
+    写错的值直接抛错，不静默忽略 —— 否则会以为榜单变长了其实没有。
+    """
+    if value is None:
+        return ""
+    text = str(value).strip().replace(" ", "")
+    if not text:
+        return ""
+    key = text.lower()
+    if key in TOP_RANGE_ALIASES:
+        return TOP_RANGE_ALIASES[key]
+    allowed = " / ".join(dict.fromkeys(TOP_RANGE_ALIASES.values()))
+    raise ValueError(
+        f"top_range={value!r} 不是有效值，可选：{allowed}"
+        "（也接受 day / week / month / year 这类别名；留空 = 不传，用站点默认的最近 1 个月）"
+    )
+
 
 @dataclass
 class Config:
@@ -198,8 +231,9 @@ class Config:
     # 站点自己的默认是 **1 个月**——所以 toplist 往往只有一百多张、六页就翻到底，
     # 不是程序算错页数，而是榜单本身就这么短。
     #   1d / 3d / 1w / 1M / 3M / 6M / 1y
+    # 也可以写别名 day / week / month / year，大小写不敏感（1m 等同 1M = 一个月）。
+    # **留空 "" 或 null = 不传这个参数**，用站点默认的最近一个月。
     # 默认 "1y"：同一组关键词从 143 张变成 1700+ 张，能真正翻到 empty_limit 那么多页。
-    # 只看最近一个月的高分图就填 "1M"（这是站点默认行为）。
     top_range: str = "1y"
 
     # ---------- 抓取量 ----------
@@ -331,11 +365,7 @@ class Config:
             raise ValueError(f"empty_limit 必须是整数（连续几页全下过就换策略），当前 {self.empty_limit!r}")
         if self.empty_limit < 1:
             raise ValueError(f"empty_limit 至少是 1，当前 {self.empty_limit}")
-        if self.top_range and self.top_range not in ("1d", "3d", "1w", "1M", "3M", "6M", "1y"):
-            raise ValueError(
-                f"top_range 只能是 1d / 3d / 1w / 1M / 3M / 6M / 1y（或空字符串表示不传），"
-                f"当前 {self.top_range!r}"
-            )
+        self.top_range = normalize_top_range(self.top_range)
         if self.sleep < 0.3:
             raise ValueError(f"sleep={self.sleep} 太激进，wallhaven 限速约 45 次/分钟")
         for name, value in (("categories", self.categories), ("purity", self.purity)):
@@ -482,12 +512,25 @@ def load_user_config(cfg: "Config" = CONFIG, path: Path = None) -> bool:
                 val = int(raw)
             elif isinstance(cur, float):
                 val = float(raw)
+            elif isinstance(cur, str):
+                # JSON 里写 null 当成空字符串：top_range 这类「留空 = 用站点默认」的字段靠它
+                val = "" if raw is None else str(raw)
             else:
                 val = str(raw)
         except (TypeError, ValueError):
             log.warning("config.json 里 %s 的类型不对，忽略", key)
             continue
         setattr(cfg, key, val)
+
+        # 少数字段要从「人能写的写法」收成「接口认的写法」，config.json 里的值
+        # 不走 __post_init__，得在这里单独归一。
+        if key == "top_range":
+            try:
+                cfg.top_range = normalize_top_range(val)
+            except ValueError as exc:
+                log.warning("config.json 里 %s", exc)
+                log.warning("  → 这次不传 topRange，按站点默认（最近 1 个月）跑")
+                cfg.top_range = ""
 
     if "out_root" in data:
         if "index_root" not in data:
@@ -915,7 +958,7 @@ def fetch_wallhaven(session, cfg, page, skip=None):
     skip = skip or set()
     params = {"sorting": cfg.sorting, "page": page,
               "categories": cfg.categories, "purity": cfg.purity}
-    # 榜单类排序才认 topRange；不传就是站点默认的 1 个月（toplist 常常只有六页）
+    # 榜单类排序才认 topRange；不传（留空）就是站点默认的最近 1 个月（toplist 常常只有六页）
     if cfg.top_range and cfg.sorting in ("toplist", "favorites", "views"):
         params["topRange"] = cfg.top_range
     q = effective_query(cfg)
@@ -1225,7 +1268,8 @@ def _run_one(cfg: Config) -> None:
     log.info("分辨率 : %s 起   比例: %s   颜色: %s",
              cfg.atleast or "不限", cfg.ratios or "不限", cfg.colors or "不限")
     log.info("排序   : %s%s   目标: %d 张   空页阈值: %d 页%s", cfg.sorting,
-             f"（topRange={cfg.top_range}）" if cfg.top_range and cfg.sorting in ("toplist", "favorites", "views") else "",
+             f"（topRange={cfg.top_range or '站点默认 1M'}）"
+             if cfg.sorting in ("toplist", "favorites", "views") else "",
              cfg.count, EMPTY_LIMIT,
              "" if cfg.random_fallback else "（不自动切 random）")
     log.info("代理   : %s", proxy or "(直连)")

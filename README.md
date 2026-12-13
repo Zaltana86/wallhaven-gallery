@@ -91,7 +91,7 @@ strings or the `//` in `https://…`. Existing configs with comments keep workin
 | `atleast` | Minimum resolution, `""` = no limit |
 | `ratios` | `"16x9"` etc.; `""` = no limit |
 | `sorting` | `toplist` / `favorites` / `views` / `date_added` / `random` (use `random` to keep getting new images) |
-| `top_range` | Ranking window for `toplist` / `favorites` / `views`: `1d` / `3d` / `1w` / `1M` / `3M` / `6M` / `1y`. The site defaults to one month (toplist then ends after ~6 pages); default here is `1y` |
+| `top_range` | Optional ranking window for `toplist` / `favorites` / `views`: `1d` / `3d` / `1w` / `1M` / `3M` / `6M` / `1y` (aliases `day` / `week` / `month` / `year` accepted). Empty `""` or `null` sends nothing and leaves the site default of one month; default here is `1y` |
 | `empty_limit` | How many consecutive "everything on this page is already downloaded" pages to tolerate before switching to `random`; default `15`, raise it for a big library |
 | `random_fallback` | `true` (default) auto-switches to `random` when a fixed ranking is exhausted or hits `empty_limit`; `false` stops with a hint instead |
 | `proxy` | `"auto"` / `"http://127.0.0.1:7890"` / `""` |

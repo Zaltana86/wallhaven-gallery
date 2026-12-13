@@ -580,7 +580,9 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
     **根因**：Wallhaven 的榜单默认只看最近 **1 个月**（`topRange=1M`），`q=anime girl` +
     1080p + 16:9 实测只有 143 张 / 6 页；同一个查询 `topRange=1y` 是 1783 张 / 75 页。
     现在 `Config.top_range`（默认 `1y`）会作为 `topRange` 传过去，只对
-    `toplist` / `favorites` / `views` 生效，`random` 等排序不传。
+    `toplist` / `favorites` / `views` 生效，`random` 等排序不传。可选项是
+    `1d / 3d / 1w / 1M / 3M / 6M / 1y`，也认 `day / week / month / year` 别名；
+    **留空 `""` 或 `null` = 不传参数**，回到站点默认的最近一个月（见 `normalize_top_range`）。
 17. **429 是限流** —— 报 `wallhaven web HTTP 429` 时等 10~30 分钟，或把 `sleep` 调大；
     这条提示已经加到抓取失败的 except 里。
 

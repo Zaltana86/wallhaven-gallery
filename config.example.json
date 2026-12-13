@@ -52,10 +52,12 @@
   #   "random"     随机 —— toplist 下腻了想换新图就改成这个，每次都不重样
   "sorting": "toplist",
 
-  # 榜单时间范围（Wallhaven 的 topRange），只对 toplist / favorites / views 生效：
-  #   1d / 3d / 1w / 1M / 3M / 6M / 1y
-  # 站点默认是 1M（最近一个月）——所以 toplist 经常只有一百多张、六页就到底，
-  # 不是程序算错页数，而是榜单本身就这么短。默认给 1y：同样关键词能翻到几十页。
+  # 榜单时间范围（Wallhaven 的 topRange），只对 toplist / favorites / views 生效，可选项：
+  #   "1d"  最近 1 天      "3d"  3 天        "1w"  1 周
+  #   "1M"  1 个月（站点默认，toplist 常常只有 6 页就到底）
+  #   "3M"  3 个月         "6M"  半年        "1y"  1 年（默认，同样关键词能翻到几十页）
+  # 也认别名：day / week / month / year（大小写不敏感）。
+  # 留空 "" 或 null = 不传这个参数，完全按站点默认（最近 1 个月）。
   "top_range": "1y",
 
   # 连续多少页「整页都是已下载的」就换策略，默认 15。
