@@ -1,7 +1,7 @@
 [project]
 name = "spider"
 version = "0.1.0"
-description = "wallhaven 批量下载 + 本地图库（筛选 / 灯箱 / 收藏 / 轮放）"
+description = "wallhaven bulk downloader + local gallery (filters / lightbox / favorites / slideshow)"
 readme = "README.md"
 authors = [{ name = "skyler" }]
 requires-python = ">=3.10"
@@ -12,7 +12,18 @@ dependencies = [
     "websocket-client>=1.9.2",
 ]
 
+# 这不是一个要 pip install 的库，只是用 uv 管依赖 + 固定解释器。
+# 不加这一行，`uv run ...` 会先把项目当成包来构建，而 uv_build 默认布局是
+# src/<项目名>/（= src/spider/），这里实际是 src/wallhaven|danbooru|bilibili，
+# 于是直接报 "Expected a Python module at: src\spider\__init__.py"。
+# 声明成非包项目之后，`uv run python tools/build_dist.py` 只解析依赖，不构建。
+[tool.uv]
+package = false
 
+
+# 保留 build-system 是为了 `uv build` 之类的命令仍有定义；package = false 时不会用到。
+# 真要把它做成可安装的包，得把 src/ 下的三个目录改成 src/spider/{wallhaven,danbooru,bilibili}，
+# 或者用 [tool.uv.build-backend] 指定 module-name / module-root。
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"

@@ -405,9 +405,9 @@ wheels = [
 ]
 
 [[package]]
-name = "test"
+name = "spider"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "gallery-dl" },
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }, marker = "python_full_version < '3.11'" },

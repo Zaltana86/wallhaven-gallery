@@ -63,9 +63,14 @@ wallhaven-dl-0.3.1-portable/
 构建命令：
 
 ```
-python <项目根>\tools\build_dist.py --portable    # 免安装版（17.0 MB）
-python <项目根>\tools\build_dist.py               # 轻量版（0.6 MB，要装 Python）
+python <项目根>\tools\build_dist.py --portable    # 免安装版（16 MB）
+python <项目根>\tools\build_dist.py               # 轻量版（0.7 MB，要装 Python）
 ```
+
+venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py --portable` 也行 ——
+`pyproject.toml` 里声明了 `[tool.uv] package = false`。**没有这一行 `uv run` 会报**
+`Expected a Python module at: src\spider\__init__.py`：uv 默认把项目当包构建，而
+`uv_build` 找的是 `src/<项目名>/`，这里是 `src/wallhaven|danbooru|bilibili`，对不上。
 
 运行时来源默认是 `%APPDATA%\uv\python\cpython-3.10.22-windows-x86_64-none`，
 换机器或换版本用环境变量 `WDLD_RUNTIME` 指过去；没有就 `uv python install 3.10`。

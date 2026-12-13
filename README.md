@@ -131,6 +131,15 @@ python tools\build_dist.py --portable   # bundles a trimmed CPython, unzip and r
 python tools\build_dist.py              # slim zip, user supplies Python
 ```
 
+With an activated venv either form works; `uv run` also works because `pyproject.toml`
+declares `[tool.uv] package = false` (this repo is a script collection, not a library —
+without that line `uv run` tries to build `src/spider/` and fails):
+
+```powershell
+uv sync
+uv run python tools\build_dist.py --portable
+```
+
 The release zip ships the manual in **English and Chinese** (`Manual-EN.*`, `Manual-ZH.*`),
 a comment-free `config.json` beside the commented `config.example.json`, and English-only
 `.cmd` launchers — Chinese `echo` turns into mojibake on non-Chinese Windows. The gallery
