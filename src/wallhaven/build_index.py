@@ -275,6 +275,10 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     cursor:pointer;white-space:nowrap;user-select:none}
   .tnode:hover{background:#1c2027}
   .tnode.on{background:#233a55;color:#fff}
+  .tnode.part{background:#1b2431}
+  .tnode.part .tl{color:#c7d4e4}
+  .tnode .tc{flex:0 0 auto;width:14px;height:14px;margin:0 2px 0 0;
+    accent-color:#4a86d8;cursor:pointer}
   .tnode .tw{flex:0 0 18px;width:18px;text-align:center;color:#9fb3cc;font-size:12px;
     line-height:1;user-select:none}
   .tnode .tw.leaf{visibility:hidden}
@@ -675,14 +679,49 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   function isSel(v) { return SELECTED.indexOf(v) >= 0; }
 
   // 勾/取消一个节点。勾「全部」（v 为空串）等于清空所有勾选。
+  //
+  // 父子联动：勾父节点时把整棵子树一起勾上，取消时一起取消。
+  // 反过来，子节点被单独取消时父节点要退成「半选」—— 这靠 syncChecks 里的
+  // indeterminate 表现，SELECTED 本身不强制同步父节点，省得来回推数组。
   function toggleSel(v) {
     if (!v) {
       SELECTED = [];
+      syncSel();
+      return;
+    }
+    var it = findNode(v);
+    var kids = it ? childValues(it) : [];
+    var allSel = isSel(v) && kids.every(function (k) { return isSel(k); });
+
+    if (allSel) {
+      // 取消：自己 + 所有子孙 + **所有祖先**一起拿掉。
+      // 祖先必须去掉 —— 父节点还留在集合里的话，它匹配的是整棵子树的图，
+      // 取消一个子节点等于什么都没取消。
+      var drop = {};
+      drop[v] = true;
+      kids.forEach(function (k) { drop[k] = true; });
+      var up = parentOf(v);
+      while (up) { drop[up] = true; up = parentOf(up); }
+      SELECTED = SELECTED.filter(function (x) { return !drop[x]; });
     } else {
-      var i = SELECTED.indexOf(v);
-      if (i >= 0) SELECTED.splice(i, 1); else SELECTED.push(v);
+      // 勾上：自己 + 所有子孙
+      if (!isSel(v)) SELECTED.push(v);
+      kids.forEach(function (k) { if (!isSel(k)) SELECTED.push(k); });
     }
     syncSel();
+  }
+
+  // 只保留「最上层」的勾选：父已经在 SELECTED 里时，它的子孙是冗余的。
+  // 用于写 hash —— 否则勾一个分类会把上百个 v 都塞进 URL。
+  function compactSel() {
+    return SELECTED.filter(function (v) {
+      var p = parentOf(v);
+      while (p) {
+        if (SELECTED.indexOf(p) >= 0) return false;
+        p = parentOf(p);
+      }
+      return true;
+    });
   }
 
   function clearSel() { SELECTED = []; syncSel(); }
@@ -694,26 +733,72 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     push();
   }
 
-  // 只改勾选框状态和行高亮，不重渲染整棵树 —— 否则滚动位置和 checkbox 动画都会断
+  // 只改勾选框状态和行高亮，不重渲染整棵树 —— 否则滚动位置和 checkbox 动画都会断。
+  // 三种状态：
+  //   全勾  -> checked
+  //   部分  -> indeterminate（横杠），父节点靠这个表现「下面只选了一部分」
+  //   全不勾 -> 空白
   function syncChecks() {
     Array.prototype.forEach.call(document.querySelectorAll('.tnode'), function (row) {
       var cb = row.querySelector('.tc');
       if (!cb) return;
-      cb.checked = isSel(cb.dataset.v);
-      row.classList.toggle('on', !!cb.dataset.v && isSel(cb.dataset.v));
+      var v = cb.dataset.v;
+      var it = v ? NODE_MAP[v] : NODE_MAP[''];
+      var kids = it ? (it.kids || []) : [];
+      var self = !!v && isSel(v);
+      var kidSel = 0;
+      kids.forEach(function (k) {
+        if (isSel(k) || (k.kids && childValues(k).every(isSel))) kidSel++;
+      });
+
+      var checked = self || (kids.length > 0 && kidSel === kids.length);
+      cb.checked = checked;
+      cb.indeterminate = !checked && kidSel > 0;
+      row.classList.toggle('on', checked);
+      row.classList.toggle('part', cb.indeterminate);
     });
   }
 
-  function findNode(value, list) {
-    var found = null;
-    (function walk(items) {
-      items.forEach(function (it) {
-        if (found) return;
-        if (it.v === value) { found = it; return; }
-        if (it.kids) walk(it.kids);
+  // v -> 节点。父子联动要频繁查父链和子树，每次深搜 134 个节点太浪费，直接建表。
+  var NODE_MAP = {};
+  (function index(items) {
+    items.forEach(function (it) {
+      NODE_MAP[it.v] = it;
+      if (it.kids) index(it.kids);
+    });
+  })(DATA.nodes);
+  NODE_MAP[''] = { v: '', l: '', n: DATA.total, kids: DATA.nodes };
+
+  function findNode(value) { return NODE_MAP[value] || null; }
+
+  // 相邻上一层：C→根，P→C，R→P（有分级层时）或 C，S→R
+  function parentOf(value) {
+    if (!value) return null;
+    var p = value.split('|');
+    var up = '';
+    if (p[0] === 'P') {
+      up = 'C|' + p[1];
+    } else if (p[0] === 'R') {
+      up = (p.length === 4) ? ('P|' + p[1] + '|' + p[2]) : ('C|' + p[1]);
+    } else if (p[0] === 'S') {
+      up = (p.length === 5)
+        ? ('R|' + p[1] + '|' + p[2] + '|' + p[3])
+        : ('R|' + p[1] + '|' + p[2]);
+    }
+    if (up && !NODE_MAP[up]) return '';
+    return up;
+  }
+
+  // 某个节点的所有子孙 v（不含自身）
+  function childValues(it) {
+    var out = [];
+    (function walk(node) {
+      (node.kids || []).forEach(function (k) {
+        out.push(k.v);
+        walk(k);
       });
-    })(list || DATA.nodes);
-    return found;
+    })(it);
+    return out;
   }
 
   function labelFor(value) {
@@ -758,23 +843,23 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 
   // 面包屑：没勾选时显示「全部」，勾了就把名字连起来（超过 3 个折叠成 +N）
   function renderNav() {
-    if (!SELECTED.length) {
+    var picked = compactSel();
+    if (!picked.length) {
       crumb.innerHTML = '<b>' + T('all') + '</b>';
     } else {
-      var parts = SELECTED.map(function (v) {
+      var parts = picked.map(function (v) {
         var it = findNode(v);
         return '<b>' + esc(it ? dispLabel(it.l) : v) + '</b>';
       });
       crumb.innerHTML = parts.slice(0, 3).join('<i>·</i>') +
-        (SELECTED.length > 3 ? '<i>+' + (SELECTED.length - 3) + '</i>' : '');
+        (picked.length > 3 ? '<i>+' + (picked.length - 3) + '</i>' : '');
     }
     if (lvlBack) lvlBack.disabled = SELECTED.length === 0;
   }
 
   function setBtn() {
-    btn.textContent = SELECTED.length
-      ? T('selN', [SELECTED.length])
-      : T('all') + ' (' + DATA.total + ')';
+    var n = compactSel().length;
+    btn.textContent = n ? T('selN', [n]) : T('all') + ' (' + DATA.total + ')';
     renderNav();
   }
 
@@ -868,7 +953,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       if (ok) shown++;
     });
     stat.textContent = T('showing', [shown, figures.length]);
-    if (SELECTED.length) btn.textContent = T('selN', [SELECTED.length]) + ' (' + shown + ')';
+    if (SELECTED.length) btn.textContent = T('selN', [compactSel().length]) + ' (' + shown + ')';
   }
 
   // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
@@ -949,7 +1034,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   // ---- 历史 ----
 
   function stateHash() {
-    return SELECTED.length ? '#s=' + encodeURIComponent(SELECTED.join(',')) : '#';
+    var c = compactSel();
+    return c.length ? '#s=' + encodeURIComponent(c.join(',')) : '#';
   }
 
   function decodeHash() {
@@ -974,7 +1060,15 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   function restore(st) {
     var v = (st && st.sel) || [];
     if (typeof v === 'string') v = v ? [v] : [];      // 兼容老的单选 state
-    SELECTED = v.slice();
+    // hash 里存的是压缩过的（可能只有父节点），恢复时要把子树展开，
+    // 否则界面只勾了父节点、子节点全空，看着和过滤结果对不上
+    SELECTED = [];
+    v.forEach(function (x) {
+      var it = NODE_MAP[x];
+      if (!it) return;
+      if (SELECTED.indexOf(x) < 0) SELECTED.push(x);
+      childValues(it).forEach(function (k) { if (SELECTED.indexOf(k) < 0) SELECTED.push(k); });
+    });
     closeAll();
     setBtn();
     apply();
