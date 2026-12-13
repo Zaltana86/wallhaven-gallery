@@ -10,7 +10,22 @@
 GitHub 的搜索、Explore、相关推荐全靠这几项。现在仓库的 **Topics 是空的**，
 等于在 GitHub 内部完全搜不到。
 
-### Description（Settings → 右侧 About 齿轮）
+### 先说 About 齿轮在哪
+
+**不在 Settings 里。** Settings → General 那一页只有仓库名、默认分支、Features 这些，
+找不到 Description / Topics。
+
+About 在**仓库首页**：
+
+1. 打开 <https://github.com/Zaltana86/wallheaven-spider>（默认的 Code 标签页）
+2. 看**右侧边栏**，About 标题右边有个**齿轮图标**
+3. 点它，弹出 "Edit repository details"
+4. 里面有 Description / Website / Topics 三个输入框
+
+看不到齿轮的两种情况：没登录 GitHub；或者浏览器窗口太窄，右侧栏被折到页面最底部了
+（把窗口拉宽，或者滚到最下面）。
+
+### Description
 
 现在这句是中文、且有拼写错误（`wallheavn`），国际搜索里等于隐身。换成：
 
