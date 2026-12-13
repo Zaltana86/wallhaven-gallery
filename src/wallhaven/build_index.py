@@ -835,35 +835,74 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     });
   }
 
-  // 一个勾选项的路径文字：分类 › 分级 › 比例。
-  // **分辨率不进路径** —— 1080p / 4K 这些是叶子，写进按钮会把文字撑得很长，
-  // 而且筛的时候看比例就够了。
-  function pathLabel(v) {
+  // 一个勾选项拆成路径段：分类 › 分级 › 比例。
+  // **分辨率不进路径** —— 1080p / 4K 是叶子，写进去会把按钮撑得很长，
+  // 筛的时候看比例就够了。
+  function pathSegs(v) {
     var q = parseSel(v);
-    if (!q) return '';
-    var parts = [];
-    if (q.cat) parts.push(dispLabel(q.cat));
-    if (q.purity) parts.push(dispLabel(q.purity));
-    if (q.ratio) parts.push(dispLabel(q.ratio));
-    return parts.join(' \u203a ');
+    if (!q) return null;
+    var out = [];
+    if (q.cat) out.push(dispLabel(q.cat));
+    if (q.purity) out.push(dispLabel(q.purity));
+    if (q.ratio) out.push(dispLabel(q.ratio));
+    return out.length ? out : null;
   }
 
-  // 顶栏只有这一个按钮：文字 = 选中的路径 + （已选 N 项）。
-  // 没勾选时显示「全部 (总数)」。
+  // 多条路径合并公共前缀：
+  //   [a,b] [a,c]      -> a › (b · c)
+  //   [a,b,x] [a,b,y]  -> a › b › (x · y)
+  //   [a,b] [c,d]      -> a › b · c › d      （没公共前缀就并排放）
+  //   [a] [a,b]        -> a › b              （有条正好是另一条的前缀）
+  function joinPaths(list) {
+    if (!list.length) return '';
+    if (list.length === 1) return list[0].join(' \u203a ');
+
+    var common = [];
+    for (var i = 0; ; i++) {
+      var seg = list[0][i];
+      if (seg === undefined) break;
+      var same = true;
+      for (var k = 1; k < list.length; k++) {
+        if (list[k][i] !== seg) { same = false; break; }
+      }
+      if (!same) break;
+      common.push(seg);
+    }
+
+    var branches = [];
+    list.forEach(function (p) {
+      var rest = p.slice(common.length);
+      if (rest.length) branches.push(rest.join(' \u203a '));
+    });
+    if (!branches.length) return common.join(' \u203a ');
+
+    // 没有公共前缀时直接并排（跨分类的情况），有公共前缀才用括号包住分支
+    if (!common.length) return branches.join(' \u00b7 ');
+    var head = common.join(' \u203a ') + ' \u203a ';
+    var body = branches.length > 1
+      ? '(' + branches.join(' \u00b7 ') + ')'
+      : branches[0];
+    return head + body;
+  }
+
+  // 顶栏只有这一个按钮：文字 = 勾选的路径（合并公共前缀）+（已选 N 项）
   function renderNav() {
     var picked = compactSel();
     if (!picked.length) {
       btn.textContent = T('all') + ' (' + DATA.total + ')';
       return;
     }
-    var names = [];
+    var segs = [];
+    var seen = {};
     picked.forEach(function (v) {
-      var s = pathLabel(v);
-      if (s && names.indexOf(s) < 0) names.push(s);
+      var s = pathSegs(v);
+      if (!s) return;
+      var key = s.join('|');
+      if (seen[key]) return;
+      seen[key] = 1;
+      segs.push(s);
     });
-    var head = names.slice(0, 2).join('  \u00b7  ');
-    if (names.length > 2) head += '  +' + (names.length - 2);
-    btn.textContent = head + '  (' + T('selN', [picked.length]) + ')';
+    btn.textContent = joinPaths(segs) + '  (' + T('selN', [picked.length]) + ')';
   }
 
   function setBtn() { renderNav(); }
