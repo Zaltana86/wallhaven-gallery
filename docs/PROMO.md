@@ -1,0 +1,276 @@
+# 推广材料（维护者用）
+
+这个文件不是给用户看的，是给维护者自己用的：录演示、改仓库设置、发帖时的现成文案。
+所有链接都指向 `https://github.com/Zaltana86/wallheaven-spider`。
+
+---
+
+## 1. 先改仓库设置（30 分钟，这是最便宜的曝光）
+
+GitHub 的搜索、Explore、相关推荐全靠这几项。现在仓库的 **Topics 是空的**，
+等于在 GitHub 内部完全搜不到。
+
+### Description（Settings → 右侧 About 齿轮）
+
+现在这句是中文、且有拼写错误（`wallheavn`），国际搜索里等于隐身。换成：
+
+```
+Wallhaven bulk downloader + local gallery. Auto-sorts by purity / aspect ratio / resolution,
+then gives you a filterable gallery with lightbox, favorites and Windows slideshow.
+Windows x64, no Python install needed.
+```
+
+中文说明留在 README 里就行，这里只放一行英文。
+
+### Topics（同一处，空格分隔）
+
+```
+wallhaven wallpaper wallpaper-downloader wallpaper-manager image-gallery
+python windows self-hosted desktop-app batch-download lightbox
+```
+
+`wallpaper-downloader` 和 `wallpaper-manager` 是别人真实会搜的词。
+
+### Homepage
+
+```
+https://github.com/Zaltana86/wallheaven-spider/releases/latest
+```
+
+### Release Notes
+
+现在是空的（`body: ""`）。每个版本补一段，模板：
+
+````markdown
+### Download
+- **`wallhaven-dl-<ver>-portable.zip`** — Windows x64, unzip and double-click, no Python needed (16 MB)
+- `wallhaven-dl-<ver>.zip` — slim build, requires Python 3.10+
+
+### What changed
+- …
+
+### Notes
+- Console output is in Chinese; the manual ships in English (`Manual-EN.pdf`) and Chinese (`Manual-ZH.pdf`).
+- NSFW requires a one-time sign-in via `run-login.cmd`.
+````
+
+---
+
+## 2. 录演示 GIF（1 小时，做之前别去任何社区发帖）
+
+壁纸工具没有 GIF 基本不会被 star。存成 `docs/demo.gif`（仓库里现在是占位图，
+覆盖同名文件即可，README 已经引用了）。**控制在 5 MB 以内**，否则 GitHub 加载很慢。
+
+工具：**ScreenToGif**（免费，能剪帧、能压体积）。
+
+### 分镜（15 秒足够，别更长）
+
+| 秒 | 画面 | 要点 |
+|---|---|---|
+| 0–2 | 文件夹里双击 `run-wallhaven.cmd` | 让人看到"就是个 exe 双击" |
+| 2–5 | 黑窗口滚日志，出现 `图源 / 关键词 / 分级` | 1.5 倍速播放，别让观众等 |
+| 5–8 | 资源管理器展开目录树：`anime_girl › 全年龄 › ratio_16_9 › 4K` | **这是最核心的一帧**，给足时间 |
+| 8–11 | 双击 `run-serve.cmd`，图库打开，点下拉筛选 | 展示分类 → 分级 → 比例 的层级 |
+| 11–13 | 点缩略图 → 全屏大图 → `←` `→` 翻页 | 灯箱 |
+| 13–15 | 点 ♡ → 打开收藏夹 → 点「▶ 轮放收藏夹」 | 收尾 |
+
+**别做的事**：不要把 300 张图的下载过程录进来（观众会走）；不要在 GIF 里放你的真实
+文件路径和用户名。
+
+---
+
+## 3. 发帖文案
+
+### 3.1 r/DataHoarder（英文，最可能火的）
+
+这个 sub 的人在乎的是**整理**，不是下载。所以正文从"文件夹失控"讲起。
+
+**标题**
+
+```
+I got tired of 4000 wallpapers in one flat folder, so the downloader now sorts them
+by purity → aspect ratio → resolution, and ships a local gallery to browse them
+```
+
+**正文**
+
+```markdown
+I've been hoarding wallhaven images for years and the end state was always the same:
+one folder, thousands of files, impossible to find anything or pick a wallpaper.
+
+So I rebuilt the downloader around folder structure instead of around a database:
+
+    anime_girl/全年龄/ratio_16_9/4K/wh_xxxx_3840x2160.jpg
+    anime_girl/擦边/ratio_0_70/1440p/wh_yyyy_2569x1500.jpg
+
+Three levels, all real directories:
+- **purity** — SFW / sketchy / NSFW, straight from the API
+- **aspect ratio** — the wallhaven presets (16x9, 21x9, 9x16 …) plus buckets for the
+  ratios wallhaven doesn't recognise. A lot of doujin canvases are 0.70 (A4) or 1.40,
+  so those get their own `ratio_0_70` / `ratio_1_40` folder, rounded to 0.05. You can
+  browse them in Explorer without opening the app at all.
+- **resolution** — sub_1080p / 1080p / 1440p / 4K / 4K_plus
+
+Then there's a small local gallery (binds 127.0.0.1 only) that reads those folders and
+gives you a facet menu (category → purity → ratio → resolution), full-screen lightbox,
+favorites, and hands your favorites to the Windows built-in slideshow as a wallpaper
+rotation.
+
+Windows x64, and the portable zip bundles a trimmed CPython — 16 MB, unzip, double-click,
+no Python install. The slim zip is 0.7 MB if you already have Python.
+
+Repo: https://github.com/Zaltana86/wallheaven-spider
+Releases: https://github.com/Zaltana86/wallheaven-spider/releases/latest
+
+Happy to answer questions about the bucketing logic — the 0.05 rounding and the
+16x10→16x9 merge were the two decisions I went back and forth on the most.
+```
+
+> 最后那句"愿意聊分桶逻辑"是故意的：DataHoarder 的人喜欢讨论具体取舍，一句这样的
+> 提问能把评论区带起来。
+
+### 3.2 Show HN（英文）
+
+**标题**
+
+```
+Show HN: Wallhaven downloader with a local gallery (Windows, no Python needed)
+```
+
+**正文**（HN 讨厌营销腔，讲实现和坑）
+
+```markdown
+This started as a scraper and turned into "why is my wallpaper folder unusable".
+
+The downloader part is unremarkable: wallhaven has a clean JSON API, you paginate until
+you have enough, you skip what you already have. The part I actually spent time on:
+
+1. **Folder layout as the index.** `query/purity/ratio_x/resolution/file.jpg`. No sqlite,
+   no sidecar JSON. Ratio buckets use wallhaven's presets where they exist and round the
+   rest to 0.05 (`ratio_0_70` for A4-ish canvases), because otherwise `ratio_other` swallows
+   half the library.
+
+2. **The gallery is a static HTML page.** `build_index.py` walks the tree and inlines the
+   whole menu structure as JSON into the page (`window.__TREE__`); filtering is `display:none`
+   on `<figure>` elements, no server round-trips. A local server only handles the three
+   things a static page can't: set wallpaper, reveal in Explorer, delete + rebuild index.
+
+3. **Shipping it to people who don't have Python.** Instead of PyInstaller I bundle
+   python-build-standalone and pre-install the four deps into it — no `pyvenv.cfg`, so the
+   directory can be renamed or moved anywhere. 59 MB trimmed to 42, zips to 16. The `.cmd`
+   launchers are plain text, so a user can read exactly what runs.
+
+Two bugs worth mentioning because they cost me the most time:
+
+- Putting a bare `)` inside a `if not exist (...)` block in a `.cmd` file. cmd ends the block
+  at the first `)`, so all three launchers died with `. was unexpected at this time.` There's
+  now a lint step in the build script that refuses to package a `.cmd` with unescaped
+  parentheses inside a block.
+- `os.path.relpath` raises `ValueError` across Windows drive letters, which killed the index
+  builder whenever someone pointed `-o` at another drive.
+
+Console output is in Chinese (the primary audience); the manual ships in both languages and
+the gallery UI switches at runtime.
+
+https://github.com/Zaltana86/wallheaven-spider
+```
+
+### 3.3 V2EX `分享创造`（中文）
+
+**标题**
+
+```
+[分享创造] wallhaven 壁纸工具：批量下载 + 按比例分辨率自动归档 + 本地图库（免安装 16MB）
+```
+
+**正文**（控制在 300 字内，V2EX 的人没耐心）
+
+```markdown
+之前一直用各种脚本爬 wallhaven，最后都变成一个塞满几千张图的文件夹，找图全靠翻。
+
+所以这次做的时候先定死了目录结构：
+
+    anime_girl/全年龄/ratio_16_9/4K/wh_xxxx_3840x2160.jpg
+
+分级 → 比例 → 分辨率，三层都是真目录，资源管理器 / Everything / 任何看图软件直接能用。
+wallhaven 不认的比例（比如 A4 那种 0.70、7:5 的 1.40）会按 0.05 粒度单独开一个
+`ratio_0_70` 目录，而不是全塞进 ratio_other。
+
+下完自带一个本地图库（只监听 127.0.0.1）：按分类/分级/比例/分辨率筛选、全屏灯箱、
+收藏夹、一键交给 Windows 幻灯片轮放、页面上直接删图。
+
+Windows x64，免安装包 16MB（里面带精简 Python），解压双击就行；有 Python 环境的话
+用 0.7MB 的轻量版。
+
+- 仓库：https://github.com/Zaltana86/wallheaven-spider
+- 下载：https://github.com/Zaltana86/wallheaven-spider/releases/latest
+
+成人内容需要在脚本里登录一次拿 token，说明书里写了步骤。
+```
+
+> ⚠️ 上面第二个链接有个笔误（`wallhaven` 少个 e），发之前记得核对成
+> `wallhaven-spider`。
+
+### 3.4 小众软件（appinn）投稿
+
+邮件标题：
+
+```
+投稿：wallhaven 壁纸批量下载 + 本地图库（Windows 免安装 16MB）
+```
+
+正文用 3.3 那份，加两段：
+
+- 说明它是**开源**的（MIT 级别许可，随便用）
+- 附 3 张截图：目录树、图库筛选菜单、灯箱
+
+小众软件喜欢"解决具体痛点 + 有截图"的东西，这篇的结构正合适。
+
+### 3.5 B站（视频）
+
+**标题**
+
+```
+3 分钟自动攒 300 张 4K 壁纸：wallhaven 批量下载 + 本地图库
+```
+
+内容就是 GIF 的加长版，加旁白讲"为什么按比例分目录"。简介里放仓库地址。
+
+---
+
+## 4. 发布顺序（重要）
+
+```
+① 改 topics / description / homepage / release notes     ← 30 分钟，先做
+② 录 GIF，覆盖 docs/demo.gif                             ← 1 小时
+③ 发 V2EX + 小众软件投稿                                 ← 中文，反馈快，压力小
+④ 一周后，有几十个 star 打底，再发 Reddit / Show HN
+```
+
+**为什么不先发 Reddit**：0 star、README 没图的仓库发出去，第一条评论通常是
+"show me the code"，然后帖子沉了。等门面做扎实，同样的内容效果差好几倍。
+
+### 每个社区的红线
+
+| 社区 | 注意 |
+|---|---|
+| r/wallpapers、r/wallhaven | 多数要求 **9:1**（9 条正常互动 : 1 条自荐），新号直推会被删 |
+| r/DataHoarder | 可以推，但正文必须讲**整理思路**，不能只贴链接 |
+| Show HN | 标题别带 "revolutionary" 之类；正文多讲实现和坑，少讲功能 |
+| V2EX | 标题必须带 `[分享创造]`；正文超 300 字没人看 |
+| 小众软件 | 走邮件投稿，附截图，别在评论区硬推 |
+
+### 别做的事
+
+- 别去 r/wallpapers 硬推工具帖（那个 sub 主要发图，工具帖会被删）
+- 别在 Release 里写长篇营销（Release 是给已经决定用的人看的）
+- 别同时发三个社区（同一个账号一天内多处自荐会被判定为 spam）
+
+---
+
+## 5. 发出去之后
+
+- 有人提 issue 就**当天回**，前 10 个 issue 的回复速度决定别人敢不敢提第 11 个
+- 每次发版都更新 release notes（搜索引擎和 RSS 会抓）
+- 收到第一条"能不能支持 macOS / Linux"时，别急着答应 —— 只有 Windows 的实现
+  （`winreg` 换壁纸、`SendMessage` 关窗口）移植成本比看起来高

@@ -5,12 +5,23 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-6c757d?style=flat-square)
 ![Deps](https://img.shields.io/badge/runtime%20deps-4-2ea44f?style=flat-square)
 
-[English](README.md)
+[English](README.md) · 中文
 
-按条件从 [wallhaven](https://wallhaven.cc) 批量下载壁纸，自动按「分级 / 比例 / 分辨率」归档，
-下完生成一个本地看图网页：筛选菜单、全屏灯箱、收藏夹、交给 Windows 幻灯片轮放、直接在页面上删图。
+**[下载最新版 →](https://github.com/Zaltana86/wallheaven-spider/releases/latest)**
+—— Windows x64，解压，双击 `run-wallhaven.cmd`。不用装 Python、不用装依赖、不用配置。
 
-只监听 `127.0.0.1`，没有服务端、不依赖我的任何东西、不上报任何数据。
+![演示](docs/demo.gif)
+
+按你自己的关键词从 [wallhaven](https://wallhaven.cc) 批量下载壁纸，每张图自动落到自己的位置
+—— `anime_girl/全年龄/ratio_16_9/4K/`，按**分级 → 比例 → 分辨率**自动分好，而不是全部堆在一个文件夹里。
+
+下完直接打开内置图库：筛选菜单、全屏灯箱、收藏夹、一键交给 Windows 幻灯片轮放、页面上直接删图。
+
+| 为什么用它 | |
+|---|---|
+| **对方不用装 Python** | 16 MB 免安装包，里面塞了精简过的 CPython，解压双击就能跑 |
+| **是真目录，不是数据库** | `<关键词>/<分级>/ratio_x/<分辨率>/`，资源管理器、Everything、任何看图软件都能直接用 |
+| **只在本机跑** | 只监听 `127.0.0.1`；没有服务端、没有遥测、不经过我的任何账号 |
 
 | 做什么 | 用哪个 |
 |---|---|

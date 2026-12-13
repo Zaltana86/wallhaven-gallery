@@ -5,13 +5,25 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-6c757d?style=flat-square)
 ![Deps](https://img.shields.io/badge/runtime%20deps-4-2ea44f?style=flat-square)
 
-[中文说明](README.zh-CN.md)
+English · [中文说明](README.zh-CN.md)
 
-Bulk-download wallpapers from [wallhaven.cc](https://wallhaven.cc), auto-organised by
-**purity / aspect ratio / resolution**, then generate a local viewing gallery: facet menu,
-full-screen lightbox, favorites, Windows slideshow hand-off, and delete-in-place.
+**[Download the latest release →](https://github.com/Zaltana86/wallheaven-spider/releases/latest)**
+— Windows x64, unzip, double-click `run-wallhaven.cmd`. No Python, no dependencies, no setup.
 
-Everything runs on `127.0.0.1`. No server, no account of mine, no telemetry.
+![demo](docs/demo.gif)
+
+Bulk-download wallpapers from [wallhaven.cc](https://wallhaven.cc) with your own query, and
+every image lands in its own place — `anime_girl/全年龄/ratio_16_9/4K/` — sorted by
+**purity → aspect ratio → resolution** automatically instead of piling up in one folder.
+
+Then open the built-in gallery: facet menu, full-screen lightbox, favorites,
+one-click Windows slideshow, delete in place.
+
+| Why this one | |
+|---|---|
+| **No Python needed** | 16 MB portable zip with a trimmed CPython inside. Unzip, double-click |
+| **Real folders, not a database** | `<query>/<purity>/ratio_x/<resolution>/` — works with Explorer, Everything, any image viewer |
+| **Local only** | binds `127.0.0.1`; no server, no telemetry, no account of mine |
 
 | What | Where |
 |---|---|
