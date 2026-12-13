@@ -136,18 +136,26 @@ def find_release(tag: str, token: str) -> dict | None:
         raise
 
 
-def upsert_release(tag: str, title: str, body: str, token: str, dry: bool) -> dict:
+def is_newest(tag: str) -> bool:
+    """这个 tag 是不是仓库里版本最高的。补发旧版本时不能抢 Latest 徽章。"""
+    key = _version_key(tag)
+    return all(_version_key(t) <= key for t in run_git("tag", "-l").splitlines())
+
+
+def upsert_release(tag: str, title: str, body: str, token: str, dry: bool,
+                   make_latest: bool = True) -> dict:
     rel = find_release(tag, token)
-    payload = json.dumps({"name": title, "body": body, "draft": False, "prerelease": False},
-                         ensure_ascii=False).encode("utf-8")
+    # 补发旧版本时 make_latest 必须是 false，否则 GitHub 会把 Latest 指到旧版上去
+    common = {"name": title, "body": body, "draft": False, "prerelease": False,
+              "make_latest": "true" if make_latest else "false"}
+    payload = json.dumps(common, ensure_ascii=False).encode("utf-8")
     if rel:
         print(f"  release 已存在（id={rel['id']}），更新标题与正文")
         if dry:
             return rel
         return api(f"{API}/releases/{rel['id']}", token, "PATCH", payload)
     print("  创建 release")
-    data = json.dumps({"tag_name": tag, "name": title, "body": body,
-                       "draft": False, "prerelease": False}, ensure_ascii=False).encode("utf-8")
+    data = json.dumps(dict(common, tag_name=tag), ensure_ascii=False).encode("utf-8")
     if dry:
         return {}
     return api(f"{API}/releases", token, "POST", data)
@@ -195,7 +203,7 @@ def main() -> int:
     print(f"tag  {tag}   正文 {len(body)} 字符   附件 {len(zips)} 个")
     ensure_tag(tag, args.dry_run)
     token = git_token()
-    rel = upsert_release(tag, title, body, token, args.dry_run)
+    rel = upsert_release(tag, title, body, token, args.dry_run, is_newest(tag))
     upload(rel, zips, token, args.dry_run)
     if rel and not args.dry_run:
         print(f"\n完成：{rel.get('html_url')}")
