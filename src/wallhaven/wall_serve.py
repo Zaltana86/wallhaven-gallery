@@ -396,8 +396,23 @@ class Handler(SimpleHTTPRequestHandler):
                 items = clean_favorites(data.get("favorites"))
                 APP["favorites"] = items
                 save_state()
-                print(f"[收藏] {len(items)} 张", flush=True)
-                return self._json({"ok": True, "favorites": items})
+                # 轮放正在跑的时候，Windows 那边指向的是 _slideshow 里的硬链接副本，
+                # 光改收藏列表它看不到新图。这里把目录同步一遍，再重新应用一次 ——
+                # 代价是幻灯片会从第一张重新开始（Windows 只认整套 SetSlideshow 调用，
+                # 单独改列表它不会自己刷新）。
+                synced = 0
+                if APP["running"]:
+                    # 注意：favorites 是 [{href,thumb,cap}] 对象数组，
+                    # 而 sync_slideshow 要的是相对路径字符串数组，得先摊平
+                    synced = sync_slideshow([f["href"] for f in items])
+                    if synced:
+                        ok, out = _run_ps(
+                            ["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(APP["interval"])])
+                        print(f"[Windows 轮放] 列表更新为 {synced} 张 -> {out}", flush=True)
+                        if not ok:
+                            synced = 0
+                print(f"[收藏] {len(items)} 张" + ("（轮放已同步）" if synced else ""), flush=True)
+                return self._json({"ok": True, "favorites": items, "synced": bool(synced)})
             if path == "/api/interval":
                 sec = max(1, min(int(data.get("sec") or 5), 86400))
                 APP["interval"] = sec
