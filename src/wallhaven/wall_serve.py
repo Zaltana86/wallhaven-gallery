@@ -396,23 +396,19 @@ class Handler(SimpleHTTPRequestHandler):
                 items = clean_favorites(data.get("favorites"))
                 APP["favorites"] = items
                 save_state()
-                # 轮放正在跑的时候，Windows 那边指向的是 _slideshow 里的硬链接副本，
-                # 光改收藏列表它看不到新图。这里把目录同步一遍，再重新应用一次 ——
-                # 代价是幻灯片会从第一张重新开始（Windows 只认整套 SetSlideshow 调用，
-                # 单独改列表它不会自己刷新）。
+                # 轮放正在跑的时候，Windows 指向的是 _slideshow 里的硬链接副本。
+                # 这里只更新目录，**不重新 SetSlideshow** —— 正在看的那一轮不会跳回第一张，
+                # 新列表等下次「开始轮放」时才真正生效（前端会提示这一点）。
                 synced = 0
                 if APP["running"]:
                     # 注意：favorites 是 [{href,thumb,cap}] 对象数组，
-                    # 而 sync_slideshow 要的是相对路径字符串数组，得先摊平
+                    # sync_slideshow 要的是相对路径字符串数组，得先摊平
                     synced = sync_slideshow([f["href"] for f in items])
                     if synced:
-                        ok, out = _run_ps(
-                            ["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(APP["interval"])])
-                        print(f"[Windows 轮放] 列表更新为 {synced} 张 -> {out}", flush=True)
-                        if not ok:
-                            synced = 0
-                print(f"[收藏] {len(items)} 张" + ("（轮放已同步）" if synced else ""), flush=True)
-                return self._json({"ok": True, "favorites": items, "synced": bool(synced)})
+                        print(f"[Windows 轮放] 目录已更新为 {synced} 张（下次开始时生效）", flush=True)
+                print(f"[收藏] {len(items)} 张" + ("（轮放目录已更新）" if synced else ""), flush=True)
+                return self._json({"ok": True, "favorites": items, "synced": bool(synced),
+                                   "applied": False})
             if path == "/api/interval":
                 sec = max(1, min(int(data.get("sec") or 5), 86400))
                 APP["interval"] = sec
@@ -469,17 +465,15 @@ class Handler(SimpleHTTPRequestHandler):
                 if len(APP["favorites"]) != before:
                     save_state()
 
-                # 轮放正在跑：列表变了就得让 Windows 也知道，否则它还在转这张已经删掉的图。
-                # drop_from_slideshow 只删了目录里的副本，播放列表还是旧的，必须整套重新应用。
+                # 轮放正在跑：只把目录同步一下，不重新 SetSlideshow。
+                # 正在看的那一轮不会被打断；已经被删的那张如果正好轮到，Windows 会跳到下一张。
                 note = ""
                 if APP["running"]:
                     rest = [f["href"] for f in APP["favorites"]]
                     left = sync_slideshow(rest)
                     if left:
-                        _ok, out = _run_ps(
-                            ["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(APP["interval"])])
-                        note = f"  轮放剩 {left} 张"
-                        print(f"[Windows 轮放] 移出已删的图，剩 {left} 张 -> {out}", flush=True)
+                        note = f"  轮放目录剩 {left} 张（下次开始时生效）"
+                        print(f"[Windows 轮放] 目录更新，剩 {left} 张（下次开始时生效）", flush=True)
                     else:
                         # 收藏被删空了：没东西可转，账上标成停止，别留一个指向空目录的幻灯片
                         APP["running"] = False

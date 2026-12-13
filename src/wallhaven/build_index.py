@@ -506,7 +506,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 </div>
 <div id="fav" aria-hidden="true">
   <div class="head">
-    <b><span class="en">Favorites</span><span class="zh">收藏夹</span></b><span id="favTip" class="grow"><span class="en">（Click ♡ on a thumbnail to add it. These images are what the slideshow plays. Click one for full screen, × cancels the favorite）</span><span class="zh">（图片右上角点 ♡ 收藏；这几张就是轮放的图。点图 = 整屏看大图，右上角 × = 取消收藏）</span></span>
+    <b><span class="en">Favorites</span><span class="zh">收藏夹</span></b><span id="favTip" class="grow"><span class="en">（Click ♡ on a thumbnail to add it. These are the images the slideshow plays; changes made while it is running take effect the next time you start it）</span><span class="zh">（图片右上角点 ♡ 收藏；这几张就是轮放的图。点图 = 整屏看大图，右上角 × = 取消收藏；轮放运行中做的增删，下次开始时生效）</span></span>
     <label class="sec"><span class="en">every</span><span class="zh">每</span> <input id="favSec" type="number" min="1" max="86400" step="1" value="5"> <span class="en">s</span><span class="zh">秒</span></label>
     <button class="primary" id="favPlay" type="button"><span class="en">▶ Slideshow</span><span class="zh">▶ 轮放收藏夹</span></button>
     <button class="danger" id="favClear" type="button"><span class="en">Clear</span><span class="zh">清空</span></button>
