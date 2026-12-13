@@ -113,7 +113,23 @@ full screen, favorite, delete, and hand favorites to the Windows slideshow.
 壁纸工具没有 GIF 基本不会被 star。存成 `docs/demo.gif`（仓库里现在是占位图，
 覆盖同名文件即可，README 已经引用了）。**控制在 5 MB 以内**，否则 GitHub 加载很慢。
 
-工具：**ScreenToGif**（免费，能剪帧、能压体积）。
+工具二选一：
+
+**A. 本仓库自带（推荐，零依赖）**
+
+```powershell
+python tools\record_gif.py                  # 全屏，8 fps，倒计时 3 秒
+python tools\record_gif.py --crop 200,120,1520,1070   # 只录一块区域，体积更小
+```
+
+倒计时结束后开始录，**按 Ctrl+C 停止**，脚本自动缩放 → 统一调色板 → 写出
+`docs/demo.gif` 并打印体积。不需要 FFmpeg、不需要装任何东西。
+
+**B. ScreenToGif**（要装，但能逐帧剪、能直接在编辑器里删帧）
+
+官网 <https://www.screentogif.com/>。**别从国内下载站下**——那些页面挂的
+经常是同名/近名的捆绑软件（比如 `N-Studio`，那是另一个项目，还依赖 FFmpeg，
+没装 FFmpeg 打开就是全黑的窗口）。
 
 ### 分镜（15 秒足够，别更长）
 
