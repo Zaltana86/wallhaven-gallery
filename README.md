@@ -125,8 +125,7 @@ wallpaper/                      downloaded images (not tracked)
 ## Build and distribute
 
 ```powershell
-python tools\build_dist.py --portable   # manual (html/md/pdf) + zip, one command
-python tools\build_dist.py              # slim zip, user supplies Python
+python tools\build_dist.py              # manual + both zips, one command
 python tools\build_manual.py            # manual only (also prints the PDFs itself)
 ```
 
@@ -140,7 +139,7 @@ without that line `uv run` tries to build `src/spider/` and fails):
 
 ```powershell
 uv sync
-uv run python tools\build_dist.py --portable
+uv run python tools\build_dist.py
 ```
 
 The release zip ships the manual in **English and Chinese** (`Manual-EN.*`, `Manual-ZH.*`),

@@ -64,11 +64,12 @@ wallhaven-dl-0.3.1-portable/
 构建命令：
 
 ```
-python <项目根>\tools\build_dist.py --portable    # 免安装版（16 MB）
-python <项目根>\tools\build_dist.py               # 轻量版（0.7 MB，要装 Python）
+python <项目根>\tools\build_dist.py    # 不带参数，两个包一起出：
+                                        #   wallhaven-dl-<ver>.zip           轻量版（0.7 MB，要装 Python）
+                                        #   wallhaven-dl-<ver>-portable.zip  免安装版（16 MB，内置运行时）
 ```
 
-venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py --portable` 也行 ——
+venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` 也行 ——
 `pyproject.toml` 里声明了 `[tool.uv] package = false`。**没有这一行 `uv run` 会报**
 `Expected a Python module at: src\spider\__init__.py`：uv 默认把项目当包构建，而
 `uv_build` 找的是 `src/<项目名>/`，这里是 `src/wallhaven|danbooru|bilibili`，对不上。
@@ -79,7 +80,7 @@ venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py --p
 仍然需要对方机器具备的：**Chrome**（`run-login.cmd` 要真实浏览器过 Cloudflare，内置 Python 帮不了这一层）。
 只支持 **Windows x86_64**；要 macOS/Linux 就用对应平台的 python-build-standalone 重打一份。
 
-## 方案 A：便携源码包（`--portable` 之前的形态，留着做小分发包）
+## 方案 A：便携源码包（轻量版的形态，留着做小分发包）
 
 产物：`dist/wallhaven-dl-0.3.1.zip`（0.6 MB，大头是说明书 PDF），对方需要自己装 Python 3.10+。
 

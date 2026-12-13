@@ -1,8 +1,12 @@
-"""打可分发包：把脚本、依赖清单、配置、一键脚本攒成一个 zip。
+"""打可分发包：一次生成两个 zip（轻量版 + 免安装版）。
 
-    python tools/build_dist.py                # 轻量包（对方要自己装 Python 3.10+）
-    python tools/build_dist.py --portable     # 自带精简 Python 运行时，解压即用
-    python tools/build_dist.py --no-zip       # 只生成目录
+    python tools/build_dist.py
+
+    不带参数，两个包一起出：
+        dist/wallhaven-dl-<ver>.zip             轻量版（对方自备 Python 3.10+）
+        dist/wallhaven-dl-<ver>-portable.zip    免安装版（内置精简 CPython，解压即用）
+
+    说明书（html / md / pdf）会先生成一次，两个包共用同一批文件。
 
 放在 tools/ 而不是 src/ 的原因：src/ 下的东西会被原样复制进包，构建脚本不该进去。
 所以这里没有任何「排除我自己」的黑名单 —— copy_tree(SRC/"wallhaven") 天然不含本文件。
@@ -11,6 +15,8 @@
     config.json          生效文件，纯合法 JSON、没有注释（改它）
     config.example.json  带 # 注释的参考版（看懂字段用）
 标准 JSON 不支持注释，带注释的文件丢给用户的编辑器会满屏红 —— 所以生效那份必须是干净的。
+
+版本号只有一个来源：同目录的 version.txt。
 
 刻意不打包的东西（这些是「我这台机器的状态」，不是程序）：
     apikey.txt / auth.json            登录凭据
@@ -22,7 +28,6 @@
 """
 from __future__ import annotations
 
-import argparse
 import os
 import shutil
 import subprocess
@@ -299,7 +304,7 @@ def scrub_credentials(path: Path) -> None:
 def ensure_manuals() -> None:
     """打包前先跑一遍说明书生成器（html + md + pdf），再往包里拷。
 
-    不要求用户先手动跑 build_manual.py —— 一条 `build_dist.py --portable` 出全套。
+    不要求用户先手动跑 build_manual.py —— 一条 `build_dist.py` 出全套。
     生成失败不中断打包：bundle_manuals() 会把缺的文件列出来。
     """
     here = Path(__file__).resolve().parent
@@ -379,7 +384,8 @@ def bundle_runtime(out: Path) -> Path:
     return dst
 
 
-def build(no_zip: bool = False, portable: bool = False) -> Path:
+def build(portable: bool = False) -> Path:
+    """打一个包（portable=True 是内置运行时的免安装版）。两个包由 build_all() 依次调。"""
     tag = f"{NAME}-{VERSION}" + ("-portable" if portable else "")
     out = DIST / tag
     if out.exists():
@@ -403,9 +409,8 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
 
     scrub_credentials(out / "wallhaven" / "wallhaven_login.py")
 
-    # 3) 依赖与说明书（说明书现场生成：html → md/pdf，不用先手动跑 build_manual.py）
+    # 3) 依赖与说明书（说明书由 build_all() 统一生成一次，两个包共用）
     write(out / "requirements.txt", REQUIREMENTS)
-    ensure_manuals()
     bundle_manuals(out)
     write(out / "LICENSE.txt", LICENSE_TXT)
 
@@ -431,9 +436,6 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
         ]:
             write_cmd(out / name, RUN_TMPL.format(script=script))
 
-    if no_zip:
-        return out
-
     zip_path = DIST / f"{tag}.zip"
     if zip_path.exists():
         zip_path.unlink()
@@ -441,20 +443,30 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
         for f in sorted(out.rglob("*")):
             if f.is_file():
                 zf.write(f, f"{tag}/{f.relative_to(out).as_posix()}")
+    print("  %-44s %.1f MB" % (zip_path.name, zip_path.stat().st_size / 1024 / 1024))
     return zip_path
 
 
+def build_all() -> list:
+    """一次打两个包：轻量版 + 免安装版。
+
+    说明书（html/md/pdf）只生成一次，两个包共用同一批文件；先打轻量版（快），
+    再打免安装版（要复制精简运行时 + 装依赖，慢）。
+    """
+    ensure_manuals()
+    zips = []
+    for portable, label in ((False, "轻量版（对方自备 Python）"),
+                            (True, "免安装版（内置 Python 运行时）")):
+        print()
+        print("=== %s ===" % label)
+        zips.append(build(portable))
+    return zips
+
+
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--portable", action="store_true",
-                    help="把精简 Python 运行时打进包里（对方不用装 Python）")
-    ap.add_argument("--no-zip", action="store_true")
-    args = ap.parse_args()
-    path = build(args.no_zip, args.portable)
-    print("输出:", path)
-    if path.is_file():
-        print("大小: %.1f MB" % (path.stat().st_size / 1024 / 1024))
-    else:
-        total = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-        print("目录大小: %.1f MB" % (total / 1024 / 1024))
+    zips = build_all()
+    print()
+    print("好了，两个包都在 dist/ 下：")
+    for p in zips:
+        print("  " + p.name)
 

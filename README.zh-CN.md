@@ -122,8 +122,7 @@ wallpaper/                     下载结果（按 out_root，不入库）
 ```powershell
 python tools\build_manual.py            # 生成 使用说明.md / _manual.html
 # 用 Chrome 打印 _manual.html -> 使用说明.pdf
-python tools\build_dist.py --portable   # 内置 Python，解压即用
-python tools\build_dist.py              # 轻量版（对方自备 Python）
+python tools\build_dist.py              # 一条命令：说明书 + 两个包
 ```
 
 构建脚本放在 `tools/` 而不是 `src/`：`src/` 下的东西会被原样复制进发布包，

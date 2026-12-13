@@ -34,7 +34,7 @@ src/
 └─ HANDOFF.md          本文件
 
 tools/                 构建脚本，不进包（src/ 下的东西会被原样复制进 zip）
-├─ build_dist.py       打分发包（轻量版 / --portable 免安装版）
+├─ build_dist.py       打包：一条命令同时出轻量版和免安装版
 └─ build_manual.py     生成 使用说明.md / _manual.html
 ```
 
@@ -603,8 +603,9 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
   读同一个文件，填了就不用在浏览器里手输；`load_user_config()` 对这三个键不报警。
   登录脚本还会读 `proxy`，显式地址会通过 `CDP(proxy=...)` 传给 Chrome（`--proxy-server`）。
 - **打包脚本**：`<项目根>\tools\build_dist.py`
-  - `--portable` → `dist/wallhaven-dl-0.4.8-portable.zip`（**内置精简 CPython 3.10**，对方不用装 Python）
-  - 不带参数 → `dist/wallhaven-dl-0.4.8.zip`（0.5 MB，对方要自己装 Python）
+  - 不带参数，两个包一起出（说明书只在开头生成一次，两个包共用）：
+    - `dist/wallhaven-dl-<ver>.zip`：0.7 MB，对方要自己装 Python
+    - `dist/wallhaven-dl-<ver>-portable.zip`：16 MB，**内置精简 CPython 3.10**，对方不用装 Python
   - **包里只有 3 个 .cmd**：`run-login.cmd`（登录取 token）、`run-serve.cmd`（看图/设壁纸/收藏）、
     `run-wallhaven.cmd`（下载）。轻量版另加 `setup.cmd` 装依赖。
     `run-index.cmd` 已删（下载结尾会自动重建索引，用户不用点）、`run-purity.cmd` 删、
