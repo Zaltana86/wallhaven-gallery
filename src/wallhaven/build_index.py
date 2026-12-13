@@ -267,6 +267,23 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  .row .go:hover{background:#3a5c80;color:#fff}
  .row.expanded .go{color:#fff;background:#33506e}
 
+  /* ---- 树形菜单：分类 → 分级 → 比例 → 分辨率，一级一级缩进展开 ----
+     和原来「向右弹出多列」相比，好处是一眼能看见整条路径，不用横着扫。
+     节点只有几十个，每次展开整个重渲染，比维护增量 DOM 简单也不会出错。 */
+  .menu.tree{min-width:252px;max-width:336px;padding:4px 0}
+  .tnode{display:flex;align-items:center;gap:4px;padding:5px 10px 5px 0;
+    cursor:pointer;white-space:nowrap;user-select:none}
+  .tnode:hover{background:#1c2027}
+  .tnode.on{background:#233a55;color:#fff}
+  .tnode .tw{flex:0 0 18px;width:18px;text-align:center;color:#9fb3cc;font-size:12px;
+    line-height:1;user-select:none}
+  .tnode .tw.leaf{visibility:hidden}
+  .tnode:hover .tw{color:#fff}
+  .tnode .tl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .tnode .tn{flex:0 0 auto;color:#6b7280;font-size:11px;padding-left:10px}
+  .tnode.on .tn{color:#a9c4e0}
+
+
  /* ---- 瀑布流：卡片按自身高度堆叠，矮图下面不留空白 ---- */
  .grid{columns:250px;column-gap:14px;margin-top:18px}
  figure{break-inside:avoid;page-break-inside:avoid;display:inline-block;width:100%;
@@ -824,107 +841,86 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     path.length = depth;
   }
 
-  function markExpanded() {
-    Array.prototype.forEach.call(menus.querySelectorAll('.row'), function (r) {
-      r.classList.remove('expanded');
-      var g = r.querySelector('.go');
-      if (g) g.textContent = '\u25b8';           // ▸ 收起
-    });
-    for (var i = 1; i < path.length; i++) {
-      var parent = stack[i - 1];
-      if (!parent || !path[i]) continue;
-      var row = parent.querySelector('.row[data-v="' + path[i].replace(/"/g, '') + '"]');
-      if (!row) continue;
-      row.classList.add('expanded');
-      var go = row.querySelector('.go');
-      if (go) go.textContent = '\u25be';         // ▾ 已展开
-    }
+  // ---- 树形菜单 ----
+  // 展开状态放 openSet（v -> true）；每次展开/收起都整棵树重渲染。
+  // 节点只有几十个，重渲染比维护增量 DOM 简单，也不会出现状态对不上的情况。
+  var openSet = {};
+  var treeInit = false;
+
+  function expandTo(value) {
+    if (!value) return;
+    levelPath(value).forEach(function (v) { if (v) openSet[v] = true; });
   }
 
-  function openAt(depth, items, anchorRow, parentValue) {
-    truncate(depth);
-
-    var el = document.createElement('div');
-    el.className = 'menu';
-
-    items.forEach(function (it) {
-      var row = document.createElement('div');
-      row.className = 'row';
-      row.dataset.v = it.v;
-      if (sel === it.v) row.classList.add('on');
-
-      var lbl = document.createElement('span');
-      lbl.className = 'lbl';
-      lbl.textContent = dispLabel(it.l);
-      var n = document.createElement('span');
-      n.className = 'n';
-      n.textContent = it.n;
-      row.appendChild(lbl);
-      row.appendChild(n);
-
+  function treeRows(box, nodes, depth) {
+    nodes.forEach(function (it) {
       var hasKids = !!(it.kids && it.kids.length);
-      if (hasKids) {
-        var go = document.createElement('span');
-        go.className = 'go';
-        go.textContent = '\u25b8';               // ▸ 收起态，展开后由 markExpanded() 改成 ▾
-        row.appendChild(go);
-      }
+      var expanded = !!(hasKids && openSet[it.v]);
+
+      var row = document.createElement('div');
+      row.className = 'tnode' + (sel === it.v ? ' on' : '');
+      row.style.paddingLeft = (depth * 15 + 6) + 'px';
+      row.dataset.v = it.v;
+
+      var tw = document.createElement('span');
+      tw.className = 'tw' + (hasKids ? '' : ' leaf');
+      tw.textContent = hasKids ? (expanded ? '\u25be' : '\u25b8') : '';
+
+      var tl = document.createElement('span');
+      tl.className = 'tl';
+      tl.textContent = it.v ? dispLabel(it.l) : T('all');
+
+      var tn = document.createElement('span');
+      tn.className = 'tn';
+      tn.textContent = it.n;
+
+      row.appendChild(tw);
+      row.appendChild(tl);
+      row.appendChild(tn);
 
       row.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (hasKids) {
-          // 热区：箭头方块，或行尾 70px 以内
-          var rect = row.getBoundingClientRect();
-          if (e.target.closest('.go') || e.clientX > rect.right - 70) {
-            var alreadyOpen = stack.length > depth + 1 && path[depth + 1] === it.v;
-            if (alreadyOpen) {
-              truncate(depth + 1);          // 再点一次 → 收起这一支
-            } else {
-              openAt(depth + 1, it.kids, row, it.v);
-            }
-            markExpanded();
-            return;
-          }
+        // 行首 32px（箭头方块）只负责折叠，点其它地方是选中这一级
+        var rect = row.getBoundingClientRect();
+        if (hasKids && e.clientX < rect.left + depth * 15 + 32) {
+          openSet[it.v] = !openSet[it.v];
+          treeRender();
+          return;
         }
-        choose(it.v);                        // 点文字是选中
+        choose(it.v);
       });
 
-      el.appendChild(row);
+      box.appendChild(row);
+      if (expanded) treeRows(box, it.kids, depth + 1);
     });
+  }
+
+  function treeRender() {
+    var keep = stack.length ? stack[0].scrollTop : 0;   // 重渲染后滚回原位
+    truncate(0);
+
+    if (!treeInit) {
+      openSet[''] = true;                                         // 「全部」默认展开
+      DATA.nodes.forEach(function (n) { openSet[n.v] = true; });   // 分类也默认展开
+      treeInit = true;
+    }
+    expandTo(sel);          // 选中项的祖先链一并打开，不然看不出自己在哪
+
+    var el = document.createElement('div');
+    el.className = 'menu tree';
+    treeRows(el, [{ v: '', l: '', n: DATA.total, kids: DATA.nodes }], 0);
 
     menus.appendChild(el);
     stack.push(el);
-    path.push(parentValue || '');
-
-    // 定位：根菜单贴按钮下方，子菜单贴父行右侧；右边放不下就翻到左边
-    var pr = pick.getBoundingClientRect();
-    var left;
-    var top;
-    if (!anchorRow) {
-      left = 0;
-      top = btn.offsetHeight + 6;
-    } else {
-      var r = anchorRow.getBoundingClientRect();
-      var w = el.offsetWidth;
-      top = r.top - pr.top - 6;
-      left = r.right - pr.left - 6;
-      if (pr.left + left + w > window.innerWidth - 8) {
-        left = r.left - pr.left - w + 6;
-      }
-    }
-    el.style.left = Math.max(0, left) + 'px';
-    el.style.top = Math.max(0, top) + 'px';
+    path.push('');
+    el.style.left = '0px';
+    el.style.top = (btn.offsetHeight + 6) + 'px';
     el.style.visibility = 'visible';
-    return el;
+    el.scrollTop = keep;
+    open = true;
   }
 
-  // 只开一列：当前层级的子项
-  function openPanel() {
-    truncate(0);
-    open = true;
-    openAt(0, openItems(), null, '');
-    markExpanded();
-  }
+  function openPanel() { treeRender(); }
 
   function choose(value) {
     fwdStack = [];          // 重新选了一层，▶ 的历史作废
@@ -934,7 +930,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   function closeAll() {
     truncate(0);
     open = false;
-    markExpanded();
   }
 
   // ---- 历史与层级导航 ----
