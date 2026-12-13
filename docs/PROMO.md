@@ -37,6 +37,15 @@ python windows self-hosted desktop-app batch-download lightbox
 https://github.com/Zaltana86/wallheaven-spider/releases/latest
 ```
 
+### Social preview（在 Settings 里，不在 About 里）
+
+docs/social-preview.png（1280×640）已经画好了，直接上传：
+
+**Settings → General → 往下滚到 Social preview → Edit → 上传这个文件**
+
+贴到 Reddit / Twitter / Discord / QQ 群的链接会用它做预览卡片，
+比 GitHub 自动生成的那张灰底仓库名好看得多。
+
 ### Release Notes
 
 现在是空的（`body: ""`）。每个版本补一段，模板：
