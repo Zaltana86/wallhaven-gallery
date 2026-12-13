@@ -48,12 +48,35 @@ wallhaven 壁纸批量下载 + 本地图库：按分级/比例/分辨率自动�
 
 ### Topics（同一处，空格分隔）
 
+**GitHub 的 topics 只认小写字母、数字、连字符，不认中文**，所以这里全是英文——
+不影响，中文用户搜 GitHub 也用这些词。最多 20 个，填 12 个左右最合适，太多反而像 spam。
+
 ```
 wallhaven wallpaper wallpaper-downloader wallpaper-manager image-gallery
-python windows self-hosted desktop-app batch-download lightbox
+desktop-wallpaper slideshow anime-wallpaper python windows portable lightbox
 ```
 
-`wallpaper-downloader` 和 `wallpaper-manager` 是别人真实会搜的词。
+每个词负责一种搜索意图：
+
+| 词 | 谁会搜 |
+|---|---|
+| `wallhaven` | 已经知道这个站、想找工具的人（**最重要**） |
+| `wallpaper` / `desktop-wallpaper` | 泛需求，量大但竞争也大，靠其它词抬高相关性 |
+| `wallpaper-downloader` | 精准：想批量下的人 |
+| `wallpaper-manager` | 精准：已经被乱文件夹折磨过的人 |
+| `image-gallery` / `lightbox` | 想找"看图界面"的人 |
+| `slideshow` | 想自动换壁纸的人 |
+| `anime-wallpaper` | 二次元受众，和默认 query `anime girl` 对得上 |
+| `python` | 技术栈，Python 用户逛 topic 时会看到 |
+| `windows` | 平台限定，过滤掉 macOS / Linux 用户（装不了，看到也没用） |
+| `portable` | 免安装，这个项目真正的差异点之一 |
+
+**不要加 `self-hosted`。** 那个词在 GitHub 上基本等同于"能部署到服务器 / NAS"，
+这个项目只跑本机、只监听 127.0.0.1，挂上去属于蹭标签，而且会招来
+"docker 镜像呢" 之类的无效提问。
+
+加的时候注意：Topics 是一个一个输入的，输完敲**回车**才加进去，填满之后点
+右上角的 **Save changes**。
 
 ### Homepage
 
