@@ -456,8 +456,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   </div>
   <span class="crumb" id="crumb"></span>
   <div class="lvlnav">
-    <button class="lvl" id="lvlBack" type="button" data-t="up">◀</button>
-    <button class="lvl" id="lvlFwd" type="button" data-t="down">▶</button>
+    <button class="lvl" id="lvlBack" type="button" data-t="clearSel">✕</button>
+    <button class="lvl" id="lvlFwd" type="button" style="display:none"></button>
   </div>
   <span class="hint" id="stat"></span>
   <button class="tbtn" id="favBtn" type="button" data-t="favorites"><span class="en">♥ Favorites</span><span class="zh">♥ 收藏夹</span>
@@ -524,6 +524,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       confirm: 'OK',
       unknown: 'unknown',
       noServer: 'Cannot reach the local service',
+      selN: 'Selected {0}',
+      clearSel: 'Clear selection',
       secApplied: 'Interval set to {0}s — Windows slideshow updated',
       secRecorded: 'Saved {0}s — applies the next time the slideshow starts',
       secFail: 'Could not change the interval: ',
@@ -577,6 +579,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       confirm: '确定',
       unknown: '未知',
       noServer: '连不上本地服务',
+      selN: '已选 {0} 项',
+      clearSel: '清空选择',
       secApplied: '轮放周期已改成 {0} 秒，Windows 已同步',
       secRecorded: '已记下 {0} 秒，下次开始轮放时生效',
       secFail: '改周期失败：',
@@ -660,14 +664,45 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   var figures = Array.prototype.slice.call(document.querySelectorAll('figure'));
   var ROOT_ITEMS = [{l: T('all'), v: '', n: DATA.total}].concat(DATA.nodes);
 
-  var stack = [];   // 已打开的菜单元素，stack[i] 是第 i 层
-  var path = [];    // 与 stack 等长：path[i] = 打开 stack[i] 的那个父项 v（根为 ''）
-  var sel = '';
+  var stack = [];   // 已打开的菜单元素（树形面板只有一层）
+  var path = [];
+  var SELECTED = [];  // 勾选的层级 v 值；空数组 = 全部
   var open = false;
   var crumb = document.getElementById('crumb');
   var lvlBack = document.getElementById('lvlBack');
   var lvlFwd = document.getElementById('lvlFwd');
-  var fwdStack = [];   // ◀ 退出过的层级，▶ 用来回退（新选一层就清空）
+
+  function isSel(v) { return SELECTED.indexOf(v) >= 0; }
+
+  // 勾/取消一个节点。勾「全部」（v 为空串）等于清空所有勾选。
+  function toggleSel(v) {
+    if (!v) {
+      SELECTED = [];
+    } else {
+      var i = SELECTED.indexOf(v);
+      if (i >= 0) SELECTED.splice(i, 1); else SELECTED.push(v);
+    }
+    syncSel();
+  }
+
+  function clearSel() { SELECTED = []; syncSel(); }
+
+  function syncSel() {
+    apply();
+    renderNav();
+    syncChecks();
+    push();
+  }
+
+  // 只改勾选框状态和行高亮，不重渲染整棵树 —— 否则滚动位置和 checkbox 动画都会断
+  function syncChecks() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tnode'), function (row) {
+      var cb = row.querySelector('.tc');
+      if (!cb) return;
+      cb.checked = isSel(cb.dataset.v);
+      row.classList.toggle('on', !!cb.dataset.v && isSel(cb.dataset.v));
+    });
+  }
 
   function findNode(value, list) {
     var found = null;
@@ -721,29 +756,25 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     });
   }
 
-  // 当前层级路径，从根到叶子：全部 › 分类 › 分级 › 比例 › 分辨率
-  function levelPath(value) {
-    var out = [];
-    var v = value;
-    var guard = 0;
-    while (v && guard++ < 10) { out.unshift(v); v = parentOf(v) || ''; }
-    return out;
-  }
-
-  // 面包屑 + 两个按钮的可用状态（在全集时 ◀ 灰掉，没退过时 ▶ 灰掉）
+  // 面包屑：没勾选时显示「全部」，勾了就把名字连起来（超过 3 个折叠成 +N）
   function renderNav() {
-    var html = ['<b>' + T('all') + '</b>'];
-    levelPath(sel).forEach(function (v) {
-      var it = findNode(v);
-      html.push('<b>' + esc(it ? dispLabel(it.l) : v) + '</b>');
-    });
-    crumb.innerHTML = html.join('<i>›</i>');
-    lvlBack.disabled = (parentOf(sel) === null);
-    lvlFwd.disabled = (fwdStack.length === 0);
+    if (!SELECTED.length) {
+      crumb.innerHTML = '<b>' + T('all') + '</b>';
+    } else {
+      var parts = SELECTED.map(function (v) {
+        var it = findNode(v);
+        return '<b>' + esc(it ? dispLabel(it.l) : v) + '</b>';
+      });
+      crumb.innerHTML = parts.slice(0, 3).join('<i>·</i>') +
+        (SELECTED.length > 3 ? '<i>+' + (SELECTED.length - 3) + '</i>' : '');
+    }
+    if (lvlBack) lvlBack.disabled = SELECTED.length === 0;
   }
 
   function setBtn() {
-    btn.textContent = sel ? labelFor(sel) : T('all') + ' (' + DATA.total + ')';
+    btn.textContent = SELECTED.length
+      ? T('selN', [SELECTED.length])
+      : T('all') + ' (' + DATA.total + ')';
     renderNav();
   }
 
@@ -818,12 +849,16 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     return out;
   }
 
+  // 多选过滤：每张图只要**命中任意一个**勾选项就显示（并集）。
+  // 勾父节点天然包含它的所有子图 —— 因为 C|cat 只比 cat，不看下面的层级。
   function apply() {
-    var q = parseSel(sel);
+    var qs = [];
+    SELECTED.forEach(function (v) { var q = parseSel(v); if (q) qs.push(q); });
     var shown = 0;
     figures.forEach(function (f) {
-      var ok = true;
-      if (q) {
+      var ok = qs.length === 0;
+      for (var i = 0; !ok && i < qs.length; i++) {
+        var q = qs[i];
         ok = f.dataset.cat === q.cat;
         if (ok && q.purity) ok = f.dataset.purity === q.purity;
         if (ok && q.ratio) ok = f.dataset.ratio === q.ratio;
@@ -833,6 +868,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       if (ok) shown++;
     });
     stat.textContent = T('showing', [shown, figures.length]);
+    if (SELECTED.length) btn.textContent = T('selN', [SELECTED.length]) + ' (' + shown + ')';
   }
 
   // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
@@ -841,30 +877,21 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     path.length = depth;
   }
 
-  // ---- 树形菜单 ----
-  // 展开状态放 openSet（v -> true）；每次展开/收起都整棵树重渲染。
-  // 节点只有几十个，重渲染比维护增量 DOM 简单，也不会出现状态对不上的情况。
-  var openSet = {};
-  var treeInit = false;
+  // ---- 树形菜单（多选，全展开）----
 
-  function expandTo(value) {
-    if (!value) return;
-    levelPath(value).forEach(function (v) { if (v) openSet[v] = true; });
-  }
-
+  // 树形渲染：每一行 = 复选框 + 名字 + 张数，**所有层级一次展开**，没有折叠交互。
+  // 层级只有四级、节点几十个，全渲染出来反而比一层层点更快找到目标。
   function treeRows(box, nodes, depth) {
     nodes.forEach(function (it) {
-      var hasKids = !!(it.kids && it.kids.length);
-      var expanded = !!(hasKids && openSet[it.v]);
-
       var row = document.createElement('div');
-      row.className = 'tnode' + (sel === it.v ? ' on' : '');
-      row.style.paddingLeft = (depth * 15 + 6) + 'px';
-      row.dataset.v = it.v;
+      row.className = 'tnode' + (it.v && isSel(it.v) ? ' on' : '');
+      row.style.paddingLeft = (depth * 14 + 7) + 'px';
 
-      var tw = document.createElement('span');
-      tw.className = 'tw' + (hasKids ? '' : ' leaf');
-      tw.textContent = hasKids ? (expanded ? '\u25be' : '\u25b8') : '';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'tc';
+      cb.dataset.v = it.v;
+      cb.checked = !!it.v && isSel(it.v);
 
       var tl = document.createElement('span');
       tl.className = 'tl';
@@ -874,57 +901,44 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       tn.className = 'tn';
       tn.textContent = it.n;
 
-      row.appendChild(tw);
+      row.appendChild(cb);
       row.appendChild(tl);
       row.appendChild(tn);
 
+      // 点行 = 勾选；点复选框本身交给 change，别重复触发
       row.addEventListener('click', function (e) {
         e.stopPropagation();
-        // 行首 32px（箭头方块）只负责折叠，点其它地方是选中这一级
-        var rect = row.getBoundingClientRect();
-        if (hasKids && e.clientX < rect.left + depth * 15 + 32) {
-          openSet[it.v] = !openSet[it.v];
-          treeRender();
-          return;
-        }
-        choose(it.v);
+        if (e.target === cb) return;
+        cb.checked = !cb.checked;
+        toggleSel(it.v);
       });
+      cb.addEventListener('click', function (e) { e.stopPropagation(); });
+      cb.addEventListener('change', function () { toggleSel(it.v); });
 
       box.appendChild(row);
-      if (expanded) treeRows(box, it.kids, depth + 1);
+      if (it.kids && it.kids.length) treeRows(box, it.kids, depth + 1);
     });
   }
 
   function treeRender() {
-    var keep = stack.length ? stack[0].scrollTop : 0;   // 重渲染后滚回原位
     truncate(0);
-
-    if (!treeInit) {
-      openSet[''] = true;                                         // 「全部」默认展开
-      DATA.nodes.forEach(function (n) { openSet[n.v] = true; });   // 分类也默认展开
-      treeInit = true;
-    }
-    expandTo(sel);          // 选中项的祖先链一并打开，不然看不出自己在哪
-
     var el = document.createElement('div');
     el.className = 'menu tree';
     treeRows(el, [{ v: '', l: '', n: DATA.total, kids: DATA.nodes }], 0);
-
     menus.appendChild(el);
     stack.push(el);
     path.push('');
     el.style.left = '0px';
     el.style.top = (btn.offsetHeight + 6) + 'px';
     el.style.visibility = 'visible';
-    el.scrollTop = keep;
     open = true;
   }
 
   function openPanel() { treeRender(); }
 
   function choose(value) {
-    fwdStack = [];          // 重新选了一层，▶ 的历史作废
-    goLevel(value, false);
+    closeAll();
+    toggleSel(value);
   }
 
   function closeAll() {
@@ -932,87 +946,50 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     open = false;
   }
 
-  // ---- 历史与层级导航 ----
-  //
-  // 浏览器自己的前进/后退：**原生行为**，不再拦截 popstate（只把 URL 和一个 state 记下来）。
-  // 想要「一层一层走」用 ◀ / ▶ 两个按钮：
-  //   ◀ 上一层 = parentOf(sel)，永远只退相邻的那一层；
-  //   ▶ 下一层 = 回到刚才 ◀ 退出来的那一层（自己维护的 fwdStack，选新层级就清空）。
+  // ---- 历史 ----
 
-  function stateHash(value) {
-    return value ? '#s=' + encodeURIComponent(value) : '#';
+  function stateHash() {
+    return SELECTED.length ? '#s=' + encodeURIComponent(SELECTED.join(',')) : '#';
   }
 
   function decodeHash() {
     var h = (location.hash || '').replace(/^#/, '');
-    if (!h) return {sel: ''};
+    if (!h) return { sel: [] };
     var m = /(?:^|&)s=([^&]*)/.exec(h);
-    return {sel: m ? decodeURIComponent(m[1]) : ''};
+    if (!m) return { sel: [] };
+    // 老链接是单个值（#s=C|anime_girl），新的是逗号分隔，两种都吃
+    return { sel: decodeURIComponent(m[1]).split(',').filter(Boolean) };
   }
 
-  // 相邻上一层；返回 null 表示已经在最外层（没法再退）。
-  // 值里带不带「分级」那一段，靠段数判断（见 parseSel）。
-  function parentOf(value) {
-    if (!value) return null;
-    var p = value.split('|');
-    var up = '';
-    if (p[0] === 'P') {
-      up = 'C|' + p[1];
-    } else if (p[0] === 'R') {
-      up = (p.length === 4) ? ('P|' + p[1] + '|' + p[2]) : ('C|' + p[1]);
-    } else if (p[0] === 'S') {
-      up = (p.length === 5)
-        ? ('R|' + p[1] + '|' + p[2] + '|' + p[3])
-        : ('R|' + p[1] + '|' + p[2]);
-    }
-    // 单分类页面没有「分类」这一层，算出来的上一层不存在 —— 那就直接回根层
-    if (up && !findNode(up)) return '';
-    return up;
-  }
-
+  // 改 hash 但不新增历史记录 —— 勾选是「筛选」，不是「跳页」，
+  // 让浏览器的后退键继续负责「回到上一页」，而不是回退勾选状态。
   function push() {
-    var st = {sel: sel};
+    var h = stateHash();
+    if (location.hash === h) return;
     try {
-      history.pushState(st, '', stateHash(sel));
-    } catch (e) {
-      try { history.pushState(st, ''); } catch (e2) { /* file:// 下个别版本会拒，忽略 */ }
-    }
+      history.replaceState({ sel: SELECTED.slice() }, '', h);
+    } catch (e) { /* file:// 下个别版本会拒，忽略 */ }
   }
 
-  // 换成某个层级：菜单收起，界面和 hash 跟着变
   function restore(st) {
-    sel = (st && st.sel) || '';
+    var v = (st && st.sel) || [];
+    if (typeof v === 'string') v = v ? [v] : [];      // 兼容老的单选 state
+    SELECTED = v.slice();
     closeAll();
     setBtn();
     apply();
-    var h = stateHash(sel);
-    if (location.hash !== h) {
-      try { history.replaceState({sel: sel}, '', h); } catch (e) { /* ignore */ }
-    }
-  }
-
-  // 切到某个层级：remember=true 时把当前层级塞进 fwdStack（◀ 用），▶ 再取回来
-  function goLevel(value, remember) {
-    if (remember && sel) fwdStack.push(sel);
-    sel = value;
-    closeAll();
-    setBtn();
-    apply();
+    syncChecks();
     push();
   }
 
-  lvlBack.addEventListener('click', function (e) {
-    e.stopPropagation();
-    var up = parentOf(sel);
-    if (up === null) return;
-    goLevel(up, true);
-  });
-
-  lvlFwd.addEventListener('click', function (e) {
-    e.stopPropagation();
-    if (!fwdStack.length) return;
-    goLevel(fwdStack.pop(), false);
-  });
+  // 多选之后没有「上一层/下一层」的概念了：◀ 改成清空勾选，▶ 用不上（HTML 里已隐藏）
+  if (lvlBack) {
+    lvlBack.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeAll();
+      clearSel();
+    });
+  }
 
   // ---- 看大图：点缩略图开灯箱，←/→ 翻页，按钮只在悬停时出现 ----
   var lb = document.getElementById('lb');
@@ -1681,11 +1658,10 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     if (e.key === 'Escape' && open) closeAll();
   });
 
-  // 浏览器的前进/后退：原生行为，按历史记录走（可能就是跨层的跳跃），
-  // 不再像上一版那样把后退改写成「退一层」——那个职责交给 ◀ 按钮。
+  // 浏览器的前进/后退：原生行为，按历史记录走。
+  // 勾选本身走 replaceState，不进历史，所以后退永远是「回上一页」，不会一步步回退勾选。
   window.addEventListener('popstate', function (e) {
-    fwdStack = [];
-    restore(e.state || {sel: ''});
+    restore(e.state || { sel: [] });
   });
 
   // 点窗口右上角的 × 要「彻底关掉程序」：窗口消失时给本地服务发一个下班信号。
