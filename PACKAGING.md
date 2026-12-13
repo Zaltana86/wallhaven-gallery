@@ -242,6 +242,26 @@ Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-
 - **中文文件名的坑**：zip 里是 UTF-8 名字，Win10 自带解压 / 7-Zip / Bandizip / WinRAR 都正常；
   很老的解压工具会显示乱码，必要时提醒用户用 7-Zip。
 
+## 发布到 GitHub Release（自动化）
+
+```powershell
+uv run python tools\build_dist.py      # 打包，产物在 dist/wallhaven-dl-<ver>*.zip
+uv run python tools\release.py         # 打 tag（缺就补）→ 建/更新 release → 传附件
+uv run python tools\release.py --dry-run   # 只看它要做什么，不动远端
+```
+
+- **版本号仍然只改一处**：`tools/version.txt`。`release.py` 用 `wallhaven-dl-<ver>` 当 tag，
+  附件从 `dist/` 里按前缀自动找，不用手填文件名。
+- **正文**：放 `docs/release-notes/<tag>.md`（英文在上、中文 `<details>` 折叠，见模板
+  `docs/release-notes/wallhaven-dl-0.5.1.md`）；没有这个文件时用
+  「上一个 tag 到 HEAD 的提交列表」自动拼一段。
+- **凭据**：脚本用 `git credential fill` 取 github.com 的 token——就是 `git push` 用的那一份，
+  不读环境变量、不写盘、不回显。classic PAT 需要 `repo`；fine-grained 需要
+  Contents 读写 + Metadata 只读。
+- **幂等**：tag 已存在就跳过、release 已存在就 PATCH 正文、附件同名就跳过，
+  所以发版到一半失败，重跑一遍即可。
+
+
 ## 分级（purity）目录层与老图重分桶
 
 - 目录变成 `<查询目录>/<分级>/ratio_x/res/`，`Config.split_by_purity` 控制
