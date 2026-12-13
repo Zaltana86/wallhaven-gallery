@@ -125,11 +125,14 @@ wallpaper/                      downloaded images (not tracked)
 ## Build and distribute
 
 ```powershell
-python tools\build_manual.py            # writes Manual-EN/ZH .md + _manual-*.html
-# print both _manual-*.html files to PDF with Chrome
-python tools\build_dist.py --portable   # bundles a trimmed CPython, unzip and run
+python tools\build_dist.py --portable   # manual (html/md/pdf) + zip, one command
 python tools\build_dist.py              # slim zip, user supplies Python
+python tools\build_manual.py            # manual only (also prints the PDFs itself)
 ```
+
+`build_dist.py` runs `build_manual.py` for you, so the manual is never stale — it writes the
+HTML, the Markdown and prints both PDFs with Chrome/Edge, then bundles the four files
+(`Manual-EN.pdf/.md`, `Manual-ZH.pdf/.md`) into the zip.
 
 With an activated venv either form works; `uv run` also works because `pyproject.toml`
 declares `[tool.uv] package = false` (this repo is a script collection, not a library —

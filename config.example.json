@@ -44,12 +44,14 @@
   "ratios": "16x9",
 
   # Sorting:
-  #   "toplist"    top rated (same few images every time; dries up quickly)
+  #   "toplist"    top rated — the release build ships with this: a fresh install always
+  #                gets results on the first run, so you see something immediately
   #   "favorites"  most favorited
   #   "views"      most viewed
   #   "date_added" newest uploads
-  #   "random"     random (use this to keep finding new images)
-  "sorting": "random",
+  #   "random"     random — switch to this once toplist dries up (it repeats the same
+  #                few images every run and eventually downloads nothing new)
+  "sorting": "toplist",
 
   # Folder names for the purity level. The defaults are Chinese words (for SFW / sketchy /
   # NSFW / unknown) because existing libraries are already organised that way — the gallery

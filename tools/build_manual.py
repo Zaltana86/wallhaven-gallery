@@ -16,6 +16,8 @@
 """
 import base64
 import io
+import os
+import subprocess
 from pathlib import Path
 
 from PIL import Image
@@ -605,18 +607,59 @@ def build_html(body: str, shot: str, lang: str) -> str:
     return (page + body).replace("{SHOT_UI}", shot).replace("{VER}", VER)
 
 
+# ---- PDF：直接用浏览器自带的 --print-to-pdf，不引 wkhtmltopdf 之类的依赖 ----
+# 顺序按「这台机器上最可能装的」排：Chrome 优先，Edge 兜底（Win10/11 自带）。
+BROWSERS = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+]
+
+
+def find_browser() -> str:
+    for p in BROWSERS:
+        if Path(p).is_file():
+            return p
+    return ""
+
+
+def print_pdf(html: Path, pdf: Path) -> bool:
+    """HTML → A4 PDF。找不到浏览器就跳过（md 还能看，不阻断打包）。"""
+    exe = find_browser()
+    if not exe:
+        print("  跳过 %s：没找到 Chrome / Edge" % pdf.name)
+        return False
+    pdf.unlink(missing_ok=True)
+    cmd = [exe, "--headless", "--disable-gpu", "--no-sandbox",
+           "--no-pdf-header-footer", "--print-to-pdf=%s" % pdf,
+           html.resolve().as_uri()]
+    try:
+        subprocess.run(cmd, check=True, timeout=180,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (subprocess.SubprocessError, OSError) as exc:
+        print("  打 PDF 失败 %s：%s" % (pdf.name, exc))
+        return False
+    return pdf.is_file()
+
+
 def main() -> None:
+    """生成两份说明书：html + md + pdf，共 6 个文件，全写到项目根目录。"""
     shot = img_b64(WS / "ui_manual.png")
-    for lang, body, md, html_name, md_name in (
-        ("en", BODY_EN, MD_EN, "_manual-en.html", "Manual-EN.md"),
-        ("zh", BODY_ZH, MD_ZH, "_manual-zh.html", "Manual-ZH.md"),
+    for lang, body, md, html_name, md_name, pdf_name in (
+        ("en", BODY_EN, MD_EN, "_manual-en.html", "Manual-EN.md", "Manual-EN.pdf"),
+        ("zh", BODY_ZH, MD_ZH, "_manual-zh.html", "Manual-ZH.md", "Manual-ZH.pdf"),
     ):
         html_path = WS / html_name
         md_path = WS / md_name
+        pdf_path = WS / pdf_name
         html_path.write_text(build_html(body, shot, lang), encoding="utf-8")
         md_path.write_text(md.replace("{VER}", VER), encoding="utf-8")
         print("%-20s %d chars" % (html_name, html_path.stat().st_size))
         print("%-20s %d chars" % (md_name, md_path.stat().st_size))
+        if print_pdf(html_path, pdf_path):
+            print("%-20s %d bytes" % (pdf_name, pdf_path.stat().st_size))
 
 
 if __name__ == "__main__":

@@ -36,8 +36,9 @@ wallhaven-dl-0.3.1-portable/
 ```
 
 说明书由 `<项目根>\tools\build_manual.py` 生成**中英两份**：各一份 HTML（内嵌缩放后的截图），
-再让 Chrome `--print-to-pdf` 各打一份 A4 PDF；同时写出等价的 Markdown。改文案只需要改这个脚本，
-`build_dist.py` 会把四份文件（2 pdf + 2 md）拷进包里（顺带 `VERSION` 与说明书里的版本号要一致）。
+再用 Chrome / Edge 的 `--print-to-pdf` 各打一份 A4 PDF，同时写出等价的 Markdown。
+**`build_dist.py` 会自动调用它**，所以打包一条命令就出全套，不用先手动跑一遍；
+生成完把四份文件（2 pdf + 2 md）拷进包里（顺带 `VERSION` 与说明书里的版本号要一致）。
 
 做法：拿 **python-build-standalone**（uv 管理的那种 CPython）当运行时塞进包里，不是一个 venv：
 
@@ -226,9 +227,11 @@ C 等要发到 GitHub 长期维护再说；D 等要定时/多机跑再说。
 
 ## 说明书（中英双语 PDF）
 
-`<项目根>\tools\build_manual.py` 生成 `_manual-en.html` / `_manual-zh.html`（含缩放后的截图），再用
-Chrome `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-EN.md` / `Manual-ZH.md`。四份都会被
-`build_dist.py` 拷进包根目录：`Manual-EN.pdf` / `Manual-EN.md` / `Manual-ZH.pdf` / `Manual-ZH.md`。
+`<项目根>\tools\build_manual.py` 生成 `_manual-en.html` / `_manual-zh.html`（含缩放后的截图），用
+Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-EN.md` / `Manual-ZH.md`。
+`build_dist.py` 会在打包前自动跑这个脚本（`ensure_manuals()`），四份都拷进包根目录：
+`Manual-EN.pdf` / `Manual-EN.md` / `Manual-ZH.pdf` / `Manual-ZH.md`。
+找不到浏览器时只跳过 PDF、不中断打包，md 照常可用。
 
 - 版本号两处要一起改：`build_manual.py` 的 `VER`、`build_dist.py` 的 `VERSION`。
 - 截图来自工作目录的 `menu_ok.png`（筛选菜单）与 `lightbox.png`（看大图），按 1000px 宽转 JPEG

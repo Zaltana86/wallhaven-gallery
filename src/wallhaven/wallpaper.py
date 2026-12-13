@@ -192,7 +192,7 @@ class Config:
     #   toplist   综合热榜，质量最稳（默认）
     #   favorites 收藏最多
     #   random    每次都不一样，适合囤货
-    sorting: str = "favorites"
+    sorting: str = "toplist"
 
     # ---------- 抓取量 ----------
     # 目标张数。脚本一直翻页直到凑够或没有下一页。

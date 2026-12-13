@@ -280,6 +280,23 @@ def scrub_credentials(path: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def ensure_manuals() -> None:
+    """打包前先跑一遍说明书生成器（html + md + pdf），再往包里拷。
+
+    不要求用户先手动跑 build_manual.py —— 一条 `build_dist.py --portable` 出全套。
+    生成失败不中断打包：bundle_manuals() 会把缺的文件列出来。
+    """
+    here = Path(__file__).resolve().parent
+    if str(here) not in sys.path:
+        sys.path.insert(0, str(here))
+    try:
+        import build_manual
+        print("生成说明书…")
+        build_manual.main()
+    except Exception as exc:                     # noqa: BLE001
+        print("警告：说明书生成失败（%s），继续打包" % exc)
+
+
 def bundle_manuals(out: Path) -> None:
     """把生成好的双语说明书拷进包里（PDF 给人看，MD 给记事本/浏览器看）。"""
     missing = []
@@ -291,7 +308,7 @@ def bundle_manuals(out: Path) -> None:
         shutil.copy2(src, out / name)
     if missing:
         print("警告：说明书缺失，包里没有：" + "、".join(missing)
-              + "\n  先跑 python tools/build_manual.py 生成 Manual-EN/ZH 的 md 和 pdf")
+              + "\n  （正常情况下打包时会自动生成，这里说明生成器跑失败了）")
 
 
 def bundle_runtime(out: Path) -> Path:
@@ -370,8 +387,9 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
 
     scrub_credentials(out / "wallhaven" / "wallhaven_login.py")
 
-    # 3) 依赖与说明书（Manual-EN/ZH 的 pdf+md，由 tools/build_manual.py 生成）
+    # 3) 依赖与说明书（说明书现场生成：html → md/pdf，不用先手动跑 build_manual.py）
     write(out / "requirements.txt", REQUIREMENTS)
+    ensure_manuals()
     bundle_manuals(out)
     write(out / "LICENSE.txt", LICENSE_TXT)
 
