@@ -664,7 +664,36 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 
   function labelFor(value) {
     var it = findNode(value);
-    return it ? it.l + ' ' + it.n : value;
+    return it ? dispLabel(it.l) + ' ' + it.n : value;
+  }
+
+  // 菜单/面包屑里的标签名是目录名（数据），直接显示会把 ratio_16_9、「全年龄」
+  // 这种露给用户。这里只改**显示**：v 值、data-* 属性、筛选全部走原字符串。
+  var PURITY_EN = {
+    '全年龄': 'sfw', '擦边': 'sketchy', '全年龄+擦边': 'sfw+sketchy',
+    '擦边+NSFW': 'sketchy+NSFW', '全年龄+NSFW': 'sfw+NSFW',
+    '全年龄+擦边+NSFW': 'sfw+sketchy+NSFW', '未知': 'unknown'
+  };
+
+  function dispLabel(l) {
+    if (typeof l !== 'string') return l;
+    if (l.indexOf('ratio_') === 0) {
+      // 和 Python 侧 _ratio_label 同一套规则：预设 ratio_16_9 → 16:9，
+      // 算出来的 ratio_0_70 → 0.70（第二段两位数字即小数）
+      var body = l.slice(6);
+      if (body === 'other') return 'other';
+      var parts = body.split('_');
+      if (parts.length === 2) {
+        var a = parts[0], b = parts[1];
+        if ((a === '0' && b.length === 2) || (a === '1' && b.length === 2 && +b >= 10)) {
+          return a + '.' + b;
+        }
+        return a + ':' + b;
+      }
+      return body;
+    }
+    if (LANG === 'en' && PURITY_EN[l]) return PURITY_EN[l];
+    return l;
   }
 
   function esc(s) {
@@ -687,7 +716,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     var html = ['<b>' + T('all') + '</b>'];
     levelPath(sel).forEach(function (v) {
       var it = findNode(v);
-      html.push('<b>' + esc(it ? it.l : v) + '</b>');
+      html.push('<b>' + esc(it ? dispLabel(it.l) : v) + '</b>');
     });
     crumb.innerHTML = html.join('<i>›</i>');
     lvlBack.disabled = (parentOf(sel) === null);
@@ -697,6 +726,34 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   function setBtn() {
     btn.textContent = sel ? labelFor(sel) : T('all') + ' (' + DATA.total + ')';
     renderNav();
+  }
+
+  // ---- 语言：切换 <html lang> ----
+  // 静态文案是 HTML 里并排的两份 .en / .zh，靠 CSS 的 html[lang] 决定显示哪一份；
+  // 这里只负责三件事：改 <html lang>、给 data-t 的元素补 title、重渲染 JS 拼出来的文案
+  // （下拉按钮 / 面包屑 / 语言按钮自己的字样）。
+  // 注意 ROOT_ITEMS 的第一项是 JS 拼的「全部」，切语言时必须一起改，否则菜单第一项永远是旧语言。
+  var langBtn = document.getElementById('langBtn');
+
+  function applyLang() {
+    document.documentElement.lang = LANG;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) {
+      var k = el.getAttribute('data-t');
+      if (k) el.title = T(k);
+    });
+    ROOT_ITEMS[0].l = T('all');
+    if (langBtn) langBtn.textContent = LANG === 'en' ? '中文' : 'EN';
+    setBtn();
+    closeAll();      // 菜单里的标签是 JS 渲染的，切语言后收起来重开就是新语言
+  }
+
+  if (langBtn) {
+    langBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      LANG = LANG === 'en' ? 'zh-CN' : 'en';
+      try { localStorage.setItem('wdl_lang', LANG); } catch (err) { /* 隐私模式忽略 */ }
+      applyLang();
+    });
   }
 
   // 每个节点的父节点 v：面板只显示「当前层级的子项」，上一层那一行靠它算出来
@@ -796,7 +853,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 
       var lbl = document.createElement('span');
       lbl.className = 'lbl';
-      lbl.textContent = it.l;
+      lbl.textContent = dispLabel(it.l);
       var n = document.createElement('span');
       n.className = 'n';
       n.textContent = it.n;
@@ -1637,8 +1694,51 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   var boot = decodeHash();
   try { history.replaceState(boot, '', stateHash(boot.sel)); } catch (err) { /* ignore */ }
   restore(boot);
+  applyLang();      // 定下 <html lang>、补 title、按语言重写按钮文案
 })();
 </script></html>""")
+
+
+# 分级目录名 → 英文显示名。**只用于显示**：data-purity 属性、磁盘路径、筛选匹配
+# 一律用原名，否则前端按 data 属性筛就匹配不上了。
+PURITY_EN = {
+    "全年龄": "sfw", "擦边": "sketchy", "全年龄+擦边": "sfw+sketchy",
+    "NSFW": "NSFW", "擦边+NSFW": "sketchy+NSFW",
+    "全年龄+NSFW": "sfw+NSFW", "全年龄+擦边+NSFW": "sfw+sketchy+NSFW",
+    "未知": "unknown",
+}
+
+
+def _purity_span(purity: str) -> str:
+    """分级名做成中英两份，由 CSS 的 html[lang] 决定显示哪个。
+
+    用户改过 purity_dir_names（比如自己起名 sfw/sketchy）时映射表命中不了，
+    原样输出 —— 那种情况下本来也不该翻。
+    """
+    en = PURITY_EN.get(purity)
+    if not en or en == purity:
+        return purity
+    return f'<span class="en">{en}</span><span class="zh">{purity}</span>'
+
+
+def _ratio_label(ratio: str) -> str:
+    """ratio_16_9 → 16:9、ratio_0_70 → 0.70、ratio_other → other。
+
+    纯格式化，中英共用。目录名里下划线兼作「预设比例」和「小数」两种含义：
+    预设是 ratio_16_9（16:9），算出来的是 ratio_0_70（0.70）。判据是第二段长度 ——
+    两位数字的是小数，一位的是比例。
+    """
+    if not ratio.startswith("ratio_"):
+        return ratio
+    body = ratio[len("ratio_"):]
+    if body == "other":
+        return "other"
+    a, _, b = body.partition("_")
+    if not b:
+        return body
+    if (a == "0" and len(b) == 2) or (a == "1" and len(b) == 2 and int(b) >= 10):
+        return f"{a}.{b}"
+    return f"{a}:{b}"
 
 
 def _rel(target: Path, base: Path) -> str:
@@ -1663,9 +1763,8 @@ def render_page(entries, tree, title: str, base_dir: Path, keep_category: bool =
         href = _rel(path, base_dir)
         size_mb = path.stat().st_size / 1024 / 1024
         dims = f"{width}x{height}" if width else "?"
-        cap = f"{dims} · {size_mb:.1f} MB<br>{ratio} / {res}"
-        if purity:
-            cap = f"{dims} · {size_mb:.1f} MB<br>{purity} · {ratio} / {res}"
+        head = f"{_purity_span(purity)} · " if purity else ""
+        cap = f"{dims} · {size_mb:.1f} MB<br>{head}{_ratio_label(ratio)} / {res}"
         cards.append(
             f'<figure data-cat="{cat}" data-purity="{purity}" '
             f'data-ratio="{ratio}" data-res="{res}">'

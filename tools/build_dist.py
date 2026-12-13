@@ -118,40 +118,39 @@ SETUP = """\
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo === 1/2 Checking Python ===
+echo === 1/2 检查 Python ===
 where python >nul 2>nul
 if errorlevel 1 (
-  echo [x] python not found. Install Python 3.10+ with "Add python.exe to PATH" checked,
-  echo     then reopen this window.
+  echo [x] 没找到 python。请安装 Python 3.10+ 并勾选 "Add python.exe to PATH"，然后重开这个窗口。
   pause
   exit /b 1
 )
 python -c "import sys; assert sys.version_info>=(3,10), sys.version; print('python', sys.version.split()[0])"
 if errorlevel 1 (
-  echo [x] Python is too old, 3.10 or newer is required.
+  echo [x] Python 版本太低，需要 3.10 以上。
   pause
   exit /b 1
 )
 
-echo === 2/2 Creating the virtualenv and installing dependencies ===
+echo === 2/2 建虚拟环境并装依赖 ===
 if not exist ".venv\\Scripts\\python.exe" (
   python -m venv .venv
   if errorlevel 1 (
-    echo [x] Failed to create the virtualenv.
+    echo [x] 建虚拟环境失败。
     pause
     exit /b 1
   )
 )
 ".venv\\Scripts\\python.exe" -m pip install --upgrade pip
-rem Slow network? Add a mirror: -i https://pypi.org/simple
+rem 国内网络慢就加镜像： -i https://pypi.tuna.tsinghua.edu.cn/simple
 ".venv\\Scripts\\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 (
-  echo [x] Dependency install failed. Scroll up for pip's error.
+  echo [x] 依赖安装失败，往上翻看 pip 的报错。
   pause
   exit /b 1
 )
 echo.
-echo [ok] Done. Double-click run-wallhaven.cmd to start downloading.
+echo [ok] 装好了，双击 run-wallhaven.cmd 开始。
 pause
 """
 
@@ -160,7 +159,7 @@ RUN_TMPL = """\
 chcp 65001 >nul
 cd /d "%~dp0"
 if not exist ".venv\\Scripts\\python.exe" (
-  echo Dependencies are not installed yet. Run setup.cmd first.
+  echo 还没装依赖，先双击 setup.cmd
   pause
   exit /b 1
 )
@@ -174,8 +173,8 @@ RUN_PORTABLE = """\
 chcp 65001 >nul
 cd /d "%~dp0"
 if not exist "{py}" (
-  echo Bundled Python runtime not found: {py}
-  echo The archive was not extracted completely - extract it again, do not copy partial files.
+  echo 找不到内置 Python 运行时：{py}
+  echo 包可能没解压完整，请重新解压一次，别只复制部分文件。
   pause
   exit /b 1
 )
