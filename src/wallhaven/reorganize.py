@@ -64,22 +64,22 @@ def collect(root: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("folder", help="要整理的目录")
-    ap.add_argument("--dry-run", action="store_true", help="只打印计划，不移动")
-    ap.add_argument("--rebuild", action="store_true", help="移动后重建 wall.html")
+    ap.add_argument("folder", help="directory to reorganize")
+    ap.add_argument("--dry-run", action="store_true", help="print the plan only, do not move files")
+    ap.add_argument("--rebuild", action="store_true", help="rebuild wall.html after moving")
     ap.add_argument("--min-group", type=int, default=0,
-                    help="比例分桶少于这么多张时并入 ratio_other，默认 0 = 不合并")
+                    help="merge ratio buckets with fewer images than this into ratio_other, 0 = no merging (default)")
     args = ap.parse_args()
 
     root = Path(args.folder).expanduser().resolve()
     if not root.is_dir():
-        raise SystemExit(f"不是目录: {root}")
+        raise SystemExit(f"not a directory: {root}")
 
     merge = W.CONFIG.ratio_merge
     images = list(collect(root))
-    print(f"目录: {root}")
-    print(f"图片: {len(images)} 个")
-    print(f"合并: {merge or '(不合并)'}")
+    print(f"directory: {root}")
+    print(f"images: {len(images)}")
+    print(f"merge: {merge or '(none)'}")
     print()
 
     moved = skipped = failed = 0
@@ -89,7 +89,7 @@ def main():
         width, height = dims_of(path)
         if not width or not height:
             failed += 1
-            print(f"  [跳过] 读不到尺寸: {path.name}")
+            print(f"  [skip] cannot read dimensions: {path.name}")
             continue
 
         # 已经按分级分好目录的图，重排时把分级那一层原样保留，
@@ -120,18 +120,18 @@ def main():
             moved += 1
         except OSError as exc:
             failed += 1
-            print(f"  [失败] {path.name}: {exc}")
+            print(f"  [failed] {path.name}: {exc}")
 
-    print("目标分布:")
+    print("target distribution:")
     for key in sorted(plan):
-        print(f"  {key:<26} {plan[key]:>5} 个")
+        print(f"  {key:<26} {plan[key]:>5} images")
     print()
     if args.dry_run:
-        print(f"[预演] 将移动 {moved} 个，已在正确位置 {skipped} 个，无法处理 {failed} 个")
-        print("确认无误后去掉 --dry-run 再跑一次")
+        print(f"[dry-run] to move: {moved}, already in place: {skipped}, unprocessable: {failed}")
+        print("remove --dry-run and run again to apply")
         return
 
-    print(f"完成：移动 {moved} 个，跳过 {skipped} 个，失败 {failed} 个")
+    print(f"done: moved {moved}, skipped {skipped}, failed {failed}")
 
     # 非预设比例按 0.05 一档命名，会切出一堆只有一两张的碎桶。
     # 数量太少的并进 ratio_other，免得目录树下全是空壳。
@@ -155,7 +155,7 @@ def main():
                 merged_files += 1
             merged_buckets += 1
         if merged_buckets:
-            print(f"小桶合并：{merged_buckets} 个比例目录（{merged_files} 张）并入 ratio_other")
+            print(f"small buckets merged: {merged_buckets} ratio directories ({merged_files} images) into ratio_other")
 
     # 搬空的旧目录（比如原来的 1080p/、4K/）留着碍眼，删掉。
     # 从深到浅处理，避免删父目录时子目录还在。
@@ -171,7 +171,7 @@ def main():
         except OSError:
             pass
     if removed:
-        print(f"清理空目录：{removed} 个")
+        print(f"empty directories removed: {removed}")
 
     if args.rebuild:
         # 缩略图是按相对路径打平命名的，文件搬家后旧缩略图全都对不上号，
@@ -180,8 +180,8 @@ def main():
         if thumbs.exists():
             import shutil
             shutil.rmtree(thumbs, ignore_errors=True)
-            print("已清除旧缩略图缓存")
-        print("重建缩略图...")
+            print("cleared the old thumbnail cache")
+        print("rebuilding thumbnails...")
         W.ensure_thumbs(root, force=True)
 
         # 顺手刷新总索引，否则索引里还是搬家前的路径
@@ -189,10 +189,10 @@ def main():
             from build_index import build_index as build
             stats = build(W.CONFIG.index_root, W.CONFIG.index_out)
             if stats.get("output"):
-                print(f"总索引已更新：{stats['images']} 张 / "
-                      f"{stats['categories']} 个分类 / {stats['ratios']} 种比例")
+                print(f"index updated: {stats['images']} images / "
+                      f"{stats['categories']} categories / {stats['ratios']} ratios")
         except Exception as exc:
-            print(f"总索引更新失败（不影响整理结果）: {exc}")
+            print(f"index update failed (reorganize result unaffected): {exc}")
 
 
 if __name__ == "__main__":

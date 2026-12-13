@@ -28,7 +28,7 @@ class CDP:
 
         chrome = chrome_path or self._find_chrome()
         if not chrome:
-            raise RuntimeError("找不到 Chrome，请在 Config.chrome_path 里指定")
+            raise RuntimeError("Chrome not found; set Config.chrome_path")
 
         profile_dir = Path(profile_dir or ".chrome-profile").resolve()
         profile_dir.mkdir(parents=True, exist_ok=True)
@@ -70,7 +70,7 @@ class CDP:
 
         if not target:
             self.close()
-            raise RuntimeError(f"Chrome 调试端口 {port} 没有响应")
+            raise RuntimeError(f"Chrome debugging port {port} did not respond")
 
         self.ws = websocket.create_connection(
             target["webSocketDebuggerUrl"], timeout=30, suppress_origin=True
@@ -102,7 +102,7 @@ class CDP:
             data = json.loads(raw)
             if data.get("id") == msg_id:
                 if "error" in data:
-                    raise RuntimeError(f"CDP {method} 失败: {data['error']}")
+                    raise RuntimeError(f"CDP {method} failed: {data['error']}")
                 return data.get("result", {})
 
     def goto(self, url, wait=1.5):

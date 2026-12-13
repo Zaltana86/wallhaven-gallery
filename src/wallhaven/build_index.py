@@ -209,8 +209,8 @@ def _ratio_nodes(cat, ratios, prefix: str = ""):
     return out
 
 
-PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
-<title>$title — $total 张</title>
+PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
+<title>$title ($total)</title>
 <style>
  :root{
    --bg:#0d0f12; --bar:rgba(15,17,21,.88); --line:#23262c; --ink:#e6e8eb;
@@ -423,36 +423,43 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   /* 面包屑之间的 › 分隔符：放大、提亮 */
   .crumb i{color:#a9d0f5;font-style:normal;font-size:21px;font-weight:700;
            line-height:1;margin:0 8px;text-shadow:0 0 8px rgba(130,190,255,.6)}
+
+ /* ---- 语言：两套文案都写在 HTML 里，靠 html[lang] 只显示其中一套 ----
+    不用 JS 替换文本，页面首帧就是对的，也不会因为脚本报错导致界面缺字。 */
+ html[lang="en"] .zh, html[lang="zh-CN"] .en { display: none !important; }
+ .langbtn { background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;
+            padding:5px 10px;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap }
+ .langbtn:hover { border-color:var(--accent);color:#fff }
 </style>
 <div class="bar">
   <h1>$title</h1>
   <div class="pick" id="pick">
-    <button id="pickBtn" type="button">全部 ($total)</button>
+    <button id="pickBtn" type="button">All ($total)</button>
     <div id="menus"></div>
   </div>
-  <span class="crumb" id="crumb">全部</span>
+  <span class="crumb" id="crumb"></span>
   <div class="lvlnav">
-    <button class="lvl" id="lvlBack" type="button" title="上一层 (退一格)">◀</button>
-    <button class="lvl" id="lvlFwd" type="button" title="下一层 (回到刚才退出的那层)">▶</button>
+    <button class="lvl" id="lvlBack" type="button" data-t="up">◀</button>
+    <button class="lvl" id="lvlFwd" type="button" data-t="down">▶</button>
   </div>
   <span class="hint" id="stat"></span>
-  <button class="tbtn" id="favBtn" type="button" title="打开收藏夹（整屏看收藏的图）">♥ 收藏夹
+  <button class="tbtn" id="favBtn" type="button" data-t="favorites"><span class="en">♥ Favorites</span><span class="zh">♥ 收藏夹</span>
     <span class="cnt" id="favCount">0</span></button>
-  <button class="tbtn" id="playBtn" type="button"
-          title="用 Windows 幻灯片放映轮放收藏夹里的图">▶ 轮放收藏夹</button>
+  <button class="tbtn" id="playBtn" type="button" data-t="slideshowFav"><span class="en">▶ Slideshow</span><span class="zh">▶ 轮放收藏夹</span></button>
+  <button class="langbtn" id="langBtn" type="button">中 / EN</button>
 </div>
 <div class="grid">$cards</div>
 <div id="lb" aria-hidden="true">
-  <button class="nav prev" id="lbPrev" type="button" title="上一张 (←)">‹</button>
+  <button class="nav prev" id="lbPrev" type="button" data-t="prev">‹</button>
   <img id="lbImg" alt="">
-  <button class="nav next" id="lbNext" type="button" title="下一张 (→)">›</button>
-  <button class="x" id="lbX" type="button" title="关闭 (Esc)">×</button>
-  <div class="zoomhint" id="lbHint">双击放大到原始像素 · 拖动移动 · 再双击复原</div>
+  <button class="nav next" id="lbNext" type="button" data-t="next">›</button>
+  <button class="x" id="lbX" type="button" data-t="close">×</button>
+  <div class="zoomhint" id="lbHint"><span class="en">Double-click to zoom to 1:1 · drag to pan · double-click again to reset</span><span class="zh">双击放大到原始像素 · 拖动移动 · 再双击复原</span></div>
   <div class="cap"><span id="lbIdx"></span>
-    <button class="act" id="lbWall" type="button">设为壁纸</button>
-    <button class="act ghost" id="lbReveal" type="button">打开位置</button>
-    <button class="act ghost danger" id="lbDel" type="button">删除</button>
-    <button class="act ghost" id="lbFav" type="button">♡ 收藏</button>
+    <button class="act" id="lbWall" type="button"><span class="en">Set as wallpaper</span><span class="zh">设为壁纸</span></button>
+    <button class="act ghost" id="lbReveal" type="button"><span class="en">Show in folder</span><span class="zh">打开位置</span></button>
+    <button class="act ghost danger" id="lbDel" type="button"><span class="en">Delete</span><span class="zh">删除</span></button>
+    <button class="act ghost" id="lbFav" type="button"><span class="en">♡ Favorite</span><span class="zh">♡ 收藏</span></button>
     <span class="msg" id="lbMsg"></span>
   </div>
 </div>
@@ -461,18 +468,18 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   <div class="box">
     <div class="msg" id="cfMsg"></div>
     <div class="row">
-      <button id="cfNo" type="button">取消</button>
-      <button class="danger" id="cfOk" type="button">删除</button>
+      <button id="cfNo" type="button"><span class="en">Cancel</span><span class="zh">取消</span></button>
+      <button class="danger" id="cfOk" type="button"><span class="en">OK</span><span class="zh">确定</span></button>
     </div>
   </div>
 </div>
 <div id="fav" aria-hidden="true">
   <div class="head">
-    <b>收藏夹</b><span id="favTip" class="grow">（图片右上角点 ♡ 收藏；这几张就是轮放的图。点图 = 整屏看大图，右上角 × = 取消收藏）</span>
-    <label class="sec">每 <input id="favSec" type="number" min="1" max="86400" step="1" value="5"> 秒</label>
-    <button class="primary" id="favPlay" type="button">▶ 轮放收藏夹</button>
-    <button id="favClear" type="button">清空</button>
-    <button id="favClose" type="button">关闭</button>
+    <b><span class="en">Favorites</span><span class="zh">收藏夹</span></b><span id="favTip" class="grow"><span class="en">（Click ♡ on a thumbnail to add it. These images are what the slideshow plays. Click one for full screen, × cancels the favorite）</span><span class="zh">（图片右上角点 ♡ 收藏；这几张就是轮放的图。点图 = 整屏看大图，右上角 × = 取消收藏）</span></span>
+    <label class="sec"><span class="en">every</span><span class="zh">每</span> <input id="favSec" type="number" min="1" max="86400" step="1" value="5"> <span class="en">s</span><span class="zh">秒</span></label>
+    <button class="primary" id="favPlay" type="button"><span class="en">▶ Slideshow</span><span class="zh">▶ 轮放收藏夹</span></button>
+    <button id="favClear" type="button"><span class="en">Clear</span><span class="zh">清空</span></button>
+    <button id="favClose" type="button"><span class="en">Close</span><span class="zh">关闭</span></button>
   </div>
   <div class="grid2" id="favGrid"></div>
 </div>
@@ -480,6 +487,137 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
 <script>
 (function () {
   var DATA = window.__TREE__;
+
+  // ---- 国际化 ----
+  // 静态文案（按钮、面板、提示）在 HTML 里同时写了 .en / .zh 两份，靠 CSS 的
+  // html[lang] 只显示其中一套 —— 不依赖 JS，脚本出错也不会缺字。
+  // 动态文案（toast / 确认框 / title）走下面这张表。
+  // 选语言的顺序：localStorage → 浏览器语言 → 英文。
+  var I18N = {
+    en: {
+      all: 'All',
+      showing: 'Showing {0} / {1}',
+      up: 'Level up (one step)',
+      down: 'Level down (back to the level you just left)',
+      favorites: 'Open favorites (full screen)',
+      slideshowFav: 'Play favorites as a Windows slideshow',
+      prev: 'Previous (←)',
+      next: 'Next (→)',
+      close: 'Close (Esc)',
+      confirm: 'OK',
+      unknown: 'unknown',
+      noServer: 'Cannot reach the local service',
+      secChanged: 'Slideshow interval set to {0}s',
+      secFail: 'Could not change the interval: ',
+      favSaved: 'Favorite not saved: cannot reach the local service',
+      unfaved: 'Removed from favorites',
+      faved: 'Favorited ({0} total)',
+      favEmpty: 'Favorites are empty: hover an image and click the ♡ in its top-right corner. '
+              + 'These are the images the Windows slideshow plays.',
+      favRemoveAsk: 'Remove this image from favorites? (the file on disk is kept)',
+      favRemove: 'Remove',
+      slideStop: '■ Stop',
+      slideStart: '▶ Slideshow',
+      slideNeedServe: 'The slideshow only works when the page is opened via run-serve.cmd',
+      slideNeedFav: 'Favorites are empty — favorite a few images first',
+      slideStarted: 'Handed to the Windows slideshow (every {0}s). It keeps running after you close this program.',
+      slideStopped: 'Slideshow stopped; the wallpaper stays on the current image',
+      startFail: 'Could not start: ',
+      stopFail: 'Could not stop: ',
+      migrated: 'Imported your old slideshow list into favorites',
+      clearAsk: 'Clear all favorites? This only un-favorites them; the image files are kept.',
+      clear: 'Clear',
+      cleared: 'Favorites cleared',
+      deleteNeedServe: 'Deleting only works when the page is opened via run-serve.cmd',
+      deleteAsk: 'Delete this image from disk? This cannot be undone; the index will be rebuilt.',
+      del: 'Delete',
+      deleting: 'Deleting, rebuilding index…',
+      deleteFail: 'Delete failed: ',
+      deleted: 'Deleted, index rebuilt ({0} images)',
+      favToggle: 'Favorite / un-favorite',
+      favOn: '♥ Favorited',
+      favOff: '♡ Favorite',
+      unfavTitle: 'Remove from favorites',
+      revealed: 'Revealed in Explorer',
+      wallpapering: 'Setting wallpaper…',
+      wallpaperFail: 'Failed: ',
+      wallpaperOk: 'Wallpaper updated ✔',
+      wallpaperOkStop: 'Wallpaper updated ✔ (slideshow stopped)',
+      needServe: 'Only available when the page is opened via run-serve.cmd',
+      openFull: 'Open full screen (paging stays within these favorites)'
+    },
+    zh: {
+      all: '全部',
+      showing: '显示 {0} / {1} 张',
+      up: '上一层 (退一格)',
+      down: '下一层 (回到刚才退出的那层)',
+      favorites: '打开收藏夹（整屏看收藏的图）',
+      slideshowFav: '用 Windows 幻灯片放映轮放收藏夹里的图',
+      prev: '上一张 (←)',
+      next: '下一张 (→)',
+      close: '关闭 (Esc)',
+      confirm: '确定',
+      unknown: '未知',
+      noServer: '连不上本地服务',
+      secChanged: '轮放周期已改成 {0} 秒',
+      secFail: '改周期失败：',
+      favSaved: '收藏没存上：连不上本地服务',
+      unfaved: '已取消收藏',
+      faved: '已收藏（共 {0} 张）',
+      favEmpty: '收藏夹是空的：鼠标放到图片上，点右上角的 ♡ 就收藏了；'
+              + '收藏的这几张就是 Windows 轮放的图片列表。',
+      favRemoveAsk: '把这张从收藏夹移除？（不会删除本地文件）',
+      favRemove: '移除',
+      slideStop: '■ 停止轮放',
+      slideStart: '▶ 轮放收藏夹',
+      slideNeedServe: '轮放要用 run-serve.cmd 打开页面才能用',
+      slideNeedFav: '收藏夹是空的，先收藏几张',
+      slideStarted: '已交给 Windows 幻灯片放映（每 {0} 秒）：关掉本程序也会继续换',
+      slideStopped: '轮放已停止，壁纸停在当前这张',
+      startFail: '启动失败：',
+      stopFail: '停止失败：',
+      migrated: '已把原来的轮放列表搬进收藏夹',
+      clearAsk: '清空收藏夹？只是取消收藏，图片不会被删除。',
+      clear: '清空',
+      cleared: '收藏夹已清空',
+      deleteNeedServe: '删除要用 run-serve.cmd 打开页面才能用',
+      deleteAsk: '从本地删除这张图片？删掉之后不可恢复，索引会同时重建。',
+      del: '删除',
+      deleting: '正在删除，重建索引…',
+      deleteFail: '删除失败：',
+      deleted: '已删除，索引已重建（共 {0} 张）',
+      favToggle: '收藏 / 取消收藏',
+      favOn: '♥ 已收藏',
+      favOff: '♡ 收藏',
+      unfavTitle: '取消收藏',
+      revealed: '已在资源管理器里定位',
+      wallpapering: '正在设置壁纸…',
+      wallpaperFail: '失败：',
+      wallpaperOk: '壁纸已更新 ✔',
+      wallpaperOkStop: '壁纸已更新 ✔（轮放已停止）',
+      needServe: '要用 run-serve.cmd 打开页面才能用',
+      openFull: '点开整屏看大图（左右翻只在这几张收藏里转）'
+    }
+  };
+  var LANG = (function () {
+    try {
+      var saved = localStorage.getItem('wdl_lang');
+      if (saved === 'en' || saved === 'zh-CN') return saved;
+    } catch (e) { /* 隐私模式下 localStorage 会抛，忽略 */ }
+    return String(navigator.language || 'en').toLowerCase().indexOf('zh') === 0 ? 'zh-CN' : 'en';
+  })();
+
+  function T(key, args) {
+    var pack = I18N[LANG === 'en' ? 'en' : 'zh'] || I18N.en;
+    var s = pack[key];
+    if (s == null) s = I18N.en[key];
+    if (s == null) return key;
+    if (args) {
+      for (var i = 0; i < args.length; i++) s = s.split('{' + i + '}').join(args[i]);
+    }
+    return s;
+  }
+
   var pick = document.getElementById('pick');
   var menus = document.getElementById('menus');
   var btn = document.getElementById('pickBtn');
@@ -501,7 +639,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   })();
 
   var figures = Array.prototype.slice.call(document.querySelectorAll('figure'));
-  var ROOT_ITEMS = [{l: '全部', v: '', n: DATA.total}].concat(DATA.nodes);
+  var ROOT_ITEMS = [{l: T('all'), v: '', n: DATA.total}].concat(DATA.nodes);
 
   var stack = [];   // 已打开的菜单元素，stack[i] 是第 i 层
   var path = [];    // 与 stack 等长：path[i] = 打开 stack[i] 的那个父项 v（根为 ''）
@@ -546,7 +684,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
 
   // 面包屑 + 两个按钮的可用状态（在全集时 ◀ 灰掉，没退过时 ▶ 灰掉）
   function renderNav() {
-    var html = ['<b>全部</b>'];
+    var html = ['<b>' + T('all') + '</b>'];
     levelPath(sel).forEach(function (v) {
       var it = findNode(v);
       html.push('<b>' + esc(it ? it.l : v) + '</b>');
@@ -557,7 +695,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   }
 
   function setBtn() {
-    btn.textContent = sel ? labelFor(sel) : '全部 (' + DATA.total + ')';
+    btn.textContent = sel ? labelFor(sel) : T('all') + ' (' + DATA.total + ')';
     renderNav();
   }
 
@@ -618,7 +756,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
       f.style.display = ok ? '' : 'none';
       if (ok) shown++;
     });
-    stat.textContent = '显示 ' + shown + ' / ' + figures.length + ' 张';
+    stat.textContent = T('showing', [shown, figures.length]);
   }
 
   // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
@@ -976,7 +1114,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
     heart.type = 'button';
     heart.className = 'heart';
     heart.textContent = '♡';
-    heart.title = '收藏 / 取消收藏';
+    heart.title = T('favToggle');
     heart.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -990,7 +1128,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
     kill.type = 'button';
     kill.className = 'kill';
     kill.textContent = '✕';
-    kill.title = '从本地删除这张图片';
+    kill.title = T('deleteNeedServe');
     kill.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -1069,7 +1207,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   function syncFavBtn() {
     var cur = lbImg.getAttribute('src');
     var on = isFav(cur);
-    lbFav.textContent = on ? '\u2665 已收藏' : '\u2661 收藏';
+    lbFav.textContent = on ? T('favOn') : T('favOff');
     lbFav.classList.toggle('on', on);
     Array.prototype.forEach.call(favGrid.children, function (el) {
       if (!el.dataset) return;
@@ -1102,9 +1240,9 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
       action: 'start', interval: sec,
       items: FAV.map(function (it) { return it.href; })
     }).then(function (j) {
-      if (j && j.ok) { appliedSec = sec; setSlide(true); toast('轮放周期已改成 ' + sec + ' 秒'); }
-      else { toast('改周期失败：' + ((j && j.error) || '未知')); }
-    }).catch(function () { toast('连不上本地服务'); });
+      if (j && j.ok) { appliedSec = sec; setSlide(true); toast(T('secChanged', [sec])); }
+      else { toast(T('secFail') + ((j && j.error) || T('unknown'))); }
+    }).catch(function () { toast(T('noServer')); });
   }
 
   function saveFav() {
@@ -1115,7 +1253,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
     api('/api/fav', {favorites: FAV}).then(function (j) {
       if (j && j.favorites) FAV = j.favorites;
       renderFav();
-    }).catch(function () { toast('收藏没存上：连不上本地服务'); });
+    }).catch(function () { toast(T('favSaved')); });
   }
 
   // 收藏夹面板用的缩略图：拿卡片里那张 _thumbs 的地址，别让面板去加载几张 10 MB 的原图
@@ -1135,28 +1273,27 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
     var at = favIndex(href);
     if (at >= 0) {
       // 取消收藏也要确认（用户要求）；只动收藏夹，不碰本地文件
-      ask('把这张从收藏夹移除？（不会删除本地文件）', '移除').then(function (ok) {
+      ask(T('favRemoveAsk'), T('favRemove')).then(function (ok) {
         if (!ok) return;
         var idx = favIndex(href);
         if (idx < 0) return;
         FAV.splice(idx, 1);
         renderFav();
         saveFav();
-        toast('已取消收藏');
+        toast(T('unfaved'));
       });
       return;
     }
     FAV.push({href: href, thumb: thumb || thumbOf(href), cap: cap || ''});
     renderFav();
     saveFav();
-    toast('已收藏（共 ' + FAV.length + ' 张）');
+    toast(T('faved', [FAV.length]));
   }
 
   function renderFavGrid() {
     favGrid.innerHTML = '';
     if (!FAV.length) {
-      favGrid.innerHTML = '<div class="empty">收藏夹是空的：鼠标放到图片上，点右上角的 \u2661 就收藏了；'
-        + '收藏的这几张就是 Windows 轮放的图片列表。</div>';
+      favGrid.innerHTML = '<div class="empty">' + esc(T('favEmpty')) + '</div>';
       return;
     }
     FAV.forEach(function (item, i) {
@@ -1166,7 +1303,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
       var img = document.createElement('img');
       img.src = item.thumb || item.href;
       img.loading = 'lazy';
-      img.title = '点开整屏看大图（左右翻只在这几张收藏里转）';
+      img.title = T('openFull');
       img.addEventListener('click', function () {
         openFavAt(i);          // 收藏夹整屏留着，关掉灯箱就回到收藏夹
       });
@@ -1176,7 +1313,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
       var del = document.createElement('button');
       del.className = 'del';
       del.type = 'button';
-      del.title = '取消收藏';
+      del.title = T('unfavTitle');
       del.textContent = '\u00d7';
       del.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1204,15 +1341,18 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   // 轮放状态：现在只有一种实现 —— Windows 自带的桌面幻灯片放映
   function setSlide(on) {
     slideRunning = !!on;
-    playBtn.textContent = slideRunning ? '\u25a0 停止轮放' : '\u25b6 轮放收藏夹';
+    playBtn.querySelector('.en').textContent = slideRunning ? T('slideStop') : T('slideStart');
+  playBtn.querySelector('.zh').textContent = slideRunning ? T('slideStop') : T('slideStart');
     playBtn.classList.toggle('running', slideRunning);
-    favPlay.textContent = slideRunning ? '\u25a0 停止轮放' : '\u25b6 轮放收藏夹';
+    favPlay.innerHTML = '<span class="en"></span><span class="zh"></span>';
+  favPlay.querySelector('.en').textContent = slideRunning ? T('slideStop') : T('slideStart');
+  favPlay.querySelector('.zh').textContent = slideRunning ? T('slideStop') : T('slideStart');
     favPlay.classList.toggle('primary', !slideRunning);
   }
 
   function startSlide() {
-    if (!SERVE) { toast('轮放要用 run-serve.cmd 打开页面才能用'); return; }
-    if (!FAV.length) { toast('收藏夹是空的，先收藏几张'); return; }
+    if (!SERVE) { toast(T('slideNeedServe')); return; }
+    if (!FAV.length) { toast(T('slideNeedFav')); return; }
     var sec = readSec();
     api('/api/slideshow', {
       action: 'start', interval: sec,
@@ -1221,19 +1361,19 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
       if (j && j.ok) {
         appliedSec = sec;
         setSlide(true);
-        toast('已交给 Windows 幻灯片放映（每 ' + sec + ' 秒）：关掉本程序也会继续换');
+        toast(T('slideStarted', [sec]));
       } else {
-        toast('启动失败：' + ((j && j.error) || '未知'));
+        toast(T('startFail') + ((j && j.error) || T('unknown')));
       }
-    }).catch(function () { toast('连不上本地服务'); });
+    }).catch(function () { toast(T('noServer')); });
   }
 
   function stopSlide() {
     if (!SERVE) return;
     api('/api/slideshow', {action: 'stop'}).then(function (j) {
       setSlide(false);
-      toast(j && j.ok ? '轮放已停止，壁纸停在当前这张' : ('停止失败：' + ((j && j.error) || '未知')));
-    }).catch(function () { toast('连不上本地服务'); });
+      toast(j && j.ok ? T('slideStopped') : (T('stopFail') + ((j && j.error) || T('unknown'))));
+    }).catch(function () { toast(T('noServer')); });
   }
 
   // 开页面先拉一次服务端状态：收藏夹 / 间隔 / 轮放是否还在跑
@@ -1262,7 +1402,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
             return {href: it.href, thumb: it.thumb || it.href, cap: it.cap || ''};
           });
           saveFav();
-          toast('已把原来的轮放列表搬进收藏夹');
+          toast(T('migrated'));
         }
       }
       renderFav();
@@ -1298,12 +1438,12 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   document.getElementById('favClear').addEventListener('click', function (e) {
     e.stopPropagation();
     if (!FAV.length) return;
-    ask('清空收藏夹？只是取消收藏，图片不会被删除。', '清空').then(function (ok) {
+    ask(T('clearAsk'), T('clear')).then(function (ok) {
       if (!ok) return;
       FAV = [];
       renderFav();
       saveFav();
-      toast('收藏夹已清空');
+      toast(T('cleared'));
     });
   });
 
@@ -1328,7 +1468,10 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   function ask(msg, okLabel) {
     return new Promise(function (resolve) {
       cfMsg.textContent = msg;
-      cfOk.textContent = okLabel || '确定';
+      cfOk.innerHTML = '<span class="en"></span><span class="zh"></span>';
+  var okText = okLabel || T('confirm');
+  cfOk.querySelector('.en').textContent = okText;
+  cfOk.querySelector('.zh').textContent = okText;
       cf.classList.add('on');
       cf.setAttribute('aria-hidden', 'false');
       function finish(v) {
@@ -1366,12 +1509,12 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
   function deleteImage(info) {
     var href = info && info.href;
     if (!href) return;
-    if (!SERVE) { toast('删除要用 run-serve.cmd 打开页面才能用'); return; }
-    ask('从本地删除这张图片？删掉之后不可恢复，索引会同时重建。', '删除').then(function (ok) {
+    if (!SERVE) { toast(T('deleteNeedServe')); return; }
+    ask(T('deleteAsk'), T('del')).then(function (ok) {
       if (!ok) return;
-      toast('正在删除，重建索引…');
+      toast(T('deleting'));
       api('/api/delete', {path: href}).then(function (j) {
-        if (!j || !j.ok) { toast('删除失败：' + ((j && j.error) || '未知')); return; }
+        if (!j || !j.ok) { toast(T('deleteFail') + ((j && j.error) || T('unknown'))); return; }
         dropFigure(href);
         if (j.favorites) FAV = j.favorites;
         renderFav();
@@ -1381,8 +1524,8 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
           var list = currentList();
           if (list.length) showAt(lbAt); else closeLb();
         }
-        toast('已删除，索引已重建（共 ' + (j.images == null ? '?' : j.images) + ' 张）');
-      }).catch(function () { toast('连不上本地服务'); });
+        toast(T('deleted', [j.images == null ? '?' : j.images]));
+      }).catch(function () { toast(T('noServer')); });
     });
   }
 
@@ -1404,7 +1547,7 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
       b.disabled = true;
       b.style.opacity = '.45';
       b.style.cursor = 'default';
-      b.title = '要用 run-serve.cmd 打开页面才能用';
+      b.title = T('needServe');
     });
   } else {
     lbWall.addEventListener('click', function (e) {
@@ -1415,8 +1558,8 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
       e.stopPropagation();
       var href = lbImg.getAttribute('src');
       if (!href) return;
-      api('/api/reveal', {path: href}).then(function () { toast('已在资源管理器里定位'); })
-        .catch(function () { toast('连不上本地服务'); });
+      api('/api/reveal', {path: href}).then(function () { toast(T('revealed')); })
+        .catch(function () { toast(T('noServer')); });
     });
     lbDel.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -1442,14 +1585,14 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
 
   function setWall(href) {
     if (!SERVE) return;
-    toast('正在设置壁纸…');
+    toast(T('wallpapering'));
     api('/api/wallpaper', {path: href, style: 'fill'}).then(function (j) {
-      if (!j || !j.ok) { toast('失败：' + ((j && j.error) || '未知')); return; }
+      if (!j || !j.ok) { toast(T('wallpaperFail') + ((j && j.error) || T('unknown'))); return; }
       var was = slideRunning;
       if (j.slideshow) setSlide(!!j.slideshow.running);
       else setSlide(false);
-      toast(was && !slideRunning ? '壁纸已更新 ✔（轮放已停止）' : '壁纸已更新 ✔');
-    }).catch(function () { toast('连不上本地服务（run-serve.cmd 还开着吗）'); });
+      toast(was && !slideRunning ? T('wallpaperOkStop') : T('wallpaperOk'));
+    }).catch(function () { toast(T('noServer')); });
   }
 
   document.addEventListener('keydown', function (e) {
@@ -1519,7 +1662,7 @@ def render_page(entries, tree, title: str, base_dir: Path, keep_category: bool =
         thumb_ref = _rel(target, base_dir)
         href = _rel(path, base_dir)
         size_mb = path.stat().st_size / 1024 / 1024
-        dims = f"{width}x{height}" if width else "未知"
+        dims = f"{width}x{height}" if width else "?"
         cap = f"{dims} · {size_mb:.1f} MB<br>{ratio} / {res}"
         if purity:
             cap = f"{dims} · {size_mb:.1f} MB<br>{purity} · {ratio} / {res}"
@@ -1617,11 +1760,11 @@ def build_each(root: Path) -> list:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root", nargs="?", default=None,
-                    help="要汇总的根目录，默认 W.CONFIG.index_root")
+                    help="root directory to index (default: Config.index_root)")
     ap.add_argument("-o", "--out", default=None,
-                    help="输出 html，默认写到 root 目录下的 wall.html")
+                    help="output html path (default: <root>/wall.html)")
     ap.add_argument("--each", action="store_true",
-                    help="root 下每个分类目录各生成一份 wall.html")
+                    help="write one wall.html per category directory under root")
     args = ap.parse_args()
 
     root = Path(args.root) if args.root else W.CONFIG.index_root
@@ -1629,23 +1772,23 @@ def main():
     if args.each:
         results = build_each(root)
         if not results:
-            raise SystemExit(f"{root} 下没有图片")
+            raise SystemExit(f"no images under {root}")
         for stats in results:
-            print(f"{stats['output']}  {stats['images']} 张 / "
-                  f"{stats['ratios']} 比例 / {stats['resolutions']} 分辨率档")
-        print(f"共 {len(results)} 个分类，"
-              f"缩略图新建 {sum(s['thumbs']['made'] for s in results)}")
+            print(f"{stats['output']}  {stats['images']} images / "
+                  f"{stats['ratios']} ratios / {stats['resolutions']} resolution buckets")
+        print(f"{len(results)} categories, "
+              f"thumbnails created {sum(s['thumbs']['made'] for s in results)}")
         return
 
     stats = build_index(root, Path(args.out) if args.out else None)
     if not stats["output"]:
-        raise SystemExit(f"{root} 下没有图片")
-    print(f"输出: {stats['output']}")
-    print(f"图片: {stats['images']} 张")
-    print(f"分类: {stats['categories']} 个")
-    print(f"比例: {stats['ratios']} 个")
-    print(f"分辨率档: {stats['resolutions']} 个")
-    print(f"缩略图: 新建 {stats['thumbs']['made']}，复用 {stats['thumbs']['reused']}")
+        raise SystemExit(f"no images under {root}")
+    print(f"output    : {stats['output']}")
+    print(f"images    : {stats['images']}")
+    print(f"categories: {stats['categories']}")
+    print(f"ratios    : {stats['ratios']}")
+    print(f"res buckets: {stats['resolutions']}")
+    print(f"thumbnails: created {stats['thumbs']['made']}, reused {stats['thumbs']['reused']}")
 
 
 if __name__ == "__main__":

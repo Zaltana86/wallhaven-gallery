@@ -1,11 +1,15 @@
-"""生成中文使用说明（HTML → 交给 Chrome 打印成 PDF）。
+"""生成双语使用说明（HTML → 交给 Chrome 打印成 PDF）。
 
-    python tools/build_manual.py     # 写 _manual.html 和 使用说明.md
-    # 再用 Chrome 打印 _manual.html -> 使用说明.pdf
+    python tools/build_manual.py     # 写 _manual-{en,zh}.html 和 Manual-{EN,ZH}.md
+    # 再用 Chrome 各打印一份 PDF：Manual-EN.pdf / Manual-ZH.pdf
 
-刻意写得短：只讲「下载 / 参数 / 补 cookie / 常见问题」。
+刻意写得短：只讲「下载 / 参数 / 登录 / 常见问题」。
 页面上的按钮、面板这些一看就懂的东西不写进说明书。
 图片按 1000px 宽转 JPEG 再内嵌 base64，离线可渲染。
+
+两条原则：
+- 面向完全不懂代码的人：不出现命令行、不出现术语堆砌，步骤编号直接对应要双击的东西。
+- 中英文是两份独立文档，不是机翻：英文版按英文读者的习惯重写，节号一致但措辞不逐句对齐。
 
 本文件放在 tools/ 而不是 src/：src/ 下的东西会被 build_dist.py 原样复制进包，
 说明书生成器不该跟着发出去。
@@ -18,58 +22,215 @@ from PIL import Image
 
 # 脚本在 tools/，产物写到项目根目录
 WS = Path(__file__).resolve().parents[1]
-OUT_HTML = WS / "_manual.html"
-OUT_PDF = WS / "使用说明.pdf"
-
 VER = "0.4.8"
 
+CSS = """
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 10.5pt;
+         line-height: 1.62; color: #1c1c1c; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2px; }
+  .sub { color: #666; font-size: 9.5pt; margin-bottom: 14px; }
+  h3 { font-size: 11pt; margin: 13px 0 5px; color: #1c3f66; }
+  h2 { font-size: 13pt; margin: 18px 0 7px; padding: 3px 0 3px 9px;
+       border-left: 4px solid #2b6cb0; background: #f4f8fd; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 7px 0 9px; font-size: 9.3pt;
+          page-break-inside: avoid; }
+  th, td { border: 1px solid #cfd8e3; padding: 4px 7px; vertical-align: top; text-align: left; }
+  th { background: #eaf1f9; }
+  td.k { white-space: nowrap; font-family: Consolas, monospace; font-size: 9pt; }
+  code { font-family: Consolas, monospace; background: #f1f3f6; padding: 1px 4px;
+         border-radius: 3px; font-size: 9.2pt; }
+  .mono { font-family: Consolas, monospace; background: #f1f3f6; padding: 6px 9px;
+          border-radius: 4px; font-size: 9pt; margin: 5px 0; }
+  .lead { background: #2b6cb0; color: #fff; padding: 9px 13px; border-radius: 6px;
+          margin: 8px 0 12px; font-size: 10.2pt; }
+  .note { background: #f7fafc; border: 1px solid #d6e4f0; border-radius: 5px;
+          padding: 7px 10px; margin: 8px 0; }
+  .warn { background: #fff5f5; border: 1px solid #f3c2c2; border-radius: 5px;
+          padding: 7px 10px; margin: 8px 0; }
+  img { width: 100%; border: 1px solid #d5d9de; border-radius: 5px; margin: 6px 0 2px; }
+  .cap { color: #777; font-size: 9pt; text-align: center; margin-bottom: 8px; }
+  .small { font-size: 9pt; color: #666; }
+  .pb { page-break-before: always; }
+"""
 
-def img_b64(path: Path, width: int = 1000) -> str:
-    im = Image.open(path).convert("RGB")
-    if im.width > width:
-        im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
-    buf = io.BytesIO()
-    im.save(buf, "JPEG", quality=82, optimize=True)
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
-
-
-SHOT_UI = img_b64(WS / "ui_manual.png")
-
-HTML = f"""<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8">
-<title>wallhaven-dl 使用说明</title>
-<style>
-  @page {{ size: A4; margin: 16mm 15mm; }}
-  body {{ font-family: "Microsoft YaHei","Segoe UI",sans-serif; font-size: 10.5pt;
-         line-height: 1.62; color: #1c1c1c; margin: 0; }}
-  h1 {{ font-size: 20pt; margin: 0 0 2px; }}
-  .sub {{ color: #666; font-size: 9.5pt; margin-bottom: 14px; }}
-  h3 {{ font-size: 11pt; margin: 13px 0 5px; color: #1c3f66; }}
-  h2 {{ font-size: 13pt; margin: 18px 0 7px; padding: 3px 0 3px 9px;
-        border-left: 4px solid #2b6cb0; background: #f4f8fd; page-break-after: avoid; }}
-  p {{ margin: 6px 0; }}
-  ul, ol {{ margin: 6px 0; padding-left: 20px; }}
-  li {{ margin: 3px 0; }}
-  table {{ width: 100%; border-collapse: collapse; margin: 7px 0 9px; font-size: 9.3pt;
-           page-break-inside: avoid; }}
-  th, td {{ border: 1px solid #cfd8e3; padding: 4px 7px; vertical-align: top; text-align: left; }}
-  th {{ background: #eaf1f9; }}
-  td.k {{ white-space: nowrap; font-family: Consolas, monospace; font-size: 9pt; }}
-  code {{ font-family: Consolas, monospace; background: #f1f3f6; padding: 1px 4px;
-          border-radius: 3px; font-size: 9.2pt; }}
-  .lead {{ background: #2b6cb0; color: #fff; padding: 9px 13px; border-radius: 6px;
-           margin: 8px 0 12px; font-size: 10.2pt; }}
-  .note {{ background: #f7fafc; border: 1px solid #d6e4f0; border-radius: 5px;
-           padding: 7px 10px; margin: 8px 0; }}
-  .warn {{ background: #fff5f5; border: 1px solid #f3c2c2; border-radius: 5px;
-           padding: 7px 10px; margin: 8px 0; }}
-  img {{ width: 100%; border: 1px solid #d5d9de; border-radius: 5px; margin: 6px 0 2px; }}
-  .cap {{ color: #777; font-size: 9pt; text-align: center; margin-bottom: 8px; }}
-  .small {{ font-size: 9pt; color: #666; }}
-  .pb {{ page-break-before: always; }}
-</style></head>
+HEAD = """<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8">
+<title>{title}</title>
+<style>{css}</style></head>
 <body>
+"""
 
+# ============================================================
+#                        英文正文
+# ============================================================
+
+BODY_EN = """
+<h1>wallhaven wallpaper downloader</h1>
+<div class="sub">User manual · v{VER} · Windows 10 / 11 (64-bit)</div>
+
+<div class="lead">
+Extract → double-click <b>run-login.cmd</b> once → double-click <b>run-wallhaven.cmd</b> to download
+→ double-click <b>run-serve.cmd</b> to browse.<br>
+No Python to install, nothing to compile; NSFW content needs the one-time sign-in from section 2.
+</div>
+
+<h2>1. Three steps</h2>
+<ol>
+  <li><b>Extract</b> to a path with no spaces or non-ASCII characters, e.g. <code>D:\\wallhaven</code>.
+      Avoid the Desktop and <code>Program Files</code> (no write permission there).</li>
+  <li><b>Double-click <code>run-login.cmd</code></b> and sign in once — see section 2.</li>
+  <li><b>Double-click <code>run-wallhaven.cmd</code></b> to fetch a batch (the first run takes a few
+      minutes; leave the window open, press any key when it finishes), then double-click
+      <code>run-serve.cmd</code> to browse.</li>
+</ol>
+
+<img src="{SHOT_UI}" alt="gallery">
+<div class="cap">The gallery: facet menu, level controls and paging on top, thumbnails below.
+Click any image for a full-screen view.</div>
+
+<h2>2. Sign in and get a token (once, and only once)</h2>
+<p>wallhaven only serves NSFW images to <b>signed-in users</b>. The program needs one sign-in; it
+stores the token on your machine and every later download and gallery session reuses it —
+<b>you never sign in again</b>.</p>
+
+<ol>
+  <li>Double-click <b><code>run-login.cmd</code></b>. A Chrome window and a console window appear.</li>
+  <li><b>Sign in</b> in Chrome (click Register if you have no account). If a "verify you are human"
+      challenge appears, <b>click the checkbox</b> — the script waits for it to clear.</li>
+  <li>Once you are signed in, <b>do nothing</b>: the script opens the settings page, reads the token,
+      saves it to <code>wallhaven\\apikey.txt</code>, and closes the browser.</li>
+  <li>These three lines in the console mean success:
+      <div class="mono">API Key: xxxxxxxx...xxxx<br>Saved: ...\\apikey.txt<br>Online verification passed: purity=sfw,sketchy,nsfw</div>
+      Press any key to close the window.</li>
+</ol>
+
+<div class="note">
+<b>Where the token lives:</b> <code>wallhaven\\apikey.txt</code> (32 alphanumerics) plus the browser
+session in <code>wallhaven\\auth.json</code>. Those two files <b>are your account</b> — never share
+them. The program reads them automatically on every run; <b>you never type anything by hand</b>.
+</div>
+
+<table>
+<tr><th>Symptom</th><th>What to do</th></tr>
+<tr><td>Console keeps showing "Cloudflare check in progress"</td>
+    <td>Click the human-verification checkbox in Chrome; the script continues on its own.</td></tr>
+<tr><td>It says "现在没有登录" and stops</td>
+    <td>Sign in manually in Chrome and it will resume; or run <code>run-login.cmd</code> again
+        after signing in.</td></tr>
+<tr><td>Online check failed / 401</td>
+    <td>Go to wallhaven.cc → Settings → Account, click <b>Regenerate</b>, then run
+        <code>run-login.cmd</code> again.</td></tr>
+<tr><td>NSFW used to download, now it does not</td>
+    <td>The token expired. Run <code>run-login.cmd</code> once more.</td></tr>
+</table>
+<p class="small">Console output is English throughout the program; the messages quoted above are the exact
+strings to look for.</p>
+
+<h2>3. Configure config.json (query / proxy / account)</h2>
+<p>Everything you may want to change lives in <b><code>config.json</code></b>, next to the
+<code>run-*.cmd</code> files. <b>Open it in Notepad → edit what is inside the quotes → save</b>;
+the next <code>run-wallhaven.cmd</code> picks it up. Keep the quotes and the commas.</p>
+<p>To see what each field does, open <b><code>config.example.json</code></b> in the same folder —
+every line is documented there (lines starting with <code>#</code> are comments; the program skips
+them). Read the two side by side.</p>
+<p class="small">Why <code>config.json</code> has no comments: JSON as a format does not allow them,
+and editors underline any file that contains <code>#</code>. If you want comments anyway, rename the
+file to <code>config.jsonc</code> — the program accepts it and VS Code / IDEA stay quiet.</p>
+
+<h3>Query syntax</h3>
+<table>
+<tr><th>You want</th><th>Write</th></tr>
+<tr><td>all of these words</td><td><code>"anime girl"</code> — a space means AND, this is not fuzzy search</td></tr>
+<tr><td>either word</td><td><code>"anime OR scenery"</code></td></tr>
+<tr><td>anything but this</td><td><code>"anime -monochrome"</code></td></tr>
+<tr><td>one uploader's work</td><td><code>"@someone"</code></td></tr>
+<tr><td>similar to an image</td><td><code>"like:ogwo8l"</code></td></tr>
+<tr><td>png only / fixed ratio</td><td><code>"type:png"</code> / <code>"ratio:16x9"</code></td></tr>
+</table>
+<p class="small">Terms are ANDed: the more you add, the fewer results. A too-narrow query returns
+nothing — start with a single word.</p>
+
+<h3>Proxy</h3>
+<p>Connecting to wallhaven.cc directly usually times out, so set a proxy first — otherwise every
+download fails:</p>
+<table>
+<tr><th>Value</th><th>Meaning</th></tr>
+<tr><td><code>"proxy": "auto"</code></td><td>auto-detect: system proxy → common ports 7890 / 7897 / 10809</td></tr>
+<tr><td><code>"proxy": "http://127.0.0.1:7890"</code></td><td>explicit (Clash is usually 7890 or 7897, v2rayN usually 10809)</td></tr>
+<tr><td><code>"proxy": ""</code></td><td>direct — only if you can already reach the site</td></tr>
+</table>
+<p class="small">Don't know your port? Open your proxy client and look for "HTTP port" or
+"mixed port". Still timing out after setting it → wrong port, or the proxy isn't running.</p>
+
+<h3>Account (optional)</h3>
+<p><code>run-login.cmd</code> reads <code>username</code> / <code>password</code> from the same
+config.json: fill them in and you won't have to type anything in the browser. <b>Leaving them empty
+is safer</b> — the script opens the sign-in page and you do it yourself. Filled-in credentials are
+stored in plain text on this machine, so <b>never send config.json to anyone</b>.</p>
+
+<h2>4. Browsing / favorites / slideshow</h2>
+<ul>
+  <li><b>Browse:</b> double-click <code>run-serve.cmd</code>, click a thumbnail for full screen,
+      <code>←</code> <code>→</code> to move, <code>Esc</code> to close.</li>
+  <li><b>Favorite:</b> click the <b>♡</b> in the top-right corner of an image. The
+      <b>♥ favorites</b> button in the toolbar shows them full screen; <b>×</b> removes one
+      (it asks first).</li>
+  <li><b>Slideshow:</b> the <b>▶ slideshow favorites</b> button hands your favorites to the Windows
+      slideshow, switching every __ seconds. It <b>keeps running after you close the program</b>;
+      click again to stop.</li>
+  <li><b>Delete:</b> <b>✕</b> on a thumbnail, or "delete" under the large image — confirm and it is
+      removed from disk (not recoverable).</li>
+  <li><b>Set as wallpaper:</b> the button under the large image.</li>
+  <li><b>Closing the window quits the program</b> — nothing is left running in the background.</li>
+</ul>
+
+<h2>5. Fetching another batch</h2>
+<ol>
+  <li>Double-click <b><code>run-wallhaven.cmd</code></b>, leave the window open, press any key when done.</li>
+  <li>To change the query or the count: open <code>config.json</code> in Notepad and edit
+      <code>"query"</code> and <code>"count"</code>. Not sure what a field means? Open
+      <code>config.example.json</code> next to it and compare.</li>
+  <li>"第一页就 0 张" on the first page means you already have all of them. Change
+      <code>"sorting"</code> to <code>"random"</code> and run again — you will get new images each time.</li>
+</ol>
+
+<h2>6. Troubleshooting</h2>
+<table>
+<tr><th>Symptom</th><th>What to do</th></tr>
+<tr><td>A .cmd window flashes and disappears</td>
+    <td>The path contains non-ASCII characters or spaces — move it to <code>D:\\wallhaven</code>.
+        If your antivirus blocked it, add an exclusion.</td></tr>
+<tr><td>No NSFW images</td><td>Run <code>run-login.cmd</code> again (section 2).</td></tr>
+<tr><td>HTTP 429</td><td>Rate limited. Wait 10–30 minutes; already-downloaded images are never re-fetched.</td></tr>
+<tr><td>Broken thumbnails / blank gallery</td>
+    <td>Keep the folder intact — <code>wall.html</code> must sit next to the images. Run
+        <code>run-serve.cmd</code> again.</td></tr>
+<tr><td>Antivirus flags it</td>
+    <td>It launches Chrome and writes the wallpaper registry key; add an exclusion.</td></tr>
+</table>
+
+<h2>7. Uninstall</h2>
+<p>Delete the whole folder. Nothing is written to the registry (the current wallpaper is a system
+setting, unrelated to this program).</p>
+
+<p class="small">
+Provided "as is". Respect wallhaven's terms of service, keep the request rate sane, and mind image
+copyright. The bundled Python is CPython 3.10 (python-build-standalone); its license is in
+<code>python\\LICENSE.txt</code>.
+</p>
+
+</body></html>
+"""
+
+# ============================================================
+#                        中文正文
+# ============================================================
+
+BODY_ZH = """
 <h1>wallhaven 壁纸下载器</h1>
 <div class="sub">使用说明 · v{VER} · Windows 10 / 11（64 位）</div>
 
@@ -80,7 +241,7 @@ HTML = f"""<!doctype html>
 
 <h2>一、三步开始</h2>
 <ol>
-  <li><b>解压</b>到纯英文路径，例如 <code>D:\wallhaven</code>。
+  <li><b>解压</b>到纯英文路径，例如 <code>D:\\wallhaven</code>。
       别放桌面（路径含中文）和 <code>Program Files</code>（没有写权限）。</li>
   <li><b>双击 <code>run-login.cmd</code></b>，在弹出的浏览器里登录一次 —— 见第二节。</li>
   <li><b>先双击 <code>run-wallhaven.cmd</code> 下载一批图</b>（第一次要等几分钟，窗口别关；
@@ -93,6 +254,8 @@ HTML = f"""<!doctype html>
 <h2>二、登录并获取 Token（最重要，一次就够）</h2>
 <p>wallhaven 的成人内容只给<b>登录用户</b>。程序要一次登录，把凭证（token）存在本机，
 之后看图、下载都自动用它，<b>不用再登录</b>。</p>
+<p class="small">程序的控制台输出统一是<code>英文</code>（方便国际用户贴日志求助），
+下面引用的是你实际会看到的样子。</p>
 
 <ol>
   <li>双击 <b><code>run-login.cmd</code></b>：会弹出一个 Chrome 窗口和一个小黑窗口。</li>
@@ -101,7 +264,7 @@ HTML = f"""<!doctype html>
   <li>登录成功后<b>什么都不用做</b>：脚本自己进设置页取 token、存成
       <code>wallhaven\\apikey.txt</code>，然后关掉浏览器。</li>
   <li>黑窗口最后出现这三行 = 成功：
-      <div class="mono">API Key: xxxxxxxx...xxxx<br>已保存: ...\\apikey.txt<br>在线校验通过：purity=sfw,sketchy,nsfw</div>
+      <div class="mono">API Key: xxxxxxxx...xxxx<br>Saved: ...\\apikey.txt<br>Online verification passed: purity=sfw,sketchy,nsfw</div>
       看到就按任意键关掉窗口。</li>
 </ol>
 
@@ -113,12 +276,12 @@ HTML = f"""<!doctype html>
 
 <table>
 <tr><th>遇到的情况</th><th>怎么办</th></tr>
-<tr><td>黑窗口一直显示「Cloudflare 校验中」</td>
+<tr><td>黑窗口一直显示 <code>Cloudflare check in progress</code></td>
     <td>在 Chrome 里点一下人机验证的勾选框，脚本会自己继续。</td></tr>
 <tr><td>提示「现在没有登录」后停住</td>
     <td>在 Chrome 里手动登录，成功后脚本自动往下走；也可以登录完再双击一次
         <code>run-login.cmd</code>。</td></tr>
-<tr><td>提示「在线校验没过 / 401」</td>
+<tr><td>提示 <code>Online verification failed</code> / 401</td>
     <td>到 wallhaven.cc → Settings → Account 点 <b>Regenerate</b>，再双击一次
         <code>run-login.cmd</code>。</td></tr>
 <tr><td>以前能下，现在下不到成人内容</td>
@@ -189,7 +352,7 @@ HTML = f"""<!doctype html>
 <table>
 <tr><th>现象</th><th>处理</th></tr>
 <tr><td>双击 .cmd 一闪就没</td>
-    <td>路径含中文或空格 —— 挪到 <code>D:\wallhaven</code> 这种纯英文路径；被杀软拦了就加白名单。</td></tr>
+    <td>路径含中文或空格 —— 挪到 <code>D:\\wallhaven</code> 这种纯英文路径；被杀软拦了就加白名单。</td></tr>
 <tr><td>下不到成人内容</td><td>重跑 <code>run-login.cmd</code>（第二节）。</td></tr>
 <tr><td>提示 429</td><td>被限流，等 10～30 分钟再跑；已下载的不会重复下。</td></tr>
 <tr><td>图库是破图 / 空白</td>
@@ -208,12 +371,126 @@ HTML = f"""<!doctype html>
 </body></html>
 """
 
-OUT_HTML.write_text(HTML.replace("0.3.0", VER), encoding="utf-8")
-print("html:", OUT_HTML, len(HTML), "chars")
 
-MD = """# wallhaven 壁纸下载器 —— 使用说明
+# ============================================================
+#                        Markdown 版本
+# ============================================================
 
-> v{ver} · Windows 10/11 64 位 · 解压 → 登录一次 → 看图
+MD_EN = """# wallhaven wallpaper downloader — user manual
+
+> v{VER} · Windows 10/11 64-bit · extract → sign in once → browse
+
+## 1. Three steps
+
+1. **Extract** to a path with no spaces or non-ASCII characters (e.g. `D:\\wallhaven`).
+   Avoid the Desktop and `Program Files`.
+2. Double-click **`run-login.cmd`** and sign in once (section 2).
+3. Double-click **`run-wallhaven.cmd`** to fetch a batch (the first run takes a few minutes),
+   then **`run-serve.cmd`** to browse.
+
+## 2. Sign in and get a token (once)
+
+wallhaven only serves NSFW to signed-in users. Sign in once, the token is stored locally, and you
+never sign in again.
+
+1. Double-click **`run-login.cmd`**; a Chrome window and a console window appear.
+2. Sign in in Chrome (Register if you have no account); if a "verify you are human" challenge
+   appears, click the checkbox.
+3. After signing in, do nothing: the script reads the token, saves it to `wallhaven\\apikey.txt`,
+   and closes the browser.
+4. These three lines mean success:
+
+   ```
+   API Key: xxxxxxxx...xxxx
+   Saved: ...\\apikey.txt
+   Online verification passed: purity=sfw,sketchy,nsfw
+   ```
+
+> The token is in `wallhaven\\apikey.txt`, the browser session in `wallhaven\\auth.json`.
+> Those two files are your account — never share them. The program reads them automatically;
+> you never type anything by hand.
+
+| Symptom | What to do |
+|---|---|
+| Console keeps showing "Cloudflare check in progress" | Click the human-verification checkbox in Chrome |
+| Says "现在没有登录" and stops | Sign in manually in Chrome, it resumes; or run `run-login.cmd` again |
+| Online check failed / 401 | Settings → Account → Regenerate, then run `run-login.cmd` again |
+| NSFW worked before, not now | Token expired, run `run-login.cmd` again |
+
+> Console output is English throughout the program; the strings above are exactly what to look for.
+
+## 3. Configure config.json (query / proxy / account)
+
+Everything is in `config.json` (same folder as `run-*.cmd`): **open in Notepad → edit inside the
+quotes → save**; the next run picks it up. Keep the quotes and the commas.
+
+To learn what each field does, open `config.example.json` next to it — every line is documented
+there (`#` starts a comment, the program skips it).
+
+> Why no comments in `config.json`: JSON does not allow them, and editors underline any file with
+> `#`. Want comments anyway? Rename to `config.jsonc` — accepted, and editors stay quiet.
+
+**Query** (a space means AND, not fuzzy search):
+
+| You want | Write |
+|---|---|
+| all of these words | `"anime girl"` |
+| either word | `"anime OR scenery"` |
+| anything but this | `"anime -monochrome"` |
+| one uploader | `"@someone"` |
+| similar to an image | `"like:ogwo8l"` |
+| png only / fixed ratio | `"type:png"` / `"ratio:16x9"` |
+
+**Proxy** (usually required):
+
+| Value | Meaning |
+|---|---|
+| `"proxy": "auto"` | auto-detect system proxy, then 7890 / 7897 / 10809 |
+| `"proxy": "http://127.0.0.1:7890"` | explicit (Clash 7890/7897, v2rayN 10809) |
+| `"proxy": ""` | direct, only if you can already reach the site |
+
+Don't know your port? Look for "HTTP port / mixed port" in your proxy client. Still timing out means
+the port is wrong or the proxy is not running.
+
+**Account (optional)**: `run-login.cmd` reads `username` / `password` from the same config.json.
+Leaving them empty is safer (the script opens the sign-in page). Credentials are stored in plain
+text — do not share config.json.
+
+## 4. Browsing / favorites / slideshow
+
+- Browse: `run-serve.cmd` → click a thumbnail for full screen, `←` `→` to move, `Esc` to close
+- Favorite: the **♡** on a thumbnail; the **♥ favorites** button shows them full screen, **×** removes
+  one (it asks first)
+- Slideshow: the **▶ slideshow favorites** button hands your favorites to the Windows slideshow;
+  keeps running after you close the program
+- Delete: **✕** on a thumbnail or "delete" under the large image (not recoverable)
+- Set as wallpaper: the button under the large image
+- Closing the window quits the program
+
+## 5. Fetching another batch
+
+1. Double-click **`run-wallhaven.cmd`**, leave the window open, press any key when done.
+2. To change the query or count: edit `query` and `count` in `config.json`.
+3. "第一页就 0 张" means you already have them all: set `sorting` to `"random"` and run again.
+
+## 6. Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| A .cmd window flashes and disappears | Non-ASCII path or antivirus block: move to a plain ASCII path, add an exclusion |
+| No NSFW images | Run `run-login.cmd` again |
+| HTTP 429 | Wait 10–30 minutes; downloaded images are never re-fetched |
+| Broken thumbnails / blank gallery | Keep the folder intact and run `run-serve.cmd` again |
+| Antivirus flags it | It launches Chrome and writes the wallpaper registry key; add an exclusion |
+
+## 7. Uninstall
+
+Delete the whole folder. Nothing is written to the registry.
+"""
+
+MD_ZH = """# wallhaven 壁纸下载器 —— 使用说明
+
+> v{VER} · Windows 10/11 64 位 · 解压 → 登录一次 → 看图
 
 ## 一、三步开始
 
@@ -224,6 +501,7 @@ MD = """# wallhaven 壁纸下载器 —— 使用说明
 ## 二、登录并获取 Token（最重要）
 
 wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，之后不用再登。
+程序的控制台输出统一是英文（方便国际用户贴日志求助），下面引用的是你实际会看到的样子。
 
 1. 双击 **`run-login.cmd`**，会弹出 Chrome 和小黑窗口。
 2. 在 Chrome 里登录（没账号点 Register）；出现「验证你是人类」就点一下勾选框。
@@ -232,8 +510,8 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
 
    ```
    API Key: xxxxxxxx...xxxx
-   已保存: ...\\apikey.txt
-   在线校验通过：purity=sfw,sketchy,nsfw
+   Saved: ...\\apikey.txt
+   Online verification passed: purity=sfw,sketchy,nsfw
    ```
 
 > token 在 `wallhaven\\apikey.txt`，登录态在 `wallhaven\\auth.json`。
@@ -241,9 +519,9 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
 
 | 遇到的情况 | 怎么办 |
 |---|---|
-| 一直显示「Cloudflare 校验中」 | 在 Chrome 里点一下人机验证勾选框 |
+| 一直显示 `Cloudflare check in progress` | 在 Chrome 里点一下人机验证勾选框 |
 | 提示「现在没有登录」后停住 | 在 Chrome 里手动登录，脚本会自动继续；或登录完再跑一次 `run-login.cmd` |
-| 提示「在线校验没过 / 401」 | Settings → Account 点 Regenerate，再跑一次 `run-login.cmd` |
+| 提示 `Online verification failed` / 401 | Settings → Account 点 Regenerate，再跑一次 `run-login.cmd` |
 | 以前能下、现在下不到 | 凭证过期，重跑 `run-login.cmd` |
 
 ## 三、配置 config.json（关键词 / 代理 / 账号）
@@ -311,6 +589,36 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
 删掉整个文件夹即可，不写注册表残留。
 """
 
-OUT_MD = WS / "使用说明.md"
-OUT_MD.write_text(MD.replace("{ver}", VER), encoding="utf-8")
-print("md:", OUT_MD, len(MD), "chars")
+
+def img_b64(path: Path, width: int = 1000) -> str:
+    im = Image.open(path).convert("RGB")
+    if im.width > width:
+        im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=82, optimize=True)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def build_html(body: str, shot: str, lang: str) -> str:
+    tag, title = ("en", "wallhaven-dl user manual") if lang == "en" else \
+                 ("zh-CN", "wallhaven-dl 使用说明")
+    page = HEAD.replace("{lang}", tag).replace("{title}", title).replace("{css}", CSS)
+    return (page + body).replace("{SHOT_UI}", shot).replace("{VER}", VER)
+
+
+def main() -> None:
+    shot = img_b64(WS / "ui_manual.png")
+    for lang, body, md, html_name, md_name in (
+        ("en", BODY_EN, MD_EN, "_manual-en.html", "Manual-EN.md"),
+        ("zh", BODY_ZH, MD_ZH, "_manual-zh.html", "Manual-ZH.md"),
+    ):
+        html_path = WS / html_name
+        md_path = WS / md_name
+        html_path.write_text(build_html(body, shot, lang), encoding="utf-8")
+        md_path.write_text(md.replace("{VER}", VER), encoding="utf-8")
+        print("%-20s %d chars" % (html_name, html_path.stat().st_size))
+        print("%-20s %d chars" % (md_name, md_path.stat().st_size))
+
+
+if __name__ == "__main__":
+    main()

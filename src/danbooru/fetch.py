@@ -100,10 +100,10 @@ def _load_json_config(path):
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
-        print("config.json 读取失败，按默认配置继续:", exc)
+        print("failed to read config.json, continuing with defaults:", exc)
         return
     if not isinstance(data, dict):
-        print("config.json 顶层必须是对象，按默认配置继续")
+        print("config.json must contain a top-level object, continuing with defaults")
         return
     g = globals()
     mapping = {"tags": "TAGS", "count": "COUNT", "images_only": "IMAGES_ONLY",
@@ -117,7 +117,7 @@ def _load_json_config(path):
         g["OUT_ROOT"] = p if p.is_absolute() else (path.parent / p)
     unknown = set(data) - set(mapping) - {"out_root"}
     for key in sorted(unknown):
-        print("config.json 里没有这个配置项，忽略:", key)
+        print("unknown key in config.json, ignoring:", key)
 
 
 _load_json_config(Path(__file__).resolve().parent / "config.json")

@@ -71,8 +71,8 @@ STYLES = {
     "fill": ("10", "0"), "fit": ("6", "0"), "stretch": ("2", "0"),
     "tile": ("0", "1"), "center": ("0", "0"), "span": ("22", "0"),
 }
-STYLE_NAMES = {"fill": "填充", "fit": "适应", "stretch": "拉伸",
-               "tile": "平铺", "center": "居中", "span": "跨区"}
+STYLE_NAMES = {"fill": "Fill", "fit": "Fit", "stretch": "Stretch",
+               "tile": "Tile", "center": "Center", "span": "Span"}
 
 TOKEN = secrets.token_urlsafe(18)
 SERVER = None                 # main() 里赋值，/api/quit 和窗口守望都用它
@@ -110,7 +110,7 @@ def save_state() -> None:
             tmp.write_text(json.dumps(APP, ensure_ascii=False, indent=1), encoding="utf-8")
             os.replace(tmp, STATE_FILE)
         except OSError as exc:
-            print("状态没存上：", exc)
+            print("Failed to save state:", exc)
 
 
 def valid_href(href: str) -> bool:
@@ -160,7 +160,7 @@ def _apply_style(style: str) -> None:
         winreg.SetValueEx(key, "TileWallpaper", 0, winreg.REG_SZ, tile)
         winreg.CloseKey(key)
     except OSError as exc:
-        print("写填充方式失败（不影响换图）：", exc)
+        print("Failed to set the wallpaper style (image change is unaffected):", exc)
 
 
 def set_wallpaper(path: Path, style: str = "fill") -> None:
@@ -172,7 +172,7 @@ def set_wallpaper(path: Path, style: str = "fill") -> None:
     ok = _user32().SystemParametersInfoW(
         SPI_SETDESKWALLPAPER, 0, str(path), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)
     if not ok:
-        raise OSError(ctypes.get_last_error(), "SystemParametersInfoW 失败")
+        raise OSError(ctypes.get_last_error(), "SystemParametersInfoW failed")
 
 
 def safe_image(rel: str) -> Path:
@@ -180,11 +180,12 @@ def safe_image(rel: str) -> Path:
     rel = urllib.parse.unquote(rel or "").replace("\\", "/").lstrip("/")
     target = (ROOT / rel).resolve()
     if ROOT not in target.parents and target != ROOT:
-        raise ValueError("路径不在图库目录里")
+        raise ValueError("Path is outside the gallery directory")
     if not target.is_file():
-        raise ValueError("文件不存在")
+        raise ValueError("File does not exist")
     if target.suffix.lower() not in IMAGE_EXTS:
-        raise ValueError(f"系统只支持 {'/'.join(sorted(IMAGE_EXTS))}，这张是 {target.suffix}")
+        raise ValueError(f"Only {'/'.join(sorted(IMAGE_EXTS))} are supported; "
+                         f"this file is {target.suffix}")
     return target
 
 
@@ -203,7 +204,7 @@ PS1 = Path(__file__).with_name("set_slideshow.ps1")
 def _run_ps(args: list) -> tuple:
     """跑 set_slideshow.ps1，返回 (ok, 说明)。脚本输出是 ASCII 的 ok=.../err=..."""
     if not PS1.is_file():
-        return False, f"缺少脚本 {PS1.name}"
+        return False, f"Missing script {PS1.name}"
     try:
         proc = subprocess.run(
             ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
@@ -212,7 +213,7 @@ def _run_ps(args: list) -> tuple:
             encoding="utf-8", errors="replace",
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as exc:
-        return False, f"调用 PowerShell 失败：{exc}"
+        return False, f"PowerShell invocation failed: {exc}"
     out = ((proc.stdout or "") + " " + (proc.stderr or "")).strip().replace("\n", " ")
     return ("ok=True" in out), out[:300]
 
@@ -324,9 +325,9 @@ def request_quit(delay: float = 0.9) -> None:
     def run():
         time.sleep(delay)
         if QUIT["served"] > QUIT["requested"]:
-            print("[窗口] 只是刷新，继续服务", flush=True)
+            print("[window] refresh only, keep serving", flush=True)
             return
-        print("[窗口] 已关闭，退出", flush=True)
+        print("[window] closed, exiting", flush=True)
         shutdown_server()
 
     threading.Thread(target=run, daemon=True).start()
@@ -341,10 +342,11 @@ def watch_client(proc) -> None:
         return
     if time.time() - launched < 3.0:
         # 启动进程秒退 = 交给了已经开着的 Chrome 实例，别跟着退
-        print("[窗口] 交给已有 Chrome 实例，服务继续", flush=True)
+        print("[window] handed off to an existing Chrome instance, "
+              "server keeps running", flush=True)
         return
     time.sleep(0.6)
-    print("[窗口] 进程结束，退出", flush=True)
+    print("[window] process ended, exiting", flush=True)
     shutdown_server()
 
 
@@ -382,21 +384,21 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/quit":                 # sendBeacon 带不了自定义头，token 走查询串
             return self._quit(parsed)
         if self.headers.get("X-Token") != TOKEN:
-            return self._json({"error": "token 不对"}, 403)
+            return self._json({"error": "invalid token"}, 403)
         try:
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0) or 0)
             data = json.loads(body or b"{}")
         except (ValueError, OSError):
-            return self._json({"error": "请求体不是 JSON"}, 400)
+            return self._json({"error": "request body is not JSON"}, 400)
         if not isinstance(data, dict):
-            return self._json({"error": "请求体不是 JSON 对象"}, 400)
+            return self._json({"error": "request body is not a JSON object"}, 400)
 
         try:
             if path == "/api/fav":
                 items = clean_favorites(data.get("favorites"))
                 APP["favorites"] = items
                 save_state()
-                print(f"[收藏] {len(items)} 张", flush=True)
+                print(f"[favorites] {len(items)} items", flush=True)
                 return self._json({"ok": True, "favorites": items})
             if path == "/api/interval":
                 sec = int(data.get("sec") or 5)
@@ -411,8 +413,8 @@ class Handler(SimpleHTTPRequestHandler):
                 APP["running"] = False        # 手动设壁纸会把幻灯片顶掉，账要跟着改
                 if was_running:
                     save_state()
-                print(f"[壁纸] {img.name}  样式={STYLE_NAMES.get(style, style)}"
-                      f"{'（轮放已停）' if was_running else ''}", flush=True)
+                print(f"[wallpaper] {img.name}  style={STYLE_NAMES.get(style, style)}"
+                      f"{' (slideshow stopped)' if was_running else ''}", flush=True)
                 return self._json({"ok": True, "applied": str(img),
                                    "style": STYLE_NAMES.get(style, style),
                                    "stopped_slideshow": was_running,
@@ -420,7 +422,9 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/delete":
                 img = safe_image(data.get("path", ""))
                 if SLIDESHOW_DIR in img.parents:
-                    raise ValueError("这是轮放用的副本，不是原图；请先在收藏夹里取消收藏再删原图")
+                    raise ValueError("This is a slideshow copy, not the original image; "
+                                     "remove it from favorites first, "
+                                     "then delete the original")
                 rel = img.relative_to(ROOT).as_posix()
                 thumb = thumb_of(img)
                 size = img.stat().st_size
@@ -437,9 +441,10 @@ class Handler(SimpleHTTPRequestHandler):
                     try:
                         stats = B.build_index(ROOT, INDEX)
                     except Exception as exc:          # noqa: BLE001
-                        print("索引重建失败：", exc, flush=True)
-                print(f"[删除] {rel}  {size / 1048576:.1f} MB  "
-                      f"轮放副本 {links} 张  索引剩 {stats.get('images')} 张", flush=True)
+                        print("Failed to rebuild the index:", exc, flush=True)
+                print(f"[delete] {rel}  {size / 1048576:.1f} MB  "
+                      f"slideshow copies: {links}  "
+                      f"index images: {stats.get('images')}", flush=True)
                 return self._json({"ok": True, "deleted": rel, "images": stats.get("images"),
                                    "favorites": APP["favorites"]})
             if path == "/api/reveal":
@@ -453,10 +458,10 @@ class Handler(SimpleHTTPRequestHandler):
                     secs = max(1, min(int(data.get("interval") or APP["interval"]), 86400))
                     n = sync_slideshow(items)
                     if not n:
-                        return self._json({"error": "列表里没有可用的图片"}, 400)
+                        return self._json({"error": "no usable images in the list"}, 400)
                     APP["interval"] = secs
                     ok, out = _run_ps(["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(secs)])
-                    print(f"[Windows 轮放] {n} 张 / {secs}s -> {out}", flush=True)
+                    print(f"[Windows slideshow] {n} images / {secs}s -> {out}", flush=True)
                     if not ok:
                         return self._json({"ok": False, "error": out}, 200)
                     APP["running"] = True
@@ -479,26 +484,26 @@ class Handler(SimpleHTTPRequestHandler):
                         except (OSError, StopIteration):
                             first = None
                     if first is None:
-                        return self._json({"error": "没有可恢复的图片"}, 400)
+                        return self._json({"error": "no image available to restore"}, 400)
                     ok, out = _run_ps(["-Single", str(first)])
                     APP["running"] = False
                     save_state()
-                    print(f"[Windows 轮放] 停止 -> {out}", flush=True)
+                    print(f"[Windows slideshow] stop -> {out}", flush=True)
                     if HIDE_CONSOLE:
                         show_console()
                     return self._json({"ok": ok, **slideshow_status()})
-                return self._json({"error": "action 只能是 start / stop"}, 400)
+                return self._json({"error": "action must be start or stop"}, 400)
             return self._json({"error": "not found"}, 404)
         except ValueError as exc:
             return self._json({"error": str(exc)}, 400)
         except OSError as exc:
-            return self._json({"error": f"设置失败：{exc}"}, 500)
+            return self._json({"error": f"Request failed: {exc}"}, 500)
 
     # ---------- 工具 ----------
     def _quit(self, parsed):
         token = (urllib.parse.parse_qs(parsed.query).get("t") or [""])[0]
         if token != TOKEN:
-            return self._json({"error": "token 不对"}, 403)
+            return self._json({"error": "invalid token"}, 403)
         request_quit()
         return self._json({"ok": True, "bye": True})
 
@@ -563,12 +568,16 @@ def main() -> None:
     global SERVER, HIDE_CONSOLE
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=0, help="端口，0 = 用上次的端口，没有就随机")
-    ap.add_argument("--no-open", action="store_true", help="只起服务，不自动开窗口")
+    ap.add_argument("--port", type=int, default=0,
+                    help="port; 0 = reuse the previous port, "
+                         "otherwise pick a random one")
+    ap.add_argument("--no-open", action="store_true",
+                    help="start the server only, do not open a window")
     ap.add_argument("--style", default="fill", choices=sorted(STYLES),
-                    help="设为壁纸时的填充方式，默认 fill（填充）")
+                    help="wallpaper style used when setting the wallpaper, default fill")
     ap.add_argument("--hide-console", action="store_true",
-                    help="点「开始轮放」时把黑窗口藏起来（打包的 run-serve.cmd 默认带这个）")
+                    help="hide the console window when the slideshow starts "
+                         "(the packaged run-serve.cmd enables this by default)")
     args = ap.parse_args()
 
     HIDE_CONSOLE = bool(args.hide_console)
@@ -577,11 +586,11 @@ def main() -> None:
     if not INDEX.is_file():
         # 新解压的包第一次打开时还没有索引页：现场建一份（没有图就是空页面），
         # 不能让用户先跑 build_index —— 那个 cmd 已经不在包里了。
-        print("还没有索引页（第一次运行），先建一份…", flush=True)
+        print("No index page yet (first run), building one...", flush=True)
         try:
             B.build_index(ROOT, INDEX)
         except Exception as exc:                          # noqa: BLE001
-            raise SystemExit(f"索引页生成失败：{exc}")
+            raise SystemExit(f"Failed to build the index page: {exc}")
 
     # 端口优先复用上次那个：origin 不变，页面里的 hash / 缓存都更稳
     hint = args.port or APP.get("port") or 0
@@ -596,17 +605,17 @@ def main() -> None:
         save_state()
 
     url = f"http://127.0.0.1:{port}/wall.html"
-    print(f"图库目录 : {ROOT}")
-    print(f"服务地址 : {url}")
-    print(f"收藏夹   : {len(APP['favorites'])} 张（存在 {STATE_FILE.name}）")
-    print(f"填充方式 : {STYLE_NAMES[args.style]}（换图时生效）")
-    print("关掉窗口就等于关掉本程序。", flush=True)
+    print(f"Gallery root    : {ROOT}")
+    print(f"Server URL      : {url}")
+    print(f"Favorites       : {len(APP['favorites'])} items (stored in {STATE_FILE.name})")
+    print(f"Wallpaper style : {STYLE_NAMES[args.style]} (applied on wallpaper change)")
+    print("Closing the window quits this program.", flush=True)
 
     proc = None
     if not args.no_open:
         proc = open_app_window(url)
         if proc is None:
-            print("没找到 Chrome，改用默认浏览器打开", flush=True)
+            print("Chrome not found, opening in the default browser", flush=True)
             webbrowser.open(url)
         else:
             threading.Thread(target=watch_client, args=(proc,), daemon=True).start()
@@ -614,7 +623,7 @@ def main() -> None:
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n已退出")
+        print("\nExited")
     finally:
         httpd.server_close()
 

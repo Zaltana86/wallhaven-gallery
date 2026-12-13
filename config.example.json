@@ -1,77 +1,83 @@
 {
-  # ============ 参考版：真正生效的是同目录的 config.json ============
-  # 这里带 # 注释，是给你「看懂每个字段」用的；
-  # 程序读的是 config.json —— 纯 JSON、没有注释，用记事本直接改。
-  # 想在 config.json 里也写注释？可以，程序读之前会先把 # 和 // 剥掉。
-  # 只是编辑器的 JSON 校验会标红（JSON 规范本来就不允许注释）；
-  # 介意的话把文件名改成 config.jsonc，VS Code / IDEA 就不报错了。
+  # ============ Reference copy. The file that actually takes effect is config.json ============
+  # This one keeps # comments so you can read what each key does;
+  # the program reads config.json — plain JSON, no comments, edit it in Notepad.
+  # Want comments inside config.json too? The loader strips # and // before parsing,
+  # but editors validate against the JSON spec and will underline it in red.
+  # If that bothers you, rename the file to config.jsonc — VS Code / IDEA treat it as JSONC.
 
-  # ================= 1. 抓什么 =================
-  # 关键词（wallhaven 自己的搜索语法，不是模糊搜索）：
-  #   多个词 = 同时满足：      "anime girl"
-  #   任选其一：               "anime OR scenery"
-  #   排除某个词：             "anime -monochrome"
-  #   只要某个上传者：         "@someone"
-  #   直接按作品 ID：          "id:ogwo8l"
-  #   找和某张相似的：         "like:ogwo8l"
-  #   只要 png：               "type:png"
-  #   限定比例：               "ratio:16x9"
-  #   限定分辨率：             "resolution:>=1920x1080"
-  # 填好后先拿一个词试跑（count 改 5），能下了再放开。
+  # ================= 1. What to fetch =================
+  # Search terms, using wallhaven's own syntax (not fuzzy matching):
+  #   all terms must match:    "anime girl"
+  #   either term:             "anime OR scenery"
+  #   exclude a term:          "anime -monochrome"
+  #   from one uploader:       "@someone"
+  #   by work id:              "id:ogwo8l"
+  #   similar to a work:       "like:ogwo8l"
+  #   png only:                "type:png"
+  #   fixed aspect ratio:      "ratio:16x9"
+  #   minimum resolution:      "resolution:>=1920x1080"
+  # Try it with a single term first (set count to 5), then widen once it works.
   "query": "anime girl",
 
-  # 多组关键词：写了它上面的 query 就失效，每组各下一个目录。
-  #   例子：["anime girl", "scenery", "cyberpunk city"]
+  # Multiple queries: when set, "query" above is ignored and each group gets its own folder.
+  #   example: ["anime girl", "scenery", "cyberpunk city"]
   "queries": [],
 
-  # 每组要下几张
+  # How many images per group
   "count": 300,
 
-  # 分级：三位 = 全年龄 / 擦边 / 成人，1 表示要
-  #   "100" 只要全年龄   "010" 只要擦边   "001" 只要成人   "111" 全都要
-  # 成人内容必须先在 run-login.cmd 里登录过（见说明书第二节）
+  # Purity: three digits = SFW / sketchy / NSFW, 1 means include
+  #   "100" SFW only   "010" sketchy only   "001" NSFW only   "111" everything
+  # NSFW requires signing in first via run-login.cmd (see the manual, section 2)
   "purity": "111",
 
-  # 分类：三位 = 通用 / 动漫 / 人物
-  #   "010" 只要动漫     "111" 全都要
+  # Categories: three digits = general / anime / people
+  #   "010" anime only     "111" everything
   "categories": "010",
 
-  # 最低分辨率，"" = 不限
+  # Minimum resolution, "" = no limit
   "atleast": "1920x1080",
 
-  # 只要某个比例，"" = 不限：
+  # One aspect ratio, "" = no limit:
   #   16x9 16x10 21x9 32x9 4x3 5x4 3x2 2x1 9x16 10x16 3x4 2x3 1x1
   "ratios": "16x9",
 
-  # 排序：
-  #   "toplist"    高分（第一页永远那几张，下完就没了）
-  #   "favorites"  收藏最多
-  #   "views"      浏览最多
-  #   "date_added" 最新上传
-  #   "random"     随机（想每次都有新图就用这个）
+  # Sorting:
+  #   "toplist"    top rated (same few images every time; dries up quickly)
+  #   "favorites"  most favorited
+  #   "views"      most viewed
+  #   "date_added" newest uploads
+  #   "random"     random (use this to keep finding new images)
   "sorting": "random",
 
-  # ================= 2. 怎么连 =================
-  # 代理：大陆访问 wallhaven.cc 基本都要代理
-  #   "auto"                    自动找：系统代理 → 常见端口 7890 / 7897 / 10809
-  #   "http://127.0.0.1:7890"   自己指定（Clash 常见 7890 或 7897，v2rayN 常见 10809）
-  #   ""                        直连（本来就能上外网才这么填）
-  # 不知道自己端口：打开代理软件，看「HTTP 端口」或「混合端口」那一项。
+  # Folder names for the purity level. The defaults are Chinese words (for SFW / sketchy /
+  # NSFW / unknown) because existing libraries are already organised that way — the gallery
+  # index recognises those names on disk, so do not rename them after downloading.
+  # Want English folder names? Uncomment and adjust BEFORE your first download.
+  # "purity_dir_names": {"100": "sfw", "010": "sketchy", "001": "nsfw", "unknown": "unknown"},
+
+  # ================= 2. How to connect =================
+  # Proxy: wallhaven.cc is usually unreachable from mainland China without one.
+  #   "auto"                   auto-detect: system proxy → common ports 7890 / 7897 / 10809
+  #   "http://127.0.0.1:7890"  explicit (Clash usually 7890 or 7897, v2rayN usually 10809)
+  #   ""                       direct, only if you can already reach the site
+  # Don't know your port? Open your proxy client and look for "HTTP port" / "mixed port".
   "proxy": "auto",
 
-  # 每次请求间隔秒数，别小于 1.0（会被限流 429）
+  # Seconds between requests. Do not go below 1.0 (you will get rate limited, HTTP 429)
   "sleep": 1.0,
 
-  # ================= 3. 账号（可选） =================
-  # 只有 run-login.cmd 用。填了就不用在浏览器里手输账号密码；
-  # 留空 = 打开登录页让你自己登（更安全，推荐留空）。
-  # 注意：填了就是明文保存在本机，别把 config.json 发给别人。
+  # ================= 3. Account (optional) =================
+  # Only run-login.cmd uses these. Fill them in and you won't have to type
+  # your credentials in the browser; leave empty to sign in manually (safer, recommended).
+  # Note: these are stored in plain text on this machine — never share config.json.
   "username": "",
   "password": "",
-  # 只有跑 --register 注册时才用
+  # Only used when running with --register
   "email": "",
 
-  # ================= 4. 存哪里 =================
-  # 图片目录（相对本文件所在目录；用正斜杠）
+  # ================= 4. Where to store =================
+  # Image directory (relative to this file; use forward slashes)
   "out_root": "wallpaper"
 }

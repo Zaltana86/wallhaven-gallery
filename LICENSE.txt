@@ -1,9 +1,21 @@
-个人使用许可 / Personal Use License
+Personal Use License
 
-1. 你可以自由复制、修改、分发本程序及其源码。
-2. 本程序按「现状」提供，不附带任何明示或暗示的担保。
-3. 使用者自行负责其使用行为，包括但不限于账号、带宽、目标网站的服务条款。
-4. 分发时请保留本文件与作者署名。
+Copyright (c) 2026 Zaltana86
 
-想换成 MIT / Apache-2.0 也可以，直接替换本文件即可。
-注意依赖里的 gallery-dl 是 GPL-2.0：随包分发二进制时，要把它的许可一并带上。
+1. You may freely copy, modify and redistribute this program and its source code.
+2. This program is provided "as is", without warranty of any kind, express or implied.
+3. You are responsible for how you use it, including but not limited to your account,
+   your bandwidth, and the target site's terms of service.
+4. Keep this file and the attribution when redistributing.
+
+You may replace this file with any license you prefer (MIT / Apache-2.0 …).
+Note that gallery-dl is GPL-2.0: when distributing binaries that bundle it,
+ship its license as well.
+
+------------------------------------------------------------------------------
+中文摘要
+
+1. 可自由复制、修改、分发本程序及其源码。
+2. 按「现状」提供，不附带任何明示或暗示的担保。
+3. 使用行为自行负责，包括但不限于账号、带宽、目标网站的服务条款。
+4. 分发时保留本文件与作者署名。

@@ -65,9 +65,9 @@ def main():
   </figure>""")
 
     doc = f"""<!doctype html>
-<html lang="zh">
+<html lang="en">
 <meta charset="utf-8">
-<title>{html.escape(src.name)} — {len(cards)} 张</title>
+<title>{html.escape(src.name)} — {len(cards)} images</title>
 <style>
   body {{ background:#111; color:#ddd; font:13px/1.5 system-ui, sans-serif; margin:0; padding:24px; }}
   h1 {{ font-size:16px; font-weight:600; margin:0 0 4px; }}
@@ -79,7 +79,7 @@ def main():
   figcaption span {{ color:#666; }}
 </style>
 <h1>{html.escape(src.name)}</h1>
-<div class="meta">{len(cards)} 张 · {total_mb:.1f} MB · 点击图片看原图</div>
+<div class="meta">{len(cards)} images · {total_mb:.1f} MB · click an image to view the original</div>
 <div class="grid">{''.join(cards)}
 </div>
 </html>

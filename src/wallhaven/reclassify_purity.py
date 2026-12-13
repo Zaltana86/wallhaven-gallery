@@ -112,7 +112,7 @@ def purity_via_api(session, wid: str, api_key: str):
         try:
             r = session.get(API_URL.format(wid), headers=headers, timeout=15)
         except Exception as exc:                              # noqa: BLE001
-            print(f"    API 出错 {type(exc).__name__}: {exc}")
+            print(f"    API error {type(exc).__name__}: {exc}")
             return None, 0
         if r.status_code != 429:
             break
@@ -132,7 +132,7 @@ def purity_via_web(session, wid: str):
     try:
         html = session.get(SEARCH_URL.format(wid), timeout=25).text
     except Exception as exc:                                  # noqa: BLE001
-        print(f"    网页出错 {type(exc).__name__}: {exc}")
+        print(f"    web page error {type(exc).__name__}: {exc}")
         return None
     m = re.search(r'<figure[^>]*data-wallpaper-id="' + re.escape(wid) + r'"[^>]*>', html)
     tag = m.group(0) if m else ""
@@ -221,27 +221,27 @@ def resolve_many(todo_ids, api_key: str, workers: int, interval: float,
                 continue
             results[wid] = pur
             if i % 25 == 0 or i == len(futures):
-                print(f"  查询进度 {i}/{len(futures)}", flush=True)
+                print(f"  progress {i}/{len(futures)}", flush=True)
     return results
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("root", nargs="?", default=None, help="图库根目录，默认 Config.out_root")
-    ap.add_argument("--apply", action="store_true", help="真的移动文件（不加就只打印计划）")
-    ap.add_argument("--limit", type=int, default=0, help="最多处理多少张（试水用）")
-    ap.add_argument("--sleep", type=float, default=1.0, help="全局请求间隔秒数（默认 1 秒）")
-    ap.add_argument("--workers", type=int, default=6, help="并发线程数（默认 6）")
+    ap.add_argument("root", nargs="?", default=None, help="gallery root directory, defaults to Config.out_root")
+    ap.add_argument("--apply", action="store_true", help="actually move files (without it the plan is only printed)")
+    ap.add_argument("--limit", type=int, default=0, help="max images to process (for a trial run)")
+    ap.add_argument("--sleep", type=float, default=1.0, help="global request interval in seconds (default 1s)")
+    ap.add_argument("--workers", type=int, default=6, help="number of worker threads (default 6)")
     ap.add_argument("--refresh-unknown", action="store_true",
-                    help="缓存里 unknown 的重新查一遍（上次被 429 限流会误判成 unknown）")
+                    help="re-query ids cached as unknown (a 429 on the last run may have mislabelled them)")
     ap.add_argument("--api-only", action="store_true",
-                    help="只问 API；401 直接判 NSFW，不再走网页（快很多）")
-    ap.add_argument("--no-cache", action="store_true", help="不读也不写 purity_cache.json")
+                    help="query the API only; a 401 means NSFW, no web fallback (much faster)")
+    ap.add_argument("--no-cache", action="store_true", help="neither read nor write purity_cache.json")
     args = ap.parse_args()
 
     root = Path(args.root).expanduser().resolve() if args.root else W.CONFIG.out_root
     if not root.is_dir():
-        raise SystemExit(f"没有这个目录：{root}")
+        raise SystemExit(f"no such directory: {root}")
 
     names = purity_names()
     files = [p for p in root.rglob("*")
@@ -257,38 +257,38 @@ def main() -> None:
             continue
         todo.append((f, m.group(1).lower()))
 
-    print(f"根目录 : {root}")
-    print(f"图片   : {len(files)} 张，其中可判断级的 {len(todo)} 张"
-          f"（{skipped_noid} 张文件名里没有 Wallhaven ID，跳过）")
+    print(f"root      : {root}")
+    print(f"images    : {len(files)}, of which {len(todo)} have a determinable purity"
+          f" ({skipped_noid} skipped, no Wallhaven ID in the file name)")
     if args.limit:
         todo = todo[: args.limit]
-        print(f"本次只处理前 {len(todo)} 张")
+        print(f"processing only the first {len(todo)} this run")
 
     cache = {} if args.no_cache else load_cache()
-    api_key = W.load_api_key(W.CONFIG)
+    api_key = W.load_api_key()
     session = W.make_session(W.resolve_proxy(W.CONFIG.proxy), api_key)
     cookies = load_cookies(session) or W.load_auth_cookies(session)
-    print(f"登录态 : {'已注入 %d 个 cookie' % cookies if cookies else '没有 auth.json（NSFW 可能判不出）'}")
-    print(f"模式   : {'真的移动文件' if args.apply else '只打印计划（加 --apply 才动）'}\n")
+    print(f"login     : {'injected %d cookies' % cookies if cookies else 'no auth.json (NSFW may be undetermined)'}")
+    print(f"mode      : {'moving files' if args.apply else 'plan only (add --apply to move)'}\n")
 
     if args.refresh_unknown:
         refreshed = [k for k, v in cache.items() if v == "unknown"]
         for k in refreshed:
             cache.pop(k, None)
         if refreshed:
-            print(f"重新查询 : {len(refreshed)} 个上次判不出来的 id")
+            print(f"re-query  : {len(refreshed)} ids still undetermined after the last run")
 
     missing = sorted({wid for _, wid in todo if wid not in cache})
-    print(f"已缓存 : {len(todo) - sum(1 for _, w in todo if w in missing)} 张；"
-          f"要查站点：{len(missing)} 个 id")
+    print(f"cached    : {len(todo) - sum(1 for _, w in todo if w in missing)} images; "
+          f"to query: {len(missing)} ids")
     if missing:
-        print(f"查询中 : 并发 {args.workers}，全局限速 {args.sleep}s/请求", flush=True)
+        print(f"querying  : workers {args.workers}, global rate {args.sleep}s/request", flush=True)
         t0 = time.time()
         cache.update(resolve_many(missing, api_key, args.workers, args.sleep,
                                   args.api_only))
         if not args.no_cache:
             save_cache(cache)
-        print(f"        用时 {time.time() - t0:.1f}s\n")
+        print(f"        elapsed {time.time() - t0:.1f}s\n")
 
     stats = {}
     plan = []
@@ -308,37 +308,37 @@ def main() -> None:
 
         if dest == path:
             plan.append((path, path, pur))
-            print(f"[{i:4d}/{len(todo)}] {pur:8} {label:12} {rel.as_posix()}  (已在正确位置)")
+            print(f"[{i:4d}/{len(todo)}] {pur:8} {label:12} {rel.as_posix()}  (already in place)")
             continue
 
         note = ""
         if any(p in purity_set for p in rel.parts):
-            note = "  (压平重复的分级层)"
+            note = "  (flattened duplicate purity layers)"
         plan.append((path, dest, pur))
         print(f"[{i:4d}/{len(todo)}] {pur:8} {label:12} {rel.as_posix()}{note}")
 
     if not args.no_cache:
         save_cache(cache)
 
-    print("\n分级分布：")
+    print("\npurity distribution:")
     for label, n in sorted(stats.items(), key=lambda kv: -kv[1]):
-        print(f"  {label:<14} {n} 张")
+        print(f"  {label:<14} {n} images")
 
     movable = [(src, dst) for src, dst, _ in plan if src != dst]
-    print(f"\n需要移动：{len(movable)} 张；不需要动：{len(plan) - len(movable)} 张")
+    print(f"\nto move: {len(movable)}; already in place: {len(plan) - len(movable)}")
     if not args.apply:
-        print("（这是预演。确认无误后加 --apply 执行）")
+        print("(dry run. add --apply to execute)")
         return
 
     moved = 0
     for src, dst in movable:
         dst.parent.mkdir(parents=True, exist_ok=True)
         if dst.exists():
-            print(f"  跳过（目标已存在）：{dst}")
+            print(f"  skipped (target exists): {dst}")
             continue
         shutil.move(str(src), str(dst))
         moved += 1
-    print(f"已移动 {moved} 张。建议接着重建索引：python build_index.py")
+    print(f"moved {moved} images. next, rebuild the index: python build_index.py")
 
     # 搬空的老目录（ratio_* / 分辨率档）清掉，免得索引里留空分类
     removed = 0
@@ -353,7 +353,7 @@ def main() -> None:
         except OSError:
             pass
     if removed:
-        print(f"清掉空目录 {removed} 个")
+        print(f"empty directories removed: {removed}")
 
 
 if __name__ == "__main__":

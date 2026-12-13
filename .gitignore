@@ -26,11 +26,17 @@ pics/
 *.log
 *.csv
 
-# 构建产物
+# 构建产物（说明书由 tools/build_manual.py 生成，pdf 由 Chrome 打印）
 dist/
 build/
 wheels/
 *.egg-info
+_manual*.html
+Manual-EN.pdf
+Manual-ZH.pdf
+Manual-EN.md
+Manual-ZH.md
+# 旧文件名（v0.4.7 及以前），留着防止误提交
 _manual.html
 使用说明.pdf
 使用说明.md

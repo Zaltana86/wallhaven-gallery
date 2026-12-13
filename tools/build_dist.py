@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 DIST = ROOT / "dist"
 MANUAL_DIR = ROOT
-MANUALS = ("使用说明.pdf", "使用说明.md")
+MANUALS = ("Manual-EN.pdf", "Manual-EN.md", "Manual-ZH.pdf", "Manual-ZH.md")
 
 # 剥注释的实现在运行时代码里（读配置和打包出干净版共用同一套扫描逻辑）
 sys.path.insert(0, str(SRC / "wallhaven"))
@@ -91,61 +91,67 @@ SKIP_FILES = {"apikey.txt", "auth.json", ".downloaded.txt", ".screen.txt",
 SKIP_SUFFIXES = {".log", ".pyc", ".pyo", ".csv"}
 
 REQUIREMENTS = """\
-# 只列「下载 + 看图 + 登录」真正用到的
+# Only what downloading + viewing + sign-in actually need
 pillow>=12.3.0
 requests>=2.34.2
 websocket-client>=1.9.2
 """
 
 LICENSE_TXT = """\
-个人使用许可 / Personal Use License
+Personal Use License
 
-1. 你可以自由复制、修改、分发本程序及其源码。
-2. 本程序按「现状」提供，不附带任何明示或暗示的担保。
-3. 使用者自行负责其使用行为，包括但不限于账号、带宽、目标网站的服务条款。
-4. 分发时请保留本文件与作者署名。
+1. You may freely copy, modify and redistribute this program and its source code.
+2. This program is provided "as is", without warranty of any kind, express or implied.
+3. You are responsible for how you use it, including but not limited to your account,
+   your bandwidth, and the target site's terms of service.
+4. Keep this file and the attribution when redistributing.
 
-（把这里换成你自己的协议也可以：MIT / Apache-2.0 等，
-  注意 gallery-dl 是 GPL-2.0，二进制分发时要把它的许可一并带上。）
+You may replace this with any license you prefer (MIT / Apache-2.0 …).
+Note that gallery-dl is GPL-2.0: when distributing binaries, ship its license as well.
+
+------------------------------------------------------------------------------
+中文摘要：可自由复制、修改、分发；按「现状」提供，不附带担保；使用行为自行负责；
+分发时保留本文件与作者署名。gallery-dl 为 GPL-2.0，二进制分发需一并附带其许可。
 """
 
 SETUP = """\
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo === 1/2 检查 Python ===
+echo === 1/2 Checking Python ===
 where python >nul 2>nul
 if errorlevel 1 (
-  echo [x] 没找到 python。装 Python 3.10+ 并勾选 "Add python.exe to PATH"，然后重开这个窗口。
+  echo [x] python not found. Install Python 3.10+ with "Add python.exe to PATH" checked,
+  echo     then reopen this window.
   pause
   exit /b 1
 )
 python -c "import sys; assert sys.version_info>=(3,10), sys.version; print('python', sys.version.split()[0])"
 if errorlevel 1 (
-  echo [x] Python 版本太低，需要 3.10 以上。
+  echo [x] Python is too old, 3.10 or newer is required.
   pause
   exit /b 1
 )
 
-echo === 2/2 建虚拟环境并装依赖 ===
+echo === 2/2 Creating the virtualenv and installing dependencies ===
 if not exist ".venv\\Scripts\\python.exe" (
   python -m venv .venv
   if errorlevel 1 (
-    echo [x] 建虚拟环境失败。
+    echo [x] Failed to create the virtualenv.
     pause
     exit /b 1
   )
 )
 ".venv\\Scripts\\python.exe" -m pip install --upgrade pip
-rem 国内网络慢就加镜像： -i https://pypi.tuna.tsinghua.edu.cn/simple
+rem Slow network? Add a mirror: -i https://pypi.org/simple
 ".venv\\Scripts\\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 (
-  echo [x] 依赖安装失败，往上翻看 pip 的报错。
+  echo [x] Dependency install failed. Scroll up for pip's error.
   pause
   exit /b 1
 )
 echo.
-echo [ok] 装好了，双击 run-wallhaven.cmd 开始。
+echo [ok] Done. Double-click run-wallhaven.cmd to start downloading.
 pause
 """
 
@@ -154,7 +160,7 @@ RUN_TMPL = """\
 chcp 65001 >nul
 cd /d "%~dp0"
 if not exist ".venv\\Scripts\\python.exe" (
-  echo 还没装依赖，先双击 setup.cmd
+  echo Dependencies are not installed yet. Run setup.cmd first.
   pause
   exit /b 1
 )
@@ -168,8 +174,8 @@ RUN_PORTABLE = """\
 chcp 65001 >nul
 cd /d "%~dp0"
 if not exist "{py}" (
-  echo 找不到内置 Python 运行时：{py}
-  echo 包解压不完整，重新解压一次（别只复制部分文件）
+  echo Bundled Python runtime not found: {py}
+  echo The archive was not extracted completely. Extract it again (do not copy partial files).
   pause
   exit /b 1
 )
@@ -237,7 +243,7 @@ def scrub_credentials(path: Path) -> None:
 
 
 def bundle_manuals(out: Path) -> None:
-    """把生成好的中文说明书拷进包里（PDF 给人看，MD 给记事本/浏览器看）。"""
+    """把生成好的双语说明书拷进包里（PDF 给人看，MD 给记事本/浏览器看）。"""
     missing = []
     for name in MANUALS:
         src = MANUAL_DIR / name
@@ -246,8 +252,8 @@ def bundle_manuals(out: Path) -> None:
             continue
         shutil.copy2(src, out / name)
     if missing:
-        print("警告：说明书缺失，包里没有：" + "、".join(missing)
-              + "\n  先跑 python tools/build_manual.py 生成 使用说明.md / 使用说明.pdf")
+        print("warning: manuals missing from the package: " + ", ".join(missing)
+              + "\n  run: python tools/build_manual.py  (writes Manual-EN/ZH .md and .pdf)")
 
 
 def bundle_runtime(out: Path) -> Path:
@@ -259,9 +265,9 @@ def bundle_runtime(out: Path) -> Path:
     exe = RUNTIME / "python.exe"
     if not exe.exists():
         raise SystemExit(
-            f"找不到便携运行时：{RUNTIME}\n"
-            "  uv python install 3.10\n"
-            "  或设环境变量 WDLD_RUNTIME 指向已有的 python-build-standalone 目录"
+            f"portable runtime not found: {RUNTIME}\n"
+            "  run: uv python install 3.10\n"
+            "  or point WDLD_RUNTIME at an existing python-build-standalone directory"
         )
 
     dst = out / "python"
@@ -279,7 +285,7 @@ def bundle_runtime(out: Path) -> Path:
     else:
         cmd = [str(dst / "python.exe"), "-m", "pip", "install",
                "--no-warn-script-location", "-r", str(req)]
-    print("装依赖:", " ".join(cmd))
+    print("installing deps:", " ".join(cmd))
     subprocess.run(cmd, check=True)
 
     for rel in RUNTIME_TRIM_DIRS:
@@ -298,7 +304,7 @@ def bundle_runtime(out: Path) -> Path:
         shutil.rmtree(cache, ignore_errors=True)
 
     size = sum(f.stat().st_size for f in dst.rglob("*") if f.is_file()) / 1024 / 1024
-    print("运行时: %.1f MB（精简后）" % size)
+    print("runtime: %.1f MB after trimming" % size)
     return dst
 
 
@@ -326,7 +332,7 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
 
     scrub_credentials(out / "wallhaven" / "wallhaven_login.py")
 
-    # 3) 依赖与说明书（使用说明.pdf / 使用说明.md，由 tools/build_manual.py 生成）
+    # 3) 依赖与说明书（Manual-EN/ZH 的 pdf+md，由 tools/build_manual.py 生成）
     write(out / "requirements.txt", REQUIREMENTS)
     bundle_manuals(out)
     write(out / "LICENSE.txt", LICENSE_TXT)
@@ -369,14 +375,14 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--portable", action="store_true",
-                    help="把精简 Python 运行时打进包里（对方不用装 Python）")
+                    help="bundle a trimmed Python runtime so users need no Python install")
     ap.add_argument("--no-zip", action="store_true")
     args = ap.parse_args()
     path = build(args.no_zip, args.portable)
-    print("输出:", path)
+    print("output:", path)
     if path.is_file():
-        print("大小: %.1f MB" % (path.stat().st_size / 1024 / 1024))
+        print("size: %.1f MB" % (path.stat().st_size / 1024 / 1024))
     else:
         total = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-        print("目录大小: %.1f MB" % (total / 1024 / 1024))
+        print("dir size: %.1f MB" % (total / 1024 / 1024))
 

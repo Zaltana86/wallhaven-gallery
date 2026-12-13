@@ -234,7 +234,7 @@ def load_credentials(cfg) -> str:
         try:
             data = json.loads(strip_json_comments(path.read_text(encoding="utf-8-sig")))
         except (OSError, ValueError):
-            log(f"  config.json 解析失败（{path.name}），按未配置账号处理")
+            log(f"  Failed to parse config.json ({path.name}); treating as no credentials configured")
             continue
         if not isinstance(data, dict):
             continue
@@ -250,7 +250,7 @@ def load_credentials(cfg) -> str:
         cfg.username, cfg.password = user, pwd
         if mail:
             cfg.email = mail
-        return f"从 {path.name} 读到账号：{user}"
+        return f"Read account from {path.name}: {user}"
     return ""
 
 
@@ -282,13 +282,13 @@ def wait_page_ready(cdp, timeout):
     last_hint = 0
     while time.time() < deadline:
         if cdp.eval(JS_CLOUDFLARE) == "YES":
-            print("  Cloudflare 校验中，若浏览器窗口里出现勾选框请点一下", flush=True)
+            print("  Cloudflare check in progress; click the checkbox in the browser window if one appears", flush=True)
             time.sleep(2)
             continue
         if cdp.eval("document.querySelector('input[name=username]') !== null"):
             return True
         if time.time() - last_hint > 8:
-            print(f"  等登录表单出现…（还剩 {int(deadline - time.time())} 秒）", flush=True)
+            print(f"  Waiting for the login form... ({int(deadline - time.time())}s left)", flush=True)
             last_hint = time.time()
         time.sleep(1)
     return False
@@ -348,7 +348,7 @@ def verify_api_key(key, timeout=25):
     try:
         import requests                                   # noqa: PLC0415
     except ImportError:
-        return None, "没装 requests，跳过在线校验"
+        return None, "requests is not installed; skipping online verification"
 
     proxy = _proxy_of("auto")
     session = requests.Session()
@@ -359,77 +359,77 @@ def verify_api_key(key, timeout=25):
         resp = session.get("https://wallhaven.cc/api/v1/settings",
                            params={"apikey": key}, timeout=timeout)
     except Exception as exc:                              # noqa: BLE001
-        return None, f"校验请求没发出去（{exc}）；如果是墙，检查代理"
+        return None, f"Verification request failed ({exc}); if the network is blocked, check the proxy"
 
     if resp.status_code == 200:
         data = (resp.json() or {}).get("data") or {}
         bits = []
         if data.get("username"):
-            bits.append(f"账号 {data['username']}")
+            bits.append(f"account {data['username']}")
         if data.get("purity"):
             bits.append("purity=" + ",".join(data["purity"]))
-        return True, "，".join(bits) or "接口可用"
+        return True, ", ".join(bits) or "API reachable"
     if resp.status_code == 401:
-        return False, "HTTP 401，key 无效或已被 Regenerate 顶掉"
+        return False, "HTTP 401; the key is invalid or was replaced by Regenerate"
     return False, f"HTTP {resp.status_code} {resp.text[:120]}"
 
 
 def do_login(cdp, cfg):
     """打开登录页，填表并提交。凭据为空则等手动登录。"""
-    log(f"打开 {LOGIN_URL}")
+    log(f"Opening {LOGIN_URL}")
     cdp.goto(LOGIN_URL, wait=2)
 
     # 已登录时访问 /login 会被重定向到首页，表单永远等不到 —— 先看一眼
     if cdp.eval(JS_IS_LOGGED_IN) == "YES":
-        log("浏览器里已经是登录状态，跳过登录")
+        log("Already signed in in the browser; skipping login")
         return True
 
     if not wait_page_ready(cdp, cfg.page_ready_timeout):
-        log("页面没就绪（可能卡在 Cloudflare），退出")
+        log("Page not ready (possibly stuck on Cloudflare); exiting")
         return False
 
     if cfg.username and cfg.password:
-        log("填充凭据并提交...")
+        log("Filling credentials and submitting...")
         filled = cdp.eval(JS_FILL_LOGIN.replace("%USER%", json.dumps(cfg.username))
                           .replace("%PASS%", json.dumps(cfg.password)))
         if filled != "FILLED":
-            log(f"  表单填充失败: {filled}")
+            log(f"  Failed to fill the form: {filled}")
             return False
         time.sleep(0.5)
         action = cdp.eval(JS_SUBMIT_LOGIN)
-        log(f"  提交: {action}")
+        log(f"  Submit: {action}")
 
-        if wait_for(cdp, JS_IS_LOGGED_IN, "YES", 25, label="等待登录结果"):
-            log("登录成功")
+        if wait_for(cdp, JS_IS_LOGGED_IN, "YES", 25, label="waiting for login result"):
+            log("Login succeeded")
             return True
 
         # 没成功，把页面上的错误提示打出来
         error = cdp.eval(
             "(()=>{const e=document.querySelector('.alert,.error,.message,[class*=error]');"
-            "return e?e.innerText.trim().slice(0,200):'（页面上没有明显错误提示）'})()"
+            "return e?e.innerText.trim().slice(0,200):'(no obvious error message on the page)'})()"
         )
-        log(f"登录失败: {error}")
+        log(f"Login failed: {error}")
         return False
 
-    log(f"凭据为空，请在浏览器里手动登录（最多等 {cfg.manual_login_timeout} 秒）")
-    if wait_for(cdp, JS_IS_LOGGED_IN, "YES", cfg.manual_login_timeout, label="等待手动登录"):
-        log("检测到已登录")
+    log(f"No credentials configured; sign in manually in the browser (waiting up to {cfg.manual_login_timeout}s)")
+    if wait_for(cdp, JS_IS_LOGGED_IN, "YES", cfg.manual_login_timeout, label="waiting for manual login"):
+        log("Detected an active login")
         return True
-    log("等待超时")
+    log("Timed out waiting")
     return False
 
 
 def do_register(cdp, cfg):
     """打开注册页并预填。提交前停下，把验证码留给人。"""
-    log(f"打开 {REGISTER_URL}")
+    log(f"Opening {REGISTER_URL}")
     cdp.goto(REGISTER_URL, wait=3)
 
     if not wait_page_ready(cdp, cfg.page_ready_timeout):
-        log("注册页没就绪，退出")
+        log("Register page not ready; exiting")
         return False
 
     if not (cfg.username and cfg.password and cfg.email):
-        log("注册需要 username / password / email，请先在 Config 里填好")
+        log("Registration needs username / password / email; fill them in Config first")
         return False
 
     js = """
@@ -453,20 +453,20 @@ def do_register(cdp, cfg):
        .replace("%EMAIL%", json.dumps(cfg.email)) \
        .replace("%PASS%", json.dumps(cfg.password))
 
-    log("预填注册表单:", cdp.eval(js))
+    log("Pre-filled registration form:", cdp.eval(js))
     log("")
     log("=" * 60)
-    log("表单已填好。请在浏览器窗口里：")
-    log("  1. 完成 Cloudflare 人机校验")
-    log("  2. 点注册按钮")
-    log("  3. 去邮箱点验证链接")
-    log(f"脚本会等待 {cfg.manual_login_timeout} 秒，注册并登录后自动继续。")
+    log("Form pre-filled. In the browser window:")
+    log("  1. Complete the Cloudflare human check")
+    log("  2. Click the register button")
+    log("  3. Open the email and click the verification link")
+    log(f"The script waits {cfg.manual_login_timeout}s and continues automatically once you are registered and signed in.")
     log("=" * 60)
 
-    if wait_for(cdp, JS_IS_LOGGED_IN, "YES", cfg.manual_login_timeout, label="等待注册完成"):
-        log("检测到已登录，注册流程走完")
+    if wait_for(cdp, JS_IS_LOGGED_IN, "YES", cfg.manual_login_timeout, label="waiting for registration"):
+        log("Detected an active login; registration flow complete")
         return True
-    log("等待超时")
+    log("Timed out waiting")
     return False
 
 
@@ -501,7 +501,7 @@ def wait_login_or_prompt(cdp, timeout):
         if cdp.eval(JS_IS_LOGGED_IN) == "YES":
             return True
         if time.time() - last > 15:
-            log(f"  还在等你登录…（剩 {int(deadline - time.time())} 秒，登录成功后自动继续）")
+            log(f"  Still waiting for you to sign in... ({int(deadline - time.time())}s left; continues automatically after login)")
             last = time.time()
         time.sleep(1.0)
     return False
@@ -512,7 +512,7 @@ def save_cookies(cdp, cfg):
     cfg.auth_file.write_text(
         json.dumps({"cookies": cookies}, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    log(f"登录态已保存: {cfg.auth_file.name}（{len(cookies)} 个 cookie）")
+    log(f"Session saved: {cfg.auth_file.name} ({len(cookies)} cookies)")
     return cookies
 
 
@@ -527,11 +527,11 @@ def grab_key(cdp, cfg, timeout=15):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--register", action="store_true", help="走注册流程而不是登录")
+    parser.add_argument("--register", action="store_true", help="run the registration flow instead of login")
     parser.add_argument("--key-only", action="store_true",
-                        help="不登录，直接用现有 profile 去账号页抓 API Key")
+                        help="skip login; fetch the API Key from the account page using the existing profile")
     parser.add_argument("--keep-open", action="store_true",
-                        help="抓完不关浏览器（默认抓到就退出）")
+                        help="keep the browser open after fetching (default: exit once fetched)")
     args = parser.parse_args()
 
     cfg = CONFIG
@@ -546,46 +546,46 @@ def main():
         if note:
             log(note)
         if cfg.proxy_hint:
-            log(f"代理：Chrome 走 {cfg.proxy_hint}")
+            log(f"Proxy: Chrome uses {cfg.proxy_hint}")
 
         # ① 先看现在是什么状态：profile 里已经有登录态的话，这一步就能直接拿到 key
-        log("打开账号设置页，看看现在是不是已经登录…")
+        log("Opening the account settings page to check whether you are already signed in...")
         key, candidates = grab_key(cdp, cfg, timeout=15 if not args.key_only else 25)
 
         if key:
-            log("浏览器本来就是登录状态，直接拿到 Key")
+            log("The browser was already signed in; got the Key directly")
         else:
             url, title = page_snapshot(cdp)
-            log(f"当前页面：{title or '(无标题)'}")
+            log(f"Current page: {title or '(no title)'}")
             log(f"          {url}")
             if "/login" in url:
-                log("现在没有登录。")
+                log("Not signed in right now.")
             elif not title:
-                log("页面还没加载出来（可能是网络或 Cloudflare）。")
+                log("The page has not loaded yet (network or Cloudflare).")
 
             if args.key_only:
-                log("--key-only 只抓 key，不负责登录；请在浏览器里手动登录后重跑，"
-                    "或去掉 --key-only 让脚本走登录流程。")
+                log("--key-only only fetches the key and does not sign in; sign in manually in the browser "
+                    "and rerun, or drop --key-only to let the script run the login flow.")
                 return 1
 
             # ② 没登录 → 自动填表 / 交给用户
             if args.register:
                 ok = do_register(cdp, cfg)
             elif cfg.username and cfg.password:
-                log("用 Config 里的账号密码自动登录…")
+                log("Signing in automatically with the credentials from Config...")
                 ok = do_login(cdp, cfg)
             else:
-                log("请在浏览器窗口里手动登录（账号密码 / 人机校验都在窗口里操作）。")
-                log(f"脚本最多等 {cfg.manual_login_timeout} 秒，登录成功后自动往下走。")
+                log("Please sign in manually in the browser window (enter credentials and pass the human check there).")
+                log(f"The script waits up to {cfg.manual_login_timeout}s and continues automatically after a successful login.")
                 cdp.goto(LOGIN_URL, wait=2)
                 ok = wait_login_or_prompt(cdp, cfg.manual_login_timeout)
                 if not ok:
-                    log("等了太久还没检测到登录，先退出。重新跑一次即可。")
+                    log("Waited too long without detecting a login; exiting. Run it again.")
                     return 1
-                log("检测到已登录，接着抓 Key…")
+                log("Detected an active login; fetching the Key...")
 
             if not ok:
-                log("登录没有成功，退出")
+                log("Login failed; exiting")
                 return 1
 
             # ③ 登录完再回账号页抓
@@ -593,37 +593,37 @@ def main():
 
         if not key:
             url, title = page_snapshot(cdp)
-            log(f"没能自动认出 API Key（页面：{title!r} {url}）")
+            log(f"Could not identify the API Key automatically (page: {title!r} {url})")
             if candidates:
-                log("页面上的候选值如下（可能是 CSRF token 之类），请人工确认：")
+                log("Candidates found on the page (possibly a CSRF token); please confirm manually:")
                 for c in candidates[:10]:
                     log(f"  {c}")
             else:
-                log("页面上一个候选都没有 —— 大概率没登录成功，或者被 Cloudflare 拦在了验证页。")
-            log("重新跑一次；还不行就在窗口里手动登录后再跑 --key-only。")
+                log("No candidates at all on the page - most likely the login did not succeed, or Cloudflare is holding the page at the challenge.")
+            log("Run it once more; if it still fails, sign in manually in the window and run --key-only again.")
             return 1
 
         good, info = verify_api_key(key)
         cfg.key_file.write_text(key, encoding="utf-8")
         log(f"API Key: {key[:8]}...{key[-4:]}")
-        log(f"已保存: {cfg.key_file}")
+        log(f"Saved: {cfg.key_file}")
         if good is True:
-            log(f"在线校验通过：{info}")
+            log(f"Online verification passed: {info}")
         elif good is False:
-            log(f"⚠ 在线校验没过：{info}")
-            log("  key 已写进文件，但抓取大概率还是 401 —— 去 Settings → Account 点 Regenerate 再跑一次。")
+            log(f"⚠ Online verification failed: {info}")
+            log("  The key was written to the file, but requests will still likely return 401 - go to Settings → Account, click Regenerate, then run again.")
             return 1
         else:
-            log(f"（没做在线校验：{info}）")
-        log("wallpaper.py 会自动读这个文件，不用再手填。")
+            log(f"(Online verification skipped: {info})")
+        log("wallpaper.py reads this file automatically; no need to fill it in by hand.")
 
         if args.keep_open:
             log("")
-            log("--keep-open：浏览器留着，按 Ctrl+C 结束")
+            log("--keep-open: leaving the browser open; press Ctrl+C to exit")
             while True:
                 time.sleep(1)
         log("")
-        log("完成，关掉浏览器。")
+        log("Done; closing the browser.")
         return 0
     finally:
         cdp.close()

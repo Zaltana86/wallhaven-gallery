@@ -1,149 +1,171 @@
-# wallhaven 壁纸爬虫 + 本地图库
+# wallhaven spider + local gallery
 
 ![GitHub stars](https://img.shields.io/github/stars/Zaltana86/wallheaven-spider?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-6c757d?style=flat-square)
 ![Deps](https://img.shields.io/badge/runtime%20deps-4-2ea44f?style=flat-square)
 
-按条件从 [wallhaven](https://wallhaven.cc) 批量下载壁纸，自动按「分级 / 比例 / 分辨率」归档，
-下完生成一个本地看图网页：筛选菜单、全屏灯箱、收藏夹、交给 Windows 幻灯片轮放、直接在页面上删图。
+[中文说明](README.zh-CN.md)
 
-| 做什么 | 用哪个 |
+Bulk-download wallpapers from [wallhaven.cc](https://wallhaven.cc), auto-organised by
+**purity / aspect ratio / resolution**, then generate a local viewing gallery: facet menu,
+full-screen lightbox, favorites, Windows slideshow hand-off, and delete-in-place.
+
+Everything runs on `127.0.0.1`. No server, no account of mine, no telemetry.
+
+| What | Where |
 |---|---|
-| 下载 | `src/wallhaven/wallpaper.py` |
-| 看图 / 设壁纸 / 收藏 / 轮放 | `src/wallhaven/wall_serve.py` |
-| 登录并获取 token | `src/wallhaven/wallhaven_login.py` |
-| 重建索引页 | `src/wallhaven/build_index.py`（下载完会自动跑） |
-| 其它爬虫 | `src/danbooru/`（要代理）、`src/bilibili/`（评论） |
+| Download | `src/wallhaven/wallpaper.py` |
+| View / set as wallpaper / favorites / slideshow | `src/wallhaven/wall_serve.py` |
+| Sign in and grab the API token | `src/wallhaven/wallhaven_login.py` |
+| Rebuild the index page | `src/wallhaven/build_index.py` (runs automatically after a download) |
+| Other scrapers | `src/danbooru/` (needs a proxy), `src/bilibili/` (comment export) |
 
-## 快速开始
+## Quick start
 
-需要 Python 3.10+。
+Python 3.10+.
 
 ```powershell
-# 1. 装依赖
-uv sync                              # 或： pip install -r requirements.txt
+# 1. dependencies
+uv sync                              # or: pip install -r requirements.txt
 
-# 2. 配置：仓库里只有带注释的模板，复制一份成 config.json
+# 2. config: the repo only ships the commented template
 copy config.example.json config.json
 
-# 3. 登录一次，拿到 token（成人内容必须）
+# 3. sign in once to get a token (required for NSFW)
 python src\wallhaven\wallhaven_login.py
 
-# 4. 下载
+# 4. download
 python src\wallhaven\wallpaper.py
 
-# 5. 看图（本地服务 + 无边框窗口）
+# 5. view (local server + frameless window)
 python src\wallhaven\wall_serve.py
 ```
 
-`wall_serve.py` 只监听 `127.0.0.1`，关掉窗口程序就退出。
+`wall_serve.py` binds to `127.0.0.1` only; close the window and the process exits.
 
-## 配置：config.json
+## Configuration: `config.json`
 
-放在**项目根目录**（也认 `src/wallhaven/config.json`，还认 `config.jsonc`），
-相对路径按 config.json 所在目录解析。
+Looked up in this order: `config.json` in the repo root → `src/wallhaven/config.json`
+→ the same two names as `config.jsonc`. Relative paths resolve against the config file's
+own directory.
 
-两种文件分工：
+Two files, two jobs:
 
-| 文件 | 内容 | 给谁 |
+| File | Content | Who reads it |
 |---|---|---|
-| `config.json` | **纯合法 JSON，无注释** —— 改这个 | 分发包里默认就有一份，记事本直接改 |
-| `config.example.json` | 带 `#` 注释的完整模板 —— 看懂字段用 | 仓库根、包里各一份 |
+| `config.json` | **Plain valid JSON, no comments** — edit this one | Ships in the release zip, editable in Notepad |
+| `config.example.json` | Full template with `#` comments — for reading | Repo root and every release zip |
 
-标准 JSON（RFC 8259）不允许注释，`json.loads` 读带 `#` 的文件会直接抛
-`JSONDecodeError: Expecting property name enclosed in double quotes`，而 VS Code / IDEA /
-在线校验器都按规范校验 —— 所以**发给别人的 config.json 必须是干净的**，注释版本另存一份参考。
+JSON (RFC 8259) has no comment syntax. `json.loads` on a file with `#` throws
+`JSONDecodeError: Expecting property name enclosed in double quotes`, and VS Code / IDEA /
+online validators all enforce the spec — so **the config you ship must be clean**, with the
+commented version kept separately for reference.
 
-程序自己读配置时仍然能吃注释：`src/wallhaven/common/jsonc.py` 先剥 `#` / `//` / `/* */`
-再交给 `json.loads`，字符串里的 `#` 和 `https://` 不会被误伤。老用户手上那份带注释的
-config.json 不用改，照样跑。
+The program itself still tolerates comments: `src/wallhaven/common/jsonc.py` strips
+`#` / `//` / `/* */` before handing text to `json.loads`, and does not touch `#` inside
+strings or the `//` in `https://…`. Existing configs with comments keep working.
 
-**想留注释又不想编辑器标红**：把文件命名成 `config.jsonc`（VS Code / IDEA 原生认作 JSONC）。
+**Want comments without the editor turning red?** Name the file `config.jsonc`
+(VS Code and IDEA treat it as JSONC natively).
 
-| 键 | 说明 |
+| Key | Meaning |
 |---|---|
-| `query` | 关键词，语法见下 |
-| `queries` | 多组关键词，每组各下一个目录（写了它 `query` 失效） |
-| `count` | 每组抓几张 |
-| `purity` | 三位：全年龄 / 擦边 / 成人，`"111"` 全要（成人需先登录） |
-| `categories` | 三位：通用 / 动漫 / 人物，`"010"` 只要动漫 |
-| `atleast` | 最低分辨率，`""` 不限 |
-| `ratios` | `"16x9"` 等；`""` 不限 |
-| `sorting` | `toplist` / `favorites` / `views` / `date_added` / `random`（想每次都有新图用 `random`） |
+| `query` | Search terms, syntax below |
+| `queries` | Multiple queries, one output directory each (overrides `query`) |
+| `count` | Images per query |
+| `purity` | Three digits: SFW / sketchy / NSFW. `"111"` = all (NSFW needs a token) |
+| `categories` | Three digits: general / anime / people. `"010"` = anime only |
+| `atleast` | Minimum resolution, `""` = no limit |
+| `ratios` | `"16x9"` etc.; `""` = no limit |
+| `sorting` | `toplist` / `favorites` / `views` / `date_added` / `random` (use `random` to keep getting new images) |
 | `proxy` | `"auto"` / `"http://127.0.0.1:7890"` / `""` |
-| `sleep` | 请求间隔秒，别低于 1.0（会被限流 429） |
-| `out_root` | 图片目录，相对 config.json |
-| `username` / `password` / `email` | 可选，只有登录脚本用；留空则打开网页手动登录 |
+| `sleep` | Seconds between requests; keep it at 1.0 or above or you will hit 429 |
+| `out_root` | Image directory, relative to the config file |
+| `username` / `password` / `email` | Optional, login script only; leave empty to sign in interactively |
 
-**关键词**（wallhaven 自带语法，不是模糊搜索）：
-
-```
-"anime girl"              空格 = 必须都满足（AND）
-"anime OR scenery"        任一
-"anime -monochrome"       排除
-"@someone"                某个上传者
-"id:ogwo8l"               指定作品
-"like:ogwo8l"             相似作品
-"type:png"                只要 png
-"ratio:16x9"              比例
-"resolution:>=1920x1080"  分辨率
-```
-
-**代理**：`"auto"` 会先看系统代理，再试常见端口 `7890 / 7897 / 10809`；
-不知道自己端口就看代理软件的「HTTP 端口 / 混合端口」。
-
-**token 存在哪**：`src/wallhaven/apikey.txt`（32 位字母数字，API 通道认证用）
-+ `src/wallhaven/auth.json`（网页通道登录态）。这两个文件等于账号，**不要提交、不要外传**，
-`.gitignore` 已排除。登录脚本抓完会自动在线校验，控制台出现
-`在线校验通过：purity=sfw,sketchy,nsfw` 才算成功。
-
-## 目录结构
+**Query syntax** (wallhaven's own, not fuzzy search):
 
 ```
-config.example.json        配置模板（带 # 注释；分发包里另有干净的 config.json）
-src/wallhaven/             运行时代码：爬虫 / 本地服务 / 索引 / 登录
-src/wallhaven/common/jsonc.py   剥 JSON 注释的小模块（读配置 + 打包出干净版都用它）
-src/danbooru/              danbooru 抓取
-src/bilibili/              B 站评论抓取
-src/HANDOFF.md             开发交接与踩坑记录
-tools/                     构建脚本，不进包：build_dist.py（打 zip）、build_manual.py（出说明书）
-dist/                      打出来的分发包（不入库）
-wallpaper/                 下载结果（按 out_root，不入库）
+"anime girl"              space = AND, all terms must match
+"anime OR scenery"        either
+"anime -monochrome"       exclude
+"@someone"                uploader
+"id:ogwo8l"               specific work
+"like:ogwo8l"             similar to
+"type:png"                png only
+"ratio:16x9"              aspect ratio
+"resolution:>=1920x1080"  resolution
 ```
 
-## 打包分发（维护者）
+**Proxy**: `"auto"` checks the system proxy, then common ports `7890 / 7897 / 10809`.
+If you do not know your port, look for "HTTP port" / "mixed port" in your proxy client.
+
+**Where the token lives**: `src/wallhaven/apikey.txt` (32 alphanumerics, API auth) and
+`src/wallhaven/auth.json` (browser session). These are account credentials — **do not commit,
+do not share**; `.gitignore` already excludes them. The login script validates online after
+capturing, and only prints `Online verification passed: purity=sfw,sketchy,nsfw` when it
+actually works.
+
+## Directory layout
+
+```
+config.example.json             config template with # comments
+src/wallhaven/                  runtime code: scraper / viewer / index / login
+src/wallhaven/common/jsonc.py   comment-stripping helper (config reading + packaging)
+src/danbooru/                   danbooru scraper
+src/bilibili/                   bilibili comment scraper
+src/HANDOFF.md                  development notes and gotchas (Chinese)
+tools/                          build scripts, not shipped: build_dist.py, build_manual.py
+docs/I18N.md                    i18n rules and the "never translate" list
+dist/                           generated release zips (not tracked)
+wallpaper/                      downloaded images (not tracked)
+```
+
+## Build and distribute
 
 ```powershell
-python tools\build_manual.py      # 生成 使用说明.md / _manual.html
-# 用 Chrome 打印 _manual.html -> 使用说明.pdf
-python tools\build_dist.py --portable   # 内置 Python，解压即用
-python tools\build_dist.py              # 轻量版（对方自备 Python）
+python tools\build_manual.py            # writes Manual-EN/ZH .md + _manual-*.html
+# print both _manual-*.html files to PDF with Chrome
+python tools\build_dist.py --portable   # bundles a trimmed CPython, unzip and run
+python tools\build_dist.py              # slim zip, user supplies Python
 ```
 
-构建脚本放在 `tools/` 而不是 `src/`：`src/` 下的东西会被原样复制进发布包，
-`tools/` 只用来产出发布包。判据就一条 —— **这个文件会不会被复制进包**。
+The release zip ships the manual in **English and Chinese** (`Manual-EN.*`, `Manual-ZH.*`),
+a comment-free `config.json` beside the commented `config.example.json`, and English-only
+`.cmd` launchers — Chinese `echo` turns into mojibake on non-Chinese Windows. The gallery
+UI itself switches between English and Chinese at runtime (button in the top bar).
 
-便携运行时从本机 `.venv/pyvenv.cfg` 的 `home=` 自动推断，也可以用环境变量 `WDLD_RUNTIME` 指定。
+Build scripts live in `tools/` rather than `src/`: everything under `src/` is copied
+verbatim into the release zip, so a build script placed there would have to blacklist
+itself. The rule is one line — **will this file end up inside the zip?** If yes, `src/`;
+if no, `tools/`.
 
-## 说明
+The portable runtime is inferred from `.venv/pyvenv.cfg`'s `home=` entry; override with the
+`WDLD_RUNTIME` environment variable.
 
-- 只做本机看图 / 收藏，不提供任何站点内容；请遵守 wallhaven 的使用条款与图片版权。
-- 请求间隔默认 1 秒，被 429 了等 10~30 分钟再跑，已下载的不会重复下。
+## Notes
+
+- Things under `src/` are what ships; `docs/` and `tools/` never reach end users.
+- Local viewing and favorites only — no site content is redistributed. Respect wallhaven's
+  terms of service and the copyright of the images.
+- The default request interval is 1 second. On 429, wait 10–30 minutes; already-downloaded
+  images are never re-fetched.
 
 ## Star
 
-有用就 star，一句话的事。
+If this saved you some time, a star is a one-click thank you.
 
-这仓库没有服务端、不依赖我的任何东西，star 和 issue 是我判断「还值不值得继续投入」的唯一信号 ——
-没人用的时候，它只会停在「我自己够用」那个状态，兼容性和文档都会跟着退化。
-用着哪里别扭、哪个参数名不顺手、说明书写得不清楚，开 issue 比 star 有用。
+There is no backend and nothing depends on me, so stars and issues are the only signal that
+the project is still worth maintaining — without them it stops at "good enough for my own
+use" and both compatibility and docs quietly rot. If something feels off, an issue is worth
+more than a star.
 
-顺手标一下能单独拿走的部分（`LICENSE.txt` 是「随便用、留个署名」那种，不是 GPL）：
+A few pieces that stand alone (see `LICENSE.txt` — free to use, keep the attribution):
 
-| 文件 | 能抄什么 |
+| File | What you can lift |
 |---|---|
-| `src/wallhaven/common/jsonc.py` | 一百来行剥 JSON 注释（`#` / `//` / `/* */`），字符串里的符号不误伤，比引 json5 轻 |
-| `src/wallhaven/build_index.py` | 把目录树压成「分类 → 分级 → 比例 → 分辨率」四级菜单的建模方式；纯 CSS 多列瀑布流排版，不写 JS 算位置 |
-| `tools/build_dist.py` | 免安装分发包：内置 python-build-standalone 当运行时，不走 PyInstaller，没有打包器特征，42 MB 压到 16 MB |
-| `src/wallhaven/wall_serve.py` | 本地 `127.0.0.1` 服务 + Chrome `--app` 无边框窗口当客户端，窗口关掉进程就退，不用 Electron |
+| `src/wallhaven/common/jsonc.py` | ~100 lines of JSON comment stripping (`#` / `//` / `/* */`) that leaves those characters alone inside strings — lighter than pulling in json5 |
+| `src/wallhaven/build_index.py` | Modelling a directory tree as a category → purity → ratio → resolution menu; CSS multi-column masonry instead of JS layout math |
+| `tools/build_dist.py` | Shipping a portable app with python-build-standalone as the runtime — no PyInstaller, no packer signature, 42 MB down to 16 MB |
+| `src/wallhaven/wall_serve.py` | Local `127.0.0.1` server plus a Chrome `--app` frameless window as the client; closing the window kills the process. No Electron |

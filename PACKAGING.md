@@ -30,14 +30,14 @@ wallhaven-dl-0.3.1-portable/
   config.json            生效配置：纯 JSON、无注释（用户改这个）
   config.example.json    带 # 注释的参考版（看懂字段用）
   run-wallhaven.cmd  run-danbooru.cmd  run-index.cmd  run-login.cmd
-  使用说明.pdf           ← 给用户看的正文（8 页，带截图）
-  使用说明.md            ← 同内容纯文字版（记事本/浏览器可读）
+  Manual-EN.pdf / Manual-ZH.pdf   ← 英文 / 中文用户手册（带截图）
+  Manual-EN.md  / Manual-ZH.md    ← 同内容纯文字版（记事本/浏览器可读）
   LICENSE.txt  requirements.txt
 ```
 
-说明书由 `<项目根>\tools\build_manual.py` 生成：一份 HTML（内嵌缩放后的截图），
-再让 Chrome `--print-to-pdf` 打出 A4 PDF；同时写出一份等价的 Markdown。改文案只需要改这个脚本，
-`build_dist.py` 会把两个文件拷进包里（顺带 `VERSION` 与说明书里的版本号要一致）。
+说明书由 `<项目根>\tools\build_manual.py` 生成**中英两份**：各一份 HTML（内嵌缩放后的截图），
+再让 Chrome `--print-to-pdf` 各打一份 A4 PDF；同时写出等价的 Markdown。改文案只需要改这个脚本，
+`build_dist.py` 会把四份文件（2 pdf + 2 md）拷进包里（顺带 `VERSION` 与说明书里的版本号要一致）。
 
 做法：拿 **python-build-standalone**（uv 管理的那种 CPython）当运行时塞进包里，不是一个 venv：
 
@@ -79,7 +79,7 @@ python <项目根>\tools\build_dist.py               # 轻量版（0.6 MB，要�
 
 ```
 wallhaven-dl-0.3.1/
-  使用说明.pdf / 使用说明.md    详细中文说明书（8 页，带截图）
+  Manual-EN.pdf / Manual-ZH.pdf  详细用户手册（带截图）
   LICENSE.txt
   requirements.txt
   setup.cmd                     建 .venv + pip install -r requirements.txt
@@ -219,11 +219,11 @@ C 等要发到 GitHub 长期维护再说；D 等要定时/多机跑再说。
 3. **礼貌参数**：默认 `sleep=1.0` 秒/请求、`count=300~500`，别让新用户上来就高频扫站——
    被限流（HTTP 429）的锅最后还是会找到你这里。
 
-## 说明书（中文 PDF）
+## 说明书（中英双语 PDF）
 
-`<项目根>\tools\build_manual.py` 生成 `_manual.html`（含缩放后的截图），再用
-Chrome `--print-to-pdf` 出 A4 八页 PDF，同时写一份等价的 `使用说明.md`。两份都会被
-`build_dist.py` 拷进包根目录，文件名是中文的 `使用说明.pdf` / `使用说明.md`。
+`<项目根>\tools\build_manual.py` 生成 `_manual-en.html` / `_manual-zh.html`（含缩放后的截图），再用
+Chrome `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-EN.md` / `Manual-ZH.md`。四份都会被
+`build_dist.py` 拷进包根目录：`Manual-EN.pdf` / `Manual-EN.md` / `Manual-ZH.pdf` / `Manual-ZH.md`。
 
 - 版本号两处要一起改：`build_manual.py` 的 `VER`、`build_dist.py` 的 `VERSION`。
 - 截图来自工作目录的 `menu_ok.png`（筛选菜单）与 `lightbox.png`（看大图），按 1000px 宽转 JPEG
