@@ -592,8 +592,9 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
     `JSONDecodeError: Expecting property name enclosed in double quotes`（不提“注释”两个字，
     用户只会以为文件坏了）。所以**发给别人的那份必须是干净的**：`build_dist.py` 用
     `common.jsonc.to_plain()` 从模板现生成，**绝不用仓库根那份 config.json**（含账号密码）。
-  - `config.example.json` —— 带 `#` 注释的参考版，看懂字段用。49 行注释把 query 语法、
-    purity/categories 编码、proxy 三种填法、账号字段都写清了。
+  - `config.example.json` —— 带 `#` 注释的参考版，看懂字段用。**注释是中文的**（54 行），
+    query 语法、purity/categories 编码、proxy 三种填法、`sorting` 各档取舍、账号字段都写清了。
+    v0.4.8 一度翻成英文，0.5.0 改回中文 —— 使用者是中文用户。
   - 想留注释又不想编辑器标红：命名成 `config.jsonc`，`config_paths()` 认，VS Code / IDEA 当 JSONC。
   - 升级覆盖时用户只要不动 `config.json`，自己的配置就不会丢（说明书里写了）。
   `wallpaper.py` 里是 `load_user_config()`，改 `out_root` 时 `index_root` / `index_out`
