@@ -580,6 +580,34 @@ def open_app_window(url: str):
     return None
 
 
+def index_stale() -> bool:
+    """索引页是不是该重建：文件不在，或者比图库里最新的图还旧。
+
+    典型场景：先点了 run-serve（那时没图，生成了空页面），再去 run-wallhaven
+    下一批，回来点 serve —— 索引不会自己更新，用户看到的是空白图库。
+    """
+    if not INDEX.is_file():
+        return True
+    try:
+        idx_t = INDEX.stat().st_mtime
+    except OSError:
+        return True
+    newest = 0.0
+    try:
+        for p in ROOT.rglob("*"):
+            if p.suffix.lower() not in IMAGE_EXTS:
+                continue
+            if "_slideshow" in p.parts:    # 轮放用的硬链接副本，mtime 跟原图一样
+                continue
+            try:
+                newest = max(newest, p.stat().st_mtime)
+            except OSError:
+                continue
+    except OSError:
+        return True
+    return newest > idx_t
+
+
 def main() -> None:
     global SERVER, HIDE_CONSOLE
 
@@ -595,12 +623,18 @@ def main() -> None:
     HIDE_CONSOLE = bool(args.hide_console)
     load_state()
 
-    if not INDEX.is_file():
-        # 新解压的包第一次打开时还没有索引页：现场建一份（没有图就是空页面），
-        # 不能让用户先跑 build_index —— 那个 cmd 已经不在包里了。
-        print("还没有索引页（第一次运行），先建一份…", flush=True)
+    # 索引页：不存在、或者比图片旧，都重建一份。
+    #
+    # 以前只在「文件不存在」时建。于是有个很常见的坑：用户先双击 run-serve
+    # （那时还没下过图），现场生成一个空索引；接着去跑 run-wallhaven 下了一批，
+    # 再回来点 serve —— 索引还是那个空页面，看起来就是「有图但看不到」。
+    #
+    # 缩略图有缓存，1440 张全量重建也就 0.6 秒，不值得为省这点时间让用户对着空屏。
+    if index_stale():
+        print("索引页缺失或比图片旧，重建中…", flush=True)
         try:
-            B.build_index(ROOT, INDEX)
+            stats = B.build_index(ROOT, INDEX)
+            print(f"  索引 {stats.get('images')} 张", flush=True)
         except Exception as exc:                          # noqa: BLE001
             raise SystemExit(f"索引页生成失败：{exc}")
 
