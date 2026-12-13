@@ -239,7 +239,15 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  h1{font-size:15px;font-weight:600;letter-spacing:.02em;margin:0 10px 0 0;color:#f2f4f7}
  h1::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
             background:var(--accent);margin-right:8px;vertical-align:1px}
- .hint{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap}
+ /* 张数显示：做成小胶囊，数字放大加亮 —— 筛选之后一眼能看到剩几张 */
+ .hint{color:#9aa4b2;font-size:12.5px;margin-left:auto;white-space:nowrap;
+   padding:5px 12px;border:1px solid #2a3038;border-radius:999px;background:#161a20;
+   display:flex;align-items:center;gap:4px;transition:border-color .15s,background .15s}
+ .hint b{color:#f2f5f9;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;
+   line-height:1;padding:0 1px}
+ /* 正在筛选（显示数 ≠ 总数）时整块变蓝，和「全部」一眼区分 */
+ .hint.filtered{border-color:#3d6d9e;background:#152232;color:#a8c6e4}
+ .hint.filtered b{color:#8cc0f5}
 
  /* ---- 向右弹出的菜单链 ---- */
  .pick{position:relative}
@@ -949,7 +957,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       f.style.display = ok ? '' : 'none';
       if (ok) shown++;
     });
-    stat.textContent = T('showing', [shown, figures.length]);
+    stat.innerHTML = T('showing', ['<b>' + shown + '</b>', figures.length]);
+    stat.classList.toggle('filtered', shown !== figures.length);
   }
 
   // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
