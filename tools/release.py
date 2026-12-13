@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import urllib.error
@@ -75,9 +76,17 @@ def api(url: str, token: str, method: str = "GET", data: bytes | None = None,
         raise RuntimeError(f"{method} {url} -> HTTP {exc.code}：{detail}") from None
 
 
+def _version_key(tag: str) -> tuple:
+    """wallhaven-dl-0.4.9 → (0, 4, 9)，用来按版本号而不是字典序挑「上一个 tag」。"""
+    nums = re.findall(r"\d+", tag.rsplit("-", 1)[-1])
+    return tuple(int(n) for n in nums)
+
+
 def previous_tag(tag: str) -> str:
-    tags = [t for t in run_git("tag", "-l").splitlines() if t != tag]
-    return tags[-1] if tags else ""
+    """比当前 tag 小的最近一个 tag（4.10 要排在 4.9 后面，字典序会弄错）。"""
+    key = _version_key(tag)
+    older = [t for t in run_git("tag", "-l").splitlines() if _version_key(t) < key]
+    return max(older, key=_version_key) if older else ""
 
 
 def auto_notes(tag: str) -> str:
@@ -145,7 +154,12 @@ def upsert_release(tag: str, title: str, body: str, token: str, dry: bool) -> di
 
 
 def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
-    rid = rel["id"]
+    rid = rel.get("id")
+    if not rid:
+        # dry-run 且 release 还不存在：没有 upload_url 可用，只报计划
+        for f in files:
+            print(f"  （dry-run）release 建好后会上传 {f.name}（{f.stat().st_size / 1024 / 1024:.2f} MB）")
+        return
     have = {a["name"] for a in api(f"{API}/releases/{rid}/assets", token)}
     base = rel["upload_url"].split("{", 1)[0]
     for f in files:
