@@ -198,6 +198,14 @@ class Config:
     # 目标张数。脚本一直翻页直到凑够或没有下一页。
     count: int = 400
 
+    # 连续多少页「整页都是已下载的」就换策略，默认 15。
+    #   * 固定榜单（toplist / favorites / views）翻到这个页数还全是旧图，
+    #     说明这条查询的前几页早就下完了，再翻也不会变 → 自动切到 random 从头再翻。
+    #   * random 也连着这么多页空，才算这条查询真没新图了，收工。
+    # 库越大越该调大：几百张时前 5 页基本能判完，上千张时前十几页都可能全是旧的。
+    # 调小能更快切到 random，代价是多花几页请求做试探。
+    empty_limit: int = 15
+
     # ---------- 网络 ----------
     #   "auto" 自动探测   "" 直连   "http://127.0.0.1:7897" 指定
     proxy: str = "auto"
@@ -303,6 +311,10 @@ class Config:
             )
         if self.count <= 0:
             raise ValueError(f"count 必须大于 0，当前 {self.count}")
+        if not isinstance(self.empty_limit, int) or isinstance(self.empty_limit, bool):
+            raise ValueError(f"empty_limit 必须是整数（连续几页全下过就换策略），当前 {self.empty_limit!r}")
+        if self.empty_limit < 1:
+            raise ValueError(f"empty_limit 至少是 1，当前 {self.empty_limit}")
         if self.sleep < 0.3:
             raise ValueError(f"sleep={self.sleep} 太激进，wallhaven 限速约 45 次/分钟")
         for name, value in (("categories", self.categories), ("purity", self.purity)):
@@ -1167,13 +1179,24 @@ def _run_one(cfg: Config) -> None:
             log.warning("purity=%s 要 NSFW，但找不到 auth.json —— 结果大概率为空", cfg.purity)
             log.warning("  先跑 wallhaven_login.py 生成登录态")
 
+    # 连续「全是已下载」的页数阈值，来自 config.json 的 empty_limit（默认 15）。
+    # 这里兜一道底：写成 0 / 负数 / 字符串都不该让程序死循环翻页或者一页就放弃。
+    try:
+        EMPTY_LIMIT = int(cfg.empty_limit)
+    except (TypeError, ValueError):
+        log.warning("empty_limit=%r 不是整数，按默认 15 跑", cfg.empty_limit)
+        EMPTY_LIMIT = 15
+    if EMPTY_LIMIT < 1:
+        log.warning("empty_limit=%r 太小，按 1 跑", cfg.empty_limit)
+        EMPTY_LIMIT = 1
+
     log.info("=" * 60)
     log.info("图源   : %s", cfg.source)
     log.info("关键词 : %s", effective_query(cfg) or "(不限)")
     log.info("分级   : %s%s", cfg.purity, "  (已带 API Key)" if api_key else "  (匿名)")
     log.info("分辨率 : %s 起   比例: %s   颜色: %s",
              cfg.atleast or "不限", cfg.ratios or "不限", cfg.colors or "不限")
-    log.info("排序   : %s   目标: %d 张", cfg.sorting, cfg.count)
+    log.info("排序   : %s   目标: %d 张   空页阈值: %d 页", cfg.sorting, cfg.count, EMPTY_LIMIT)
     log.info("代理   : %s", proxy or "(直连)")
     log.info("输出   : %s", folder)
     log.info("-" * 60)
@@ -1214,11 +1237,10 @@ def _run_one(cfg: Config) -> None:
     archive = load_archive(cfg)
     seen, saved, failed, dup, mismatched = set(), 0, 0, 0, 0
     page = 1
-    # 连续「全是已下载」的页数。到 EMPTY_LIMIT 就换策略：
-    #   toplist / favorites / views 这类固定榜单，翻到第 15 页还全是旧图，说明这条查询的
-    #   前十页已经被下完了，再翻也不会变 → 自动切到 random 从头再来。
-    #   random 也连着 15 页空，才是真的没图可下了。
-    EMPTY_LIMIT = 15
+    # 连续「全是已下载」的页数。到 EMPTY_LIMIT（来自 config.json 的 empty_limit）就换策略：
+    #   toplist / favorites / views 这类固定榜单，翻到这个页数还全是旧图，说明这条查询的
+    #   前几页已经被下完了，再翻也不会变 → 自动切到 random 从头再来。
+    #   random 也连着这么多页空，才是真的没图可下了。
     empty_pages = 0
     switched_random = False
     started = time.perf_counter()

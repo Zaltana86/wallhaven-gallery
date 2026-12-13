@@ -86,6 +86,7 @@ config.json 不用改，照样跑。
 | `atleast` | 最低分辨率，`""` 不限 |
 | `ratios` | `"16x9"` 等；`""` 不限 |
 | `sorting` | `toplist` / `favorites` / `views` / `date_added` / `random`（想每次都有新图用 `random`） |
+| `empty_limit` | 连续几页「全是下过的」就自动切 `random`，默认 `15`；库大了往上调 |
 | `proxy` | `"auto"` / `"http://127.0.0.1:7890"` / `""` |
 | `sleep` | 请求间隔秒，别低于 1.0（会被限流 429） |
 | `out_root` | 图片目录，相对 config.json |

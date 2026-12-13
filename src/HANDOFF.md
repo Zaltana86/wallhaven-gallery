@@ -571,6 +571,8 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
     - 翻到头会直接说「没有新图了」，并给三条出路：`sorting="random"`（每次结果不同）、
       换关键词 / 放宽筛选、或 `dedup=False`（重新下已有）。
     `sorting="toplist"` + 固定关键词时第一页永远是同一批，第二次跑必然 0 张 —— 这是预期行为。
+    容忍度和应对策略由 `config.json` 的 `empty_limit` 控制（默认 15 页）：连续这么多页全是
+    已下载 → 自动切 `random` 从头再翻；`random` 也连着这么多页空才收工。库大了往上调。
 17. **429 是限流** —— 报 `wallhaven web HTTP 429` 时等 10~30 分钟，或把 `sleep` 调大；
     这条提示已经加到抓取失败的 except 里。
 

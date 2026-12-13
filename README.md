@@ -91,6 +91,7 @@ strings or the `//` in `https://…`. Existing configs with comments keep workin
 | `atleast` | Minimum resolution, `""` = no limit |
 | `ratios` | `"16x9"` etc.; `""` = no limit |
 | `sorting` | `toplist` / `favorites` / `views` / `date_added` / `random` (use `random` to keep getting new images) |
+| `empty_limit` | How many consecutive "everything on this page is already downloaded" pages to tolerate before switching to `random`; default `15`, raise it for a big library |
 | `proxy` | `"auto"` / `"http://127.0.0.1:7890"` / `""` |
 | `sleep` | Seconds between requests; keep it at 1.0 or above or you will hit 429 |
 | `out_root` | Image directory, relative to the config file |
