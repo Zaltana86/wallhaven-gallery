@@ -175,7 +175,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 if not exist "{py}" (
   echo Bundled Python runtime not found: {py}
-  echo The archive was not extracted completely. Extract it again (do not copy partial files).
+  echo The archive was not extracted completely - extract it again, do not copy partial files.
   pause
   exit /b 1
 )
@@ -183,6 +183,45 @@ if not exist "{py}" (
 echo.
 pause
 """
+
+
+def cmd_lint(text: str) -> list:
+    """查 .cmd 的括号坑：`if ... ( ... )` 块里出现未转义的括号会让块提前结束。
+
+    cmd 解析括号块时遇到第一个裸 `)` 就收尾，于是
+        if not exist "x" (
+          echo ... (do not copy ...)
+          pause
+        )
+    里的 `)` 会把剩下的行甩到块外，运行时直接 `. was unexpected at this time.`，
+    整个 .cmd 打不开。要么加 ^( ^) 转义，要么干脆别在块里写括号。
+    返回可疑行号列表（空 = 干净）。
+    """
+    bad, depth = set(), 0
+    for no, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if s.endswith("("):                 # 块开始（含嵌套），合法
+            depth += 1
+            continue
+        if s == ")":                        # 块结束，合法
+            depth = max(0, depth - 1)
+            continue
+        if depth > 0:
+            bare = s.replace("^(", "").replace("^)", "")
+            if "(" in bare or ")" in bare:
+                bad.add(no)
+    return sorted(bad)
+
+
+def write_cmd(p: Path, text: str) -> None:
+    """写 .cmd，并顺手做括号检查 —— 这类错误只在用户双击时才暴露，必须在打包时报出来。"""
+    bad = cmd_lint(text)
+    if bad:
+        raise SystemExit(
+            "%s 里有会让 cmd 解析失败的括号（行 %s）：\n%s\n"
+            "  在 if(...) / for(...) 块内改成 ^( ^) 或去掉括号。"
+            % (p.name, ", ".join(map(str, bad)), text))
+    write(p, text, crlf=True)
 
 
 def _lf(text: str) -> str:
@@ -348,16 +387,16 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
             ("run-serve.cmd", r"wallhaven\wall_serve.py --hide-console"),
             ("run-wallhaven.cmd", r"wallhaven\wallpaper.py"),
         ]:
-            write(out / name, RUN_PORTABLE.format(py=py_expr, script=script), crlf=True)
+            write_cmd(out / name, RUN_PORTABLE.format(py=py_expr, script=script))
     else:
-        write(out / "setup.cmd", SETUP, crlf=True)
+        write_cmd(out / "setup.cmd", SETUP)
         # 同上：只留三个
         for name, script in [
             ("run-login.cmd", r"wallhaven\wallhaven_login.py"),
             ("run-serve.cmd", r"wallhaven\wall_serve.py --hide-console"),
             ("run-wallhaven.cmd", r"wallhaven\wallpaper.py"),
         ]:
-            write(out / name, RUN_TMPL.format(script=script), crlf=True)
+            write_cmd(out / name, RUN_TMPL.format(script=script))
 
     if no_zip:
         return out
