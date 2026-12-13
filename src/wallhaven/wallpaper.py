@@ -54,6 +54,12 @@ log = logging.getLogger("wallpaper")
 # 跟着脚本走，整个目录搬走也不用改路径。
 BASE_DIR = Path(__file__).resolve().parent
 
+# common/ 和本文件同目录，但被别处 import 时 sys.path[0] 不一定是这里，先手动兜一下
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from common.jsonc import strip_json_comments as _strip_json_comments  # noqa: E402
+
 # Wallhaven 的 ratios 参数只认这些预设写法。不在表里的比例不会报错，
 # 而是被静默忽略、返回全量结果——所以要么用表里的值，要么留空。
 RATIO_PRESETS = (
@@ -358,58 +364,33 @@ CONFIG = Config()
 
 
 def strip_json_comments(text: str) -> str:
-    """去掉 // 行注释和 /* */ 块注释，字符串里的 // 不碰。
+    """去掉 # / // / /* */ 注释（实现在 common/jsonc.py，这里只是转出给老调用方）。
 
-    标准 JSON 不允许注释，但给小白看的配置里不写注释根本没法用，
-    所以自己先剥一层：逐字符扫描，遇到引号就整体跳过（处理转义），
-    注释替换成空格以保持行号。
+    标准 JSON 不允许注释，但给小白看的配置里不写注释根本没法用，所以读之前先剥一层。
+    保留这个名字是因为 wallhaven_login.py 还在 `from wallpaper import strip_json_comments`。
     """
-    out = []
-    i, n = 0, len(text)
-    in_str = False
-    while i < n:
-        ch = text[i]
-        if in_str:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(text[i + 1])
-                i += 2
-                continue
-            if ch == '"':
-                in_str = False
-            i += 1
-            continue
-        if ch == '"':
-            in_str = True
-            out.append(ch)
-            i += 1
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "/":
-            while i < n and text[i] not in "\r\n":
-                out.append(" ")
-                i += 1
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "*":
-            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
-                out.append("\n" if text[i] == "\n" else " ")
-                i += 1
-            out.append("  ")
-            i += 2
-            continue
-        out.append(ch)
-        i += 1
-    return "".join(out)
+    return _strip_json_comments(text)
 
 
 def config_paths(cfg_path: Path = None) -> list:
     """config.json 可能在哪：包根目录（和 cmd 同层）优先，其次 wallhaven/ 里。
 
-    分发包里示例文件叫 config.example.json，用户复制一份改名 config.json 就行；
-    根目录那份对小白最直观，所以优先读它。
+    分发包里同时放两份：
+      config.json          生效文件，纯合法 JSON、没有注释（用记事本改就行）
+      config.example.json  带 # 注释的参考版（想看懂每个字段就开这份）
+    升级覆盖时不用动 config.json，改过的配置不会丢。
+
+    .jsonc 后缀也认（VS Code / JetBrains 把它当 JSONC，写注释不标红），
+    排在 .json 后面：两份都在时以 config.json 为准。
     """
     if cfg_path:
         return [Path(cfg_path)]
-    return [BASE_DIR.parent / "config.json", BASE_DIR / "config.json"]
+    return [
+        BASE_DIR.parent / "config.json",
+        BASE_DIR / "config.json",
+        BASE_DIR.parent / "config.jsonc",
+        BASE_DIR / "config.jsonc",
+    ]
 
 
 def load_user_config(cfg: "Config" = CONFIG, path: Path = None) -> bool:

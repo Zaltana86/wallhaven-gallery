@@ -15,7 +15,7 @@ WS = Path(__file__).resolve().parents[2]
 OUT_HTML = WS / "_manual.html"
 OUT_PDF = WS / "使用说明.pdf"
 
-VER = "0.4.7"
+VER = "0.4.8"
 
 
 def img_b64(path: Path, width: int = 1000) -> str:
@@ -120,10 +120,14 @@ HTML = f"""<!doctype html>
 </table>
 
 <h2>三、配置 config.json（关键词 / 代理 / 账号）</h2>
-<p>要改的都在一个文件里：<b><code>config.example.json</code></b>（和 <code>run-*.cmd</code> 放在同一个文件夹）。
-用法：<b>复制一份 → 改名 <code>config.json</code> → 用记事本打开改</b>，保存后下次双击
-<code>run-wallhaven.cmd</code> 就生效。文件里可以写注释（<code>//</code> 后面的内容会被忽略），
-示例文件里已经把每一行的意思写好了，照着改就行，<b>别删引号</b>。</p>
+<p>要改的都在 <b><code>config.json</code></b>（和 <code>run-*.cmd</code> 放在同一个文件夹）。
+<b>用记事本打开 → 改引号里的内容 → 保存</b>，下次双击 <code>run-wallhaven.cmd</code> 就生效。
+改的时候<b>别删引号</b>，也别落下逗号。</p>
+<p>想看每个字段是干什么的：打开同文件夹的 <b><code>config.example.json</code></b>，
+里面每一行都写了说明（<code>#</code> 开头的是注释行，程序不读）。两份对照着改最省事。</p>
+<p class="small">为什么 config.json 里没有注释：标准 JSON 格式本来就不允许注释，
+带 <code>#</code> 的文件用编辑器或在线校验工具打开会报错标红。真想留注释也有办法 ——
+把文件名改成 <code>config.jsonc</code>，程序照样读，编辑器（VS Code / IDEA）也不会标红。</p>
 
 <h3>关键词 query 怎么写</h3>
 <table>
@@ -168,9 +172,9 @@ HTML = f"""<!doctype html>
 <h2>五、想再抓一批新图</h2>
 <ol>
   <li>双击 <b><code>run-wallhaven.cmd</code></b>，窗口别关；跑完按任意键关掉。</li>
-  <li>想换关键词 / 张数：记事本打开 <code>wallhaven\config.example.json</code>，
-      复制一份改名 <code>config.json</code>，改 <code>"query"</code>（关键词）和
-      <code>"count"</code>（张数）两行。</li>
+  <li>想换关键词 / 张数：记事本打开 <code>config.json</code>，改 <code>"query"</code>（关键词）
+      和 <code>"count"</code>（张数）两行。不知道某个字段什么意思，就开旁边的
+      <code>config.example.json</code> 对照。</li>
   <li>提示「第一页就 0 张」= 这些图已经下过了。把 <code>config.json</code> 里的
       <code>"sorting"</code> 改成 <code>"random"</code> 再跑，每次都会补新的。</li>
 </ol>
@@ -238,9 +242,14 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
 
 ## 三、配置 config.json（关键词 / 代理 / 账号）
 
-配置都在 `config.example.json`（和 `run-*.cmd` 同一个文件夹）：
-**复制一份 → 改名 `config.json` → 记事本改**，保存后下次跑就生效。
-文件支持 `//` 注释，示例里每行都写了说明，照着改，别删引号。
+要改的都在 `config.json`（和 `run-*.cmd` 同一个文件夹）：**记事本打开 → 改引号里的内容 → 保存**，
+下次跑就生效。别删引号，也别落下逗号。
+
+想看每个字段什么意思：打开同文件夹的 `config.example.json`，里面每行都写了说明
+（`#` 开头是注释行，程序不读），两份对照着改。
+
+> 为什么 config.json 里没有注释：标准 JSON 不允许注释，带 `#` 的文件用编辑器或在线校验
+> 会报错标红。真想留注释：把文件名改成 `config.jsonc`，程序照样读，编辑器也不标红。
 
 **关键词 query**（空格 = 必须都满足，不是模糊搜索）：
 
@@ -278,7 +287,7 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
 ## 五、再抓一批新图
 
 1. 双击 **`run-wallhaven.cmd`**，窗口别关；跑完按任意键关掉。
-2. 换关键词 / 张数：复制 `config.example.json` 为 `config.json`，改 `query` 和 `count`。
+2. 换关键词 / 张数：记事本打开 `config.json`，改 `query` 和 `count`。
 3. 提示「第一页就 0 张」= 已经下过：把 `sorting` 改成 `"random"` 再跑。
 
 ## 六、常见问题

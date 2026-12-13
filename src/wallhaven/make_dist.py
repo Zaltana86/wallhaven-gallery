@@ -1,15 +1,21 @@
-"""打可分发包：把脚本、依赖清单、配置模板、一键脚本攒成一个 zip。
+"""打可分发包：把脚本、依赖清单、配置、一键脚本攒成一个 zip。
 
     python make_dist.py                # 轻量包（对方要自己装 Python 3.10+）
     python make_dist.py --portable     # 自带精简 Python 运行时，解压即用
     python make_dist.py --no-zip       # 只生成目录
 
+包里放两份配置：
+    config.json          生效文件，纯合法 JSON、没有注释（改它）
+    config.example.json  带 # 注释的参考版（看懂字段用）
+标准 JSON 不支持注释，带注释的文件丢给用户的编辑器会满屏红 —— 所以生效那份必须是干净的。
+
 刻意不打包的东西（这些是「我这台机器的状态」，不是程序）：
     apikey.txt / auth.json            登录凭据
-    .wallhaven_profile/               Chrome profile（~152 MB）
+    .wallhaven_profile/  .wall_app_profile/   Chrome profile（本机浏览器状态，几十~上百 MB）
     .downloaded.txt                   已下载清单
     *.log                             日志
     wallpaper/ pics/ _thumbs/          实际图片
+    config.json                       我自己的配置（含账号密码，一律从 example 现生成）
 """
 from __future__ import annotations
 
@@ -21,7 +27,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-VERSION = "0.4.7"
+VERSION = "0.4.8"
 NAME = "wallhaven-dl"
 
 # 脚本在 src/wallhaven/ 里，项目根是上两级；所有路径都相对它算，换机器不用改
@@ -30,6 +36,10 @@ SRC = ROOT / "src"
 DIST = ROOT / "dist"
 MANUAL_DIR = ROOT
 MANUALS = ("使用说明.pdf", "使用说明.md")
+
+# 打配置用的工具和运行时共用：把带 # 注释的模板转成纯合法 JSON
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common.jsonc import to_plain  # noqa: E402
 
 
 def _default_runtime() -> Path:
@@ -167,6 +177,11 @@ pause
 """
 
 
+def _lf(text: str) -> str:
+    """统一成 LF：源文件在 Windows 上可能是 CRLF，直接写进包会让换行混着。"""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def write(p: Path, text: str, crlf: bool = False, encoding: str = "utf-8") -> None:
     """写文本文件，默认 UTF-8，可选 CRLF。
 
@@ -180,8 +195,13 @@ def write(p: Path, text: str, crlf: bool = False, encoding: str = "utf-8") -> No
 
 
 def should_skip(p: Path) -> bool:
-    if any(part in SKIP_DIRS for part in p.parts):
-        return True
+    for part in p.parts:
+        if part in SKIP_DIRS:
+            return True
+        # 浏览器 profile（.wallhaven_profile / .wall_app_profile / .danobooru_profile …）
+        # 是「这台机器的浏览器状态」：几十上百 MB，还带着本机登录态，绝不进包。
+        if part.startswith(".") and part.endswith("_profile"):
+            return True
     if p.name in SKIP_FILES or p.suffix.lower() in SKIP_SUFFIXES:
         return True
     return False
@@ -291,10 +311,16 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
     #    danbooru 那套要代理、要另配 tag，小白用不上，不往包里塞。
     copy_tree(SRC / "wallhaven", out / "wallhaven", {".py", ".ps1"})
 
-    # 2) 配置模板：直接用仓库根目录那份（用户复制成 config.json 就能改）
-    #    放在包根目录（和 run-*.cmd 同层），一眼能看到
+    # 2) 配置：包里给两份，各管一件事
+    #      config.json          生效文件 —— 纯合法 JSON、零注释，用户拿记事本直接改；
+    #                           任何编辑器/校验器（VS Code、在线 JSON 校验）都不会标红。
+    #      config.example.json  参考文件 —— 带 # 注释的完整模板，想看懂每个字段就开这份。
+    #    两份都放包根（和 run-*.cmd 同层）。用户升级时只覆盖 wallhaven/ 和 cmd，
+    #    自己的 config.json 原样留着，配置不会丢。
     example = ROOT / "config.example.json"
-    write(out / "config.example.json", example.read_text(encoding="utf-8"))
+    example_text = example.read_text(encoding="utf-8-sig")
+    write(out / "config.json", to_plain(example_text))           # 合法 JSON，无注释
+    write(out / "config.example.json", _lf(example_text))        # 带注释的参考版
 
     scrub_credentials(out / "wallhaven" / "wallhaven_login.py")
 

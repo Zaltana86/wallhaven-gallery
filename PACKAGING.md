@@ -11,6 +11,9 @@
   passes / retries / sleep_request`。
 - 两份 JSON 都按 `utf-8-sig` 读 —— Windows 记事本和 `Set-Content` 默认带 BOM，不兼容就白给。
 - 打包脚本 `<项目根>\src\wallhaven\make_dist.py`，产物在 `dist/wallhaven-dl-<ver>.zip`。
+- **配置在包里是两份**（v0.4.8 起）：`config.json` 是纯合法 JSON、零注释（`make_dist.py`
+  用 `common/jsonc.py` 的 `to_plain()` 从模板现生成，不用仓库根那份含账号密码的），
+  `config.example.json` 是带 `#` 注释的参考版。理由见下面「配置为什么不能带注释」。
 
 ---
 
@@ -22,7 +25,8 @@
 wallhaven-dl-0.3.1-portable/
   python/                精简 CPython 3.10.22 + 预装好的 4 个依赖（42 MB）
   wallhaven/  danbooru/  代码
-  wallhaven/config.example.json  danbooru/config.example.json
+  config.json            生效配置：纯 JSON、无注释（用户改这个）
+  config.example.json    带 # 注释的参考版（看懂字段用）
   run-wallhaven.cmd  run-danbooru.cmd  run-index.cmd  run-login.cmd
   使用说明.pdf           ← 给用户看的正文（8 页，带截图）
   使用说明.md            ← 同内容纯文字版（记事本/浏览器可读）
@@ -93,8 +97,30 @@ wallhaven-dl-0.3.1/
 - 适合：会解压、会双击 bat 的人（大多数非程序员够用）。
 
 **不打包的东西**（脚本里已按名字/后缀排除）：`apikey.txt`、`auth.json`、`.wallhaven_profile/`
-（约 152 MB Chrome profile）、`.downloaded.txt`、`*.log`、`wallpaper/`、`pics/`、`_thumbs/`。
+（约 152 MB Chrome profile）、`.downloaded.txt`、`*.log`、`wallpaper/`、`pics/`、`_thumbs/`，
+以及**仓库根那份 `config.json`**（含本机账号密码，包里的 config.json 一律从模板现生成）。
 发出去之前值得再 `Select-String -Path dist\** -Pattern "<你的用户名>|<你的邮箱>"` 扫一遍作者痕迹。
+
+## 配置为什么不能带注释（v0.4.8 的改动）
+
+JSON 规范（RFC 8259）没有注释语法，`json.loads` 读带 `#` 的文件直接抛：
+
+```
+JSONDecodeError: Expecting property name enclosed in double quotes: line 2 column 3 (char 4)
+```
+
+报错里不提“注释”，用户只会以为文件坏了。而 VS Code / IntelliJ / 各种在线校验器都按规范校验，
+带 `#` 的 `config.json` 一打开就是满屏红波浪线。所以：
+
+| 文件 | 内容 | 谁读 |
+|---|---|---|
+| `config.json` | 纯合法 JSON，零注释 | 程序读它，用户改它 |
+| `config.example.json` | 带 `#` 注释，逐字段说明 | 用户看它 |
+| `config.jsonc` | 可选，用户自己改名用的 | 程序也认（排在 .json 之后），编辑器当 JSONC |
+
+读取侧仍然宽容：`common/jsonc.py` 的先剥注释再 `json.loads`，所以老用户手上那份带注释的
+config.json 不用改；打包侧用同一个模块的 `to_plain()` 反向生成干净版本，两边同一套扫描逻辑
+（字符串里的 `#` / `//` 都不会被误伤）。
 
 ## 方案 B：PyInstaller 单目录 exe
 

@@ -160,10 +160,15 @@ def build_entries(images, root: Path):
     return tree, entries
 
 
-def build_menu_nodes(tree):
-    """把树转成前端用的嵌套结构；只有一个分类时省掉分类这一层。
+def build_menu_nodes(tree, keep_category: bool = True):
+    """把树转成前端用的嵌套结构。
 
     层级：分类 -> 分级（可选）-> 比例 -> 分辨率。
+    分类这一层默认**始终保留**，哪怕只有一个分类 —— 刚下完第一批图的机器上只有
+    「anime_girl」一个分类，省掉它会让下拉框看起来少了第一档；等用户下第二批换了个
+    关键词，菜单突然多一层，界面会跳变。只有 `--each` 生成的单分类页面才省
+    （那种页面本来就是某个分类自己的 wall.html，再套一层自己没意义）。
+
     value 编码靠「段数」区分有没有分级层：
         C|cat                     分类
         P|cat|purity              分级
@@ -187,7 +192,9 @@ def build_menu_nodes(tree):
         else:
             cats.append({"l": cat_label(cat), "v": f"C|{cat}", "n": node["count"],
                          "kids": _ratio_nodes(cat, node["ratios"])})
-    return cats[0]["kids"] if len(cats) == 1 else cats
+    if not keep_category and len(cats) == 1:
+        return cats[0]["kids"]
+    return cats
 
 
 def _ratio_nodes(cat, ratios, prefix: str = ""):
@@ -1491,14 +1498,26 @@ PAGE = Template("""<!doctype html><html lang="zh"><meta charset="utf-8">
 </script></html>""")
 
 
-def render_page(entries, tree, title: str, base_dir: Path) -> str:
+def _rel(target: Path, base: Path) -> str:
+    """相对 base 的路径（正斜杠）。跨盘符时退回绝对路径。
+
+    os.path.relpath 在 Windows 上遇到不同盘会直接 ValueError，`-o` 指到别的盘就崩；
+    绝对路径在 file:// 页面和 wall_serve 里都能正常加载。
+    """
+    try:
+        return os.path.relpath(target, base).replace("\\", "/")
+    except ValueError:
+        return Path(target).resolve().as_posix()
+
+
+def render_page(entries, tree, title: str, base_dir: Path, keep_category: bool = True) -> str:
     cards = []
     for path, collection, cat, ratio, res, width, height, purity in entries:
         rel_from_coll = path.relative_to(collection).as_posix()
         thumb = collection / "_thumbs" / W.thumb_name_for(rel_from_coll)
         target = thumb if thumb.exists() else path
-        thumb_ref = os.path.relpath(target, base_dir).replace("\\", "/")
-        href = os.path.relpath(path, base_dir).replace("\\", "/")
+        thumb_ref = _rel(target, base_dir)
+        href = _rel(path, base_dir)
         size_mb = path.stat().st_size / 1024 / 1024
         dims = f"{width}x{height}" if width else "未知"
         cap = f"{dims} · {size_mb:.1f} MB<br>{ratio} / {res}"
@@ -1512,7 +1531,7 @@ def render_page(entries, tree, title: str, base_dir: Path) -> str:
             f"<figcaption>{cap}</figcaption></figure>"
         )
 
-    data = {"total": len(cards), "nodes": build_menu_nodes(tree)}
+    data = {"total": len(cards), "nodes": build_menu_nodes(tree, keep_category)}
     return PAGE.safe_substitute(
         title=title,
         total=len(cards),
@@ -1521,9 +1540,18 @@ def render_page(entries, tree, title: str, base_dir: Path) -> str:
     )
 
 
-def build_index(root: Path, out: Path = None) -> dict:
+def build_index(root: Path, out: Path = None, per_category: bool = False) -> dict:
+    """生成索引页。
+
+    per_category=True 是 `--each` 用的：root 本身就是某个分类目录，页面里只有它自己，
+    菜单省掉「分类」这一层；正常汇总页永远保留分类层（哪怕只有一个分类）。
+    """
     root = Path(root).expanduser().resolve()
-    out_file = Path(out) if out else W.CONFIG.index_out
+    # 不传 out 时写到 root 自己目录下 —— 命令行 `build_index.py 某个目录` 只影响那个目录，
+    # 不会把主索引（Config.index_out）覆盖掉。不带参数时 root 就是 index_root，
+    # 结果仍是 index_root/wall.html，和原来完全一致。
+    out_file = Path(out) if out else (root / "wall.html")
+    keep_category = not per_category
 
     images, groups = collect(root)
 
@@ -1532,7 +1560,8 @@ def build_index(root: Path, out: Path = None) -> dict:
     if not images:
         title = out_file.parent.name if out_file.parent != root else root.name
         out_file.parent.mkdir(parents=True, exist_ok=True)
-        out_file.write_text(render_page([], {}, title, out_file.parent), encoding="utf-8")
+        out_file.write_text(render_page([], {}, title, out_file.parent, keep_category),
+                            encoding="utf-8")
         return {"images": 0, "categories": 0, "ratios": 0, "resolutions": 0,
                 "thumbs": {}, "output": out_file}
 
@@ -1546,7 +1575,8 @@ def build_index(root: Path, out: Path = None) -> dict:
     tree, entries = build_entries(images, root)
     title = out_file.parent.name if out_file.parent != root else root.name
     out_file.parent.mkdir(parents=True, exist_ok=True)
-    out_file.write_text(render_page(entries, tree, title, out_file.parent), encoding="utf-8")
+    out_file.write_text(render_page(entries, tree, title, out_file.parent, keep_category),
+                        encoding="utf-8")
 
     # 统计：树可能是「分类→分级→比例→分辨率」，也可能是老结构，两种都走一遍
     def ratio_tables():
@@ -1570,12 +1600,15 @@ def build_index(root: Path, out: Path = None) -> dict:
 
 
 def build_each(root: Path) -> list:
-    """root 下每个分类目录各生成一份 wall.html（只含本目录的图）。"""
+    """root 下每个分类目录各生成一份 wall.html（只含本目录的图）。
+
+    per_category=True：页面里就它一个分类，菜单省掉「分类」这一层。
+    """
     root = Path(root).expanduser().resolve()
     _, groups = collect(root)
     results = []
     for collection in sorted(groups):
-        stats = build_index(collection, collection / "wall.html")
+        stats = build_index(collection, collection / "wall.html", per_category=True)
         if stats["output"]:
             results.append(stats)
     return results
@@ -1586,7 +1619,7 @@ def main():
     ap.add_argument("root", nargs="?", default=None,
                     help="要汇总的根目录，默认 W.CONFIG.index_root")
     ap.add_argument("-o", "--out", default=None,
-                    help="输出 html，默认 W.CONFIG.index_out")
+                    help="输出 html，默认写到 root 目录下的 wall.html")
     ap.add_argument("--each", action="store_true",
                     help="root 下每个分类目录各生成一份 wall.html")
     args = ap.parse_args()

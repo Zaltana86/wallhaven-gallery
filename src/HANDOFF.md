@@ -488,7 +488,15 @@ value 编码成 `C|分类` / `R|分类|比例` / `S|分类|比例|分辨率`，J
 - 输出 `wallhaven/wallpaper/wall.html`（`Config.index_out`）。
 - `--each` 会为扫描根下每个分类目录各生成一份 `wall.html`（只含本目录的图）。
   danbooru 那三份就是这么来的：`build_index.py "src\danbooru\pics" --each`。
-- **单分类页面会自动省掉分类层**，树直接从「比例」开始（少一层更紧凑）。
+- **分类层只有 `--each` 页面才省**（`build_index(..., per_category=True)`）：那种页面本身
+  就是某个分类的 `wall.html`，再套一层自己没意义。**正常汇总页永远保留分类层，哪怕只有
+  一个分类** —— v0.4.8 以前是「只有一个分类就省掉」，结果刚下完第一批图的机器上（只有
+  `anime_girl` 一个分类）下拉框直接少了第一档，等用户换个关键词下第二批，菜单突然多一层，
+  界面跳变。发布版和开发版表现不一致就是这么来的。
+- `build_index(root)` 不传 `out` 时**写到 `root/wall.html`**（以前一律写 `Config.index_out`，
+  `build_index.py 某个目录` 会把主索引覆盖掉）。不带参数时 root 就是 `index_root`，行为不变。
+- 页面里的路径用 `_rel()` 算，**跨盘符退回绝对路径**：`os.path.relpath` 在 Windows 上
+  遇到不同盘直接 `ValueError`，`-o D:\x.html` 之类会崩。
 - 布局用 **CSS 多列瀑布流**（`columns:240px`），不是 grid：比例差得远的图混在一起时，
   grid 会被同一行最高的卡片撑出行高、在矮图下面留一大块空白；瀑布流按卡片自身高度堆叠，
   窗口宽度变化时列数自己重排。改这段 CSS 别退回 grid。
@@ -567,12 +575,22 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
 
 方案与取舍见 **[PACKAGING.md](../../../PACKAGING.md)**（项目根目录）。已经落地的部分：
 
-- **配置能外置，而且支持注释**：`config.json` 两处都认，**包根目录（和 run-*.cmd 同层）优先**，
-  其次 `wallhaven/config.json`（`config_paths()`）。文件按 `utf-8-sig` 读，先过
-  `strip_json_comments()` 再 `json.loads` —— 所以能写 `//` 行注释和 `/* */` 块注释，
-  字符串里的 `//`（比如 `"http://127.0.0.1:7890"`）不会被误删。示例文件
-  `config.example.json` 放在**包根目录**，43 行注释把 query 语法、purity/categories 编码、
-  proxy 三种填法、账号字段都写清了。
+- **配置能外置，而且读的时候能吃注释**：`config.json` 四处都认，**包根目录（和 run-*.cmd 同层）优先**，
+  其次 `wallhaven/config.json`，再其次 `config.jsonc`（同名不同后缀，见 `config_paths()`）。
+  文件按 `utf-8-sig` 读，先过 `strip_json_comments()` 再 `json.loads` —— 所以能写 `#` 行注释
+  （`//` 和 `/* */` 也还认，老配置不用改），字符串里的 `//`（比如 `"http://127.0.0.1:7890"`）
+  和 `#`（比如 `"#66ccff"`）不会被误删。剥离实现在 **`wallhaven/common/jsonc.py`**
+  （`wallpaper.py` 只留一个转出的同名函数给登录脚本用）。
+- **包里发的是两份配置（v0.4.8 起）**：
+  - `config.json` —— **纯合法 JSON、零注释**，用户拿记事本直接改。标准 JSON（RFC 8259）不允许注释，
+    带 `#` 的文件丢给 VS Code / IDEA / 在线校验器会满屏红，报错还是
+    `JSONDecodeError: Expecting property name enclosed in double quotes`（不提“注释”两个字，
+    用户只会以为文件坏了）。所以**发给别人的那份必须是干净的**：`make_dist.py` 用
+    `common.jsonc.to_plain()` 从模板现生成，**绝不用仓库根那份 config.json**（含账号密码）。
+  - `config.example.json` —— 带 `#` 注释的参考版，看懂字段用。49 行注释把 query 语法、
+    purity/categories 编码、proxy 三种填法、账号字段都写清了。
+  - 想留注释又不想编辑器标红：命名成 `config.jsonc`，`config_paths()` 认，VS Code / IDEA 当 JSONC。
+  - 升级覆盖时用户只要不动 `config.json`，自己的配置就不会丢（说明书里写了）。
   `wallpaper.py` 里是 `load_user_config()`，改 `out_root` 时 `index_root` / `index_out`
   自动跟随（相对路径按 config.json 所在目录解析，所以包根的 `"out_root": "wallpaper"`
   会落到 `<包>/wallpaper`）。
@@ -580,8 +598,8 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
   读同一个文件，填了就不用在浏览器里手输；`load_user_config()` 对这三个键不报警。
   登录脚本还会读 `proxy`，显式地址会通过 `CDP(proxy=...)` 传给 Chrome（`--proxy-server`）。
 - **打包脚本**：`<项目根>\src\wallhaven\make_dist.py`
-  - `--portable` → `dist/wallhaven-dl-0.4.7-portable.zip`（**内置精简 CPython 3.10**，对方不用装 Python）
-  - 不带参数 → `dist/wallhaven-dl-0.4.7.zip`（0.5 MB，对方要自己装 Python）
+  - `--portable` → `dist/wallhaven-dl-0.4.8-portable.zip`（**内置精简 CPython 3.10**，对方不用装 Python）
+  - 不带参数 → `dist/wallhaven-dl-0.4.8.zip`（0.5 MB，对方要自己装 Python）
   - **包里只有 3 个 .cmd**：`run-login.cmd`（登录取 token）、`run-serve.cmd`（看图/设壁纸/收藏）、
     `run-wallhaven.cmd`（下载）。轻量版另加 `setup.cmd` 装依赖。
     `run-index.cmd` 已删（下载结尾会自动重建索引，用户不用点）、`run-purity.cmd` 删、
