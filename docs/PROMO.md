@@ -27,15 +27,24 @@ About 在**仓库首页**：
 
 ### Description
 
-现在这句是中文、且有拼写错误（`wallheavn`），国际搜索里等于隐身。换成：
+现在这句有拼写错误（`wallheavn` 少了个字母），而且只提了「爬虫」，没提真正的卖点
+（自动归档 + 本地图库）。换成：
 
 ```
-Wallhaven bulk downloader + local gallery. Auto-sorts by purity / aspect ratio / resolution,
-then gives you a filterable gallery with lightbox, favorites and Windows slideshow.
-Windows x64, no Python install needed.
+wallhaven 壁纸批量下载 + 本地图库：按分级/比例/分辨率自动归档，自带筛选菜单、全屏灯箱、
+收藏夹和 Windows 幻灯片轮放。解压即用，不用装 Python。
 ```
 
-中文说明留在 README 里就行，这里只放一行英文。
+**保留 `wallhaven` 这个英文词**——GitHub 搜索按 description 匹配，中文描述里夹着这个
+关键词照样能被 `wallhaven` 搜到。
+
+想兼顾国际用户的话，可以在末尾补一句英文（GitHub 不限制长度，但仓库名下面只显示
+一行多一点）：
+
+```
+wallhaven 壁纸批量下载 + 本地图库：按分级/比例/分辨率自动归档，自带筛选菜单、全屏灯箱、
+收藏夹和 Windows 幻灯片轮放。解压即用，不用装 Python。 Bilingual UI; manual in EN + 中文.
+```
 
 ### Topics（同一处，空格分隔）
 
