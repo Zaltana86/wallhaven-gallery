@@ -194,6 +194,14 @@ class Config:
     #   random    每次都不一样，适合囤货
     sorting: str = "toplist"
 
+    # 榜单时间范围（Wallhaven 的 topRange 参数），只对 toplist / favorites / views 生效。
+    # 站点自己的默认是 **1 个月**——所以 toplist 往往只有一百多张、六页就翻到底，
+    # 不是程序算错页数，而是榜单本身就这么短。
+    #   1d / 3d / 1w / 1M / 3M / 6M / 1y
+    # 默认 "1y"：同一组关键词从 143 张变成 1700+ 张，能真正翻到 empty_limit 那么多页。
+    # 只看最近一个月的高分图就填 "1M"（这是站点默认行为）。
+    top_range: str = "1y"
+
     # ---------- 抓取量 ----------
     # 目标张数。脚本一直翻页直到凑够或没有下一页。
     count: int = 400
@@ -323,6 +331,11 @@ class Config:
             raise ValueError(f"empty_limit 必须是整数（连续几页全下过就换策略），当前 {self.empty_limit!r}")
         if self.empty_limit < 1:
             raise ValueError(f"empty_limit 至少是 1，当前 {self.empty_limit}")
+        if self.top_range and self.top_range not in ("1d", "3d", "1w", "1M", "3M", "6M", "1y"):
+            raise ValueError(
+                f"top_range 只能是 1d / 3d / 1w / 1M / 3M / 6M / 1y（或空字符串表示不传），"
+                f"当前 {self.top_range!r}"
+            )
         if self.sleep < 0.3:
             raise ValueError(f"sleep={self.sleep} 太激进，wallhaven 限速约 45 次/分钟")
         for name, value in (("categories", self.categories), ("purity", self.purity)):
@@ -902,6 +915,9 @@ def fetch_wallhaven(session, cfg, page, skip=None):
     skip = skip or set()
     params = {"sorting": cfg.sorting, "page": page,
               "categories": cfg.categories, "purity": cfg.purity}
+    # 榜单类排序才认 topRange；不传就是站点默认的 1 个月（toplist 常常只有六页）
+    if cfg.top_range and cfg.sorting in ("toplist", "favorites", "views"):
+        params["topRange"] = cfg.top_range
     q = effective_query(cfg)
     if q:
         params["q"] = q
@@ -1208,7 +1224,9 @@ def _run_one(cfg: Config) -> None:
     log.info("分级   : %s%s", cfg.purity, "  (已带 API Key)" if api_key else "  (匿名)")
     log.info("分辨率 : %s 起   比例: %s   颜色: %s",
              cfg.atleast or "不限", cfg.ratios or "不限", cfg.colors or "不限")
-    log.info("排序   : %s   目标: %d 张   空页阈值: %d 页%s", cfg.sorting, cfg.count, EMPTY_LIMIT,
+    log.info("排序   : %s%s   目标: %d 张   空页阈值: %d 页%s", cfg.sorting,
+             f"（topRange={cfg.top_range}）" if cfg.top_range and cfg.sorting in ("toplist", "favorites", "views") else "",
+             cfg.count, EMPTY_LIMIT,
              "" if cfg.random_fallback else "（不自动切 random）")
     log.info("代理   : %s", proxy or "(直连)")
     log.info("输出   : %s", folder)
@@ -1313,8 +1331,10 @@ def _run_one(cfg: Config) -> None:
                             break
                         log.warning("%s 排序翻到底了（这条查询只有 %d 页，全是下过的），切到 random 再试",
                                     cfg.sorting, page)
-                        log.warning("  （页数是服务端算的：关键词越窄、atleast/ratios 筛得越狠，页数越少；"
-                                    "想要长榜单就放宽筛选）")
+                        log.warning("  （页数是服务端算的：榜单默认只看最近 1 个月，关键词越窄、"
+                                    "atleast/ratios 筛得越狠，页数越少）")
+                        log.warning("  想让榜单变长：把 config.json 的 top_range 设成 \"1y\"（含 3M / 6M），"
+                                    "或放宽 atleast / ratios")
                         cfg.sorting = "random"
                         switched_random = True
                         page = 1

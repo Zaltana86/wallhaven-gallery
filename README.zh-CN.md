@@ -86,6 +86,7 @@ config.json 不用改，照样跑。
 | `atleast` | 最低分辨率，`""` 不限 |
 | `ratios` | `"16x9"` 等；`""` 不限 |
 | `sorting` | `toplist` / `favorites` / `views` / `date_added` / `random`（想每次都有新图用 `random`） |
+| `top_range` | 榜单时间范围：`1d` / `3d` / `1w` / `1M` / `3M` / `6M` / `1y`。站点默认只看一个月（toplist 约 6 页就到底），这里默认 `1y` |
 | `empty_limit` | 连续几页「全是下过的」就自动切 `random`，默认 `15`；库大了往上调 |
 | `random_fallback` | `true`（默认）固定榜单翻到底或超 `empty_limit` 时自动切 `random`；`false` 只提示然后停 |
 | `proxy` | `"auto"` / `"http://127.0.0.1:7890"` / `""` |

@@ -52,6 +52,12 @@
   #   "random"     随机 —— toplist 下腻了想换新图就改成这个，每次都不重样
   "sorting": "toplist",
 
+  # 榜单时间范围（Wallhaven 的 topRange），只对 toplist / favorites / views 生效：
+  #   1d / 3d / 1w / 1M / 3M / 6M / 1y
+  # 站点默认是 1M（最近一个月）——所以 toplist 经常只有一百多张、六页就到底，
+  # 不是程序算错页数，而是榜单本身就这么短。默认给 1y：同样关键词能翻到几十页。
+  "top_range": "1y",
+
   # 连续多少页「整页都是已下载的」就换策略，默认 15。
   #   * 固定榜单（toplist / favorites / views）翻到这个页数还全是旧图，说明这条查询的
   #     前几页早就下完了，再翻也不会变 → 自动切到 random 从头再翻；
