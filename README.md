@@ -1,13 +1,13 @@
 # wallhaven spider + local gallery
 
-![GitHub stars](https://img.shields.io/github/stars/Zaltana86/wallheaven-spider?style=flat-square)
+![GitHub stars](https://img.shields.io/github/stars/Zaltana86/wallhaven-spider?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-6c757d?style=flat-square)
 ![Deps](https://img.shields.io/badge/runtime%20deps-4-2ea44f?style=flat-square)
 
 English · [中文说明](README.zh-CN.md)
 
-**[Download the latest release →](https://github.com/Zaltana86/wallheaven-spider/releases/latest)**
+**[Download the latest release →](https://github.com/Zaltana86/wallhaven-spider/releases/latest)**
 — Windows x64, unzip, double-click `run-wallhaven.cmd`. No Python, no dependencies, no setup.
 
 ![demo](docs/demo.gif)
