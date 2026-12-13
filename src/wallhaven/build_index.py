@@ -437,13 +437,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   .lvlnav .lvl:disabled{opacity:.82;color:#c6d4e2;background:#2a3746;border-color:#4b6076;
     text-shadow:none;box-shadow:none;cursor:default}
   /* 面包屑现在是 .bar 的直接子项（在下拉框前面），渲染宽度不够时自己缩 */
-  .crumb{font-size:14px;color:#c8d1dc;white-space:nowrap;overflow:hidden;
-         text-overflow:ellipsis;max-width:34vw;min-width:0;flex:0 1 auto;
-         padding:0 2px}
-  .crumb b{color:#fff;font-weight:600}
   /* 面包屑之间的 › 分隔符：放大、提亮 */
-  .crumb i{color:#a9d0f5;font-style:normal;font-size:21px;font-weight:700;
-           line-height:1;margin:0 8px;text-shadow:0 0 8px rgba(130,190,255,.6)}
 
  /* ---- 语言：两套文案都写在 HTML 里，靠 html[lang] 只显示其中一套 ----
     不用 JS 替换文本，页面首帧就是对的，也不会因为脚本报错导致界面缺字。 */
@@ -457,11 +451,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   <div class="pick" id="pick">
     <button id="pickBtn" type="button">All ($total)</button>
     <div id="menus"></div>
-  </div>
-  <span class="crumb" id="crumb"></span>
-  <div class="lvlnav">
-    <button class="lvl" id="lvlBack" type="button" data-t="clearSel">✕</button>
-    <button class="lvl" id="lvlFwd" type="button" style="display:none"></button>
   </div>
   <span class="hint" id="stat"></span>
   <button class="tbtn" id="favBtn" type="button" data-t="favorites"><span class="en">♥ Favorites</span><span class="zh">♥ 收藏夹</span>
@@ -531,7 +520,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       selN: 'Selected {0}',
       expand: 'Expand',
       collapse: 'Collapse',
-      clearSel: 'Clear selection',
       secApplied: 'Interval set to {0}s — Windows slideshow updated',
       secRecorded: 'Saved {0}s — applies the next time the slideshow starts',
       secFail: 'Could not change the interval: ',
@@ -588,7 +576,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       selN: '已选 {0} 项',
       expand: '展开',
       collapse: '收起',
-      clearSel: '清空选择',
       secApplied: '轮放周期已改成 {0} 秒，Windows 已同步',
       secRecorded: '已记下 {0} 秒，下次开始轮放时生效',
       secFail: '改周期失败：',
@@ -676,9 +663,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   var path = [];
   var SELECTED = [];  // 勾选的层级 v 值；空数组 = 全部
   var open = false;
-  var crumb = document.getElementById('crumb');
-  var lvlBack = document.getElementById('lvlBack');
-  var lvlFwd = document.getElementById('lvlFwd');
 
   function isSel(v) { return SELECTED.indexOf(v) >= 0; }
 
@@ -727,8 +711,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       return true;
     });
   }
-
-  function clearSel() { SELECTED = []; syncSel(); }
 
   function syncSel() {
     apply();
@@ -845,27 +827,38 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     });
   }
 
-  // 面包屑：没勾选时显示「全部」，勾了就把名字连起来（超过 3 个折叠成 +N）
+  // 一个勾选项的路径文字：分类 › 分级 › 比例。
+  // **分辨率不进路径** —— 1080p / 4K 这些是叶子，写进按钮会把文字撑得很长，
+  // 而且筛的时候看比例就够了。
+  function pathLabel(v) {
+    var q = parseSel(v);
+    if (!q) return '';
+    var parts = [];
+    if (q.cat) parts.push(dispLabel(q.cat));
+    if (q.purity) parts.push(dispLabel(q.purity));
+    if (q.ratio) parts.push(dispLabel(q.ratio));
+    return parts.join(' \u203a ');
+  }
+
+  // 顶栏只有这一个按钮：文字 = 选中的路径 + （已选 N 项）。
+  // 没勾选时显示「全部 (总数)」。
   function renderNav() {
     var picked = compactSel();
     if (!picked.length) {
-      crumb.innerHTML = '<b>' + T('all') + '</b>';
-    } else {
-      var parts = picked.map(function (v) {
-        var it = findNode(v);
-        return '<b>' + esc(it ? dispLabel(it.l) : v) + '</b>';
-      });
-      crumb.innerHTML = parts.slice(0, 3).join('<i>·</i>') +
-        (picked.length > 3 ? '<i>+' + (picked.length - 3) + '</i>' : '');
+      btn.textContent = T('all') + ' (' + DATA.total + ')';
+      return;
     }
-    if (lvlBack) lvlBack.disabled = SELECTED.length === 0;
+    var names = [];
+    picked.forEach(function (v) {
+      var s = pathLabel(v);
+      if (s && names.indexOf(s) < 0) names.push(s);
+    });
+    var head = names.slice(0, 2).join('  \u00b7  ');
+    if (names.length > 2) head += '  +' + (names.length - 2);
+    btn.textContent = head + '  (' + T('selN', [picked.length]) + ')';
   }
 
-  function setBtn() {
-    var n = compactSel().length;
-    btn.textContent = n ? T('selN', [n]) : T('all') + ' (' + DATA.total + ')';
-    renderNav();
-  }
+  function setBtn() { renderNav(); }
 
   // ---- 语言：切换 <html lang> ----
   // 静态文案是 HTML 里并排的两份 .en / .zh，靠 CSS 的 html[lang] 决定显示哪一份；
@@ -957,7 +950,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       if (ok) shown++;
     });
     stat.textContent = T('showing', [shown, figures.length]);
-    if (SELECTED.length) btn.textContent = T('selN', [compactSel().length]) + ' (' + shown + ')';
   }
 
   // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
@@ -1125,14 +1117,6 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     push();
   }
 
-  // 多选之后没有「上一层/下一层」的概念了：◀ 改成清空勾选，▶ 用不上（HTML 里已隐藏）
-  if (lvlBack) {
-    lvlBack.addEventListener('click', function (e) {
-      e.stopPropagation();
-      closeAll();
-      clearSel();
-    });
-  }
 
   // ---- 看大图：点缩略图开灯箱，←/→ 翻页，按钮只在悬停时出现 ----
   var lb = document.getElementById('lb');
