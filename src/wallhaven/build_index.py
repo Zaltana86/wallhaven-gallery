@@ -395,9 +395,12 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  #fav button:hover{background:#3a3a3a;color:#fff}
  #fav button.primary{background:#2b6cb0;border-color:#3b82c4;color:#fff}
  #fav button.primary:hover{background:#3b82c4}
- /* 运行中：和顶栏那个按钮一模一样，红色渐变 —— 两处「停止轮放」看着是同一个控件 */
- #fav button.running{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
- #fav button.running:hover{background:linear-gradient(#6d2c3c,#52242f)}
+ /* 警告色：停止轮放（运行中）和清空收藏夹共用一个红色渐变，
+    和顶栏 .tbtn.running 完全一致 —— 「这两下都会改变现状，想清楚再点」 */
+ #fav button.running,
+ #fav button.danger{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
+ #fav button.running:hover,
+ #fav button.danger:hover{background:linear-gradient(#6d2c3c,#52242f)}
  /* 「每 X 秒」：胶囊里放一个大号蓝色数字，一眼看到当前周期 */
  #fav .sec{display:flex;align-items:center;gap:2px;color:#8b919b;font-size:12px;
    padding:3px 11px;border:1px solid #2a3038;border-radius:999px;background:#161a20}
@@ -506,7 +509,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     <b><span class="en">Favorites</span><span class="zh">收藏夹</span></b><span id="favTip" class="grow"><span class="en">（Click ♡ on a thumbnail to add it. These images are what the slideshow plays. Click one for full screen, × cancels the favorite）</span><span class="zh">（图片右上角点 ♡ 收藏；这几张就是轮放的图。点图 = 整屏看大图，右上角 × = 取消收藏）</span></span>
     <label class="sec"><span class="en">every</span><span class="zh">每</span> <input id="favSec" type="number" min="1" max="86400" step="1" value="5"> <span class="en">s</span><span class="zh">秒</span></label>
     <button class="primary" id="favPlay" type="button"><span class="en">▶ Slideshow</span><span class="zh">▶ 轮放收藏夹</span></button>
-    <button id="favClear" type="button"><span class="en">Clear</span><span class="zh">清空</span></button>
+    <button class="danger" id="favClear" type="button"><span class="en">Clear</span><span class="zh">清空</span></button>
     <button id="favClose" type="button"><span class="en">Close</span><span class="zh">关闭</span></button>
   </div>
   <div class="grid2" id="favGrid"></div>
