@@ -30,7 +30,23 @@ import sys
 import zipfile
 from pathlib import Path
 
-VERSION = "0.4.8"
+def read_version() -> str:
+    """版本号只在 tools/version.txt 里写一次，打包脚本和说明书脚本都读它。
+
+    以前 VERSION 和 build_manual.py 的 VER 是两处硬编码，改包版本时漏一处就会
+    出现「zip 叫 0.4.9、说明书封面写 0.4.8」这种不一致。
+    """
+    f = Path(__file__).with_name("version.txt")
+    try:
+        v = f.read_text(encoding="utf-8-sig").strip()
+    except OSError as exc:
+        raise SystemExit("读不到版本号：%s\n  %s" % (f, exc))
+    if not v:
+        raise SystemExit("%s 是空的，里面写一行版本号，例如 0.4.8" % f)
+    return v
+
+
+VERSION = read_version()
 NAME = "wallhaven-dl"
 
 # 脚本在 tools/ 里，项目根是上一级；所有路径都相对它算，换机器不用改

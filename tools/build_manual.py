@@ -24,7 +24,21 @@ from PIL import Image
 
 # 脚本在 tools/，产物写到项目根目录
 WS = Path(__file__).resolve().parents[1]
-VER = "0.4.8"
+
+
+def read_version() -> str:
+    """版本号只在 tools/version.txt 里写一次（build_dist.py 读的是同一个文件）。"""
+    f = Path(__file__).with_name("version.txt")
+    try:
+        v = f.read_text(encoding="utf-8-sig").strip()
+    except OSError as exc:
+        raise SystemExit("读不到版本号：%s\n  %s" % (f, exc))
+    if not v:
+        raise SystemExit("%s 是空的，里面写一行版本号，例如 0.4.8" % f)
+    return v
+
+
+VER = read_version()
 
 CSS = """
   @page { size: A4; margin: 16mm 15mm; }

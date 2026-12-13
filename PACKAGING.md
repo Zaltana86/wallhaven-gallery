@@ -38,7 +38,7 @@ wallhaven-dl-0.3.1-portable/
 说明书由 `<项目根>\tools\build_manual.py` 生成**中英两份**：各一份 HTML（内嵌缩放后的截图），
 再用 Chrome / Edge 的 `--print-to-pdf` 各打一份 A4 PDF，同时写出等价的 Markdown。
 **`build_dist.py` 会自动调用它**，所以打包一条命令就出全套，不用先手动跑一遍；
-生成完把四份文件（2 pdf + 2 md）拷进包里（顺带 `VERSION` 与说明书里的版本号要一致）。
+生成完把四份文件（2 pdf + 2 md）拷进包里。版本号只有一个来源：`tools/version.txt`。
 
 做法：拿 **python-build-standalone**（uv 管理的那种 CPython）当运行时塞进包里，不是一个 venv：
 
@@ -233,7 +233,9 @@ Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-
 `Manual-EN.pdf` / `Manual-EN.md` / `Manual-ZH.pdf` / `Manual-ZH.md`。
 找不到浏览器时只跳过 PDF、不中断打包，md 照常可用。
 
-- 版本号两处要一起改：`build_manual.py` 的 `VER`、`build_dist.py` 的 `VERSION`。
+- **版本号只在 `tools/version.txt` 里写一次**：`build_dist.py` 的 `VERSION` 和
+  `build_manual.py` 的 `VER` 都读它，改完重新打包，zip 名字和说明书封面自动同步。
+  以前是两处硬编码，漏一处就出「zip 叫 0.4.9、封面写 0.4.8」。
 - 截图来自工作目录的 `menu_ok.png`（筛选菜单）与 `lightbox.png`（看大图），按 1000px 宽转 JPEG
   再 base64 内嵌，所以 PDF 离线可看，约 700 KB。
 - **中文文件名的坑**：zip 里是 UTF-8 名字，Win10 自带解压 / 7-Zip / Bandizip / WinRAR 都正常；

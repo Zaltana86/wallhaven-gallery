@@ -614,8 +614,9 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
   / `.downloaded.txt` / `*.log` / 图片。**构建脚本不用再手写了**：它们已经在 `tools/`，
   `copy_tree(SRC/"wallhaven")` 天然复制不到，`SKIP_FILES` 里原来那两行黑名单已删。
 - **说明书**：`<项目根>\tools\build_manual.py` 生成 `使用说明.pdf`（A4 **3 页**）
-  与 `使用说明.md`，`build_dist.py` 把两份拷进包根目录。版本号在
-  `build_manual.py:VER` 与 `build_dist.py:VERSION` 两处，改包版本时一起改。
+  与 `Manual-ZH.md`，`build_dist.py` 会在打包前自动调用它（`ensure_manuals()`），
+  把四份拷进包根目录。**版本号只在 `tools/version.txt` 里写一次** ——
+  `build_dist.py:VERSION` 和 `build_manual.py:VER` 都读它，改包版本时只动这一个文件。
   结构（面向完全不懂代码的人）：三步开始 → **登录并获取 Token（重点，含 4 条排错）** →
   **配置 config.json（关键词语法 / 代理 / 账号）** → 看图/收藏/轮放 → 再抓新图 → 常见问题 → 卸载。
   参数表和目录树删了；代理那段给了 auto / 显式地址 / 直连三种写法和常见端口（7890 / 7897 / 10809）。
