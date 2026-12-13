@@ -68,7 +68,7 @@ def save_gif(frames: list, out: Path, fps: float, colors: int) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("-o", "--out", default=str(WS / "docs" / "demo.gif"))
-    ap.add_argument("--fps", type=float, default=8, help="帧率，8 够用，10 更顺滑")
+    ap.add_argument("--fps", type=float, default=6, help="帧率，8 够用，10 更顺滑")
     ap.add_argument("--width", type=int, default=900, help="输出宽度，900 是 GitHub 上的舒适值")
     ap.add_argument("--colors", type=int, default=128, help="调色板颜色数，128 基本看不出差别")
     ap.add_argument("--crop", default="", help="只录一块区域：x,y,右,下（不填则全屏）")
