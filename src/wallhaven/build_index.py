@@ -395,9 +395,19 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  #fav button:hover{background:#3a3a3a;color:#fff}
  #fav button.primary{background:#2b6cb0;border-color:#3b82c4;color:#fff}
  #fav button.primary:hover{background:#3b82c4}
- #fav .sec{display:flex;align-items:center;gap:6px;color:#bbb;font-size:12px}
- #fav .sec input{width:62px;background:#101010;color:#eee;border:1px solid #3a3a3a;
-                 border-radius:5px;padding:5px 6px;font:inherit;font-size:12px;text-align:right}
+ /* 运行中：和顶栏那个按钮一模一样，红色渐变 —— 两处「停止轮放」看着是同一个控件 */
+ #fav button.running{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
+ #fav button.running:hover{background:linear-gradient(#6d2c3c,#52242f)}
+ /* 「每 X 秒」：胶囊里放一个大号蓝色数字，一眼看到当前周期 */
+ #fav .sec{display:flex;align-items:center;gap:2px;color:#8b919b;font-size:12px;
+   padding:3px 11px;border:1px solid #2a3038;border-radius:999px;background:#161a20}
+ #fav .sec input{width:54px;background:transparent;color:#8cc0f5;border:none;
+   font:inherit;font-size:15px;font-weight:700;text-align:center;padding:1px 0;
+   font-variant-numeric:tabular-nums;border-radius:4px}
+ #fav .sec input:focus{outline:none;color:#fff;background:#1d2836}
+ /* 数字输入框的上下箭头在窄胶囊里很难看，去掉 */
+ #fav .sec input::-webkit-outer-spin-button,
+ #fav .sec input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
  /* 顶栏按钮：收藏夹 / 轮放收藏夹 */
  .tbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;
    background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;cursor:pointer;
@@ -1564,6 +1574,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     favPlay.querySelector('.en').textContent = I18N.en[key];
     favPlay.querySelector('.zh').textContent = I18N.zh[key];
     favPlay.classList.toggle('primary', !slideRunning);
+    favPlay.classList.toggle('running', slideRunning);
   }
 
   function startSlide() {
