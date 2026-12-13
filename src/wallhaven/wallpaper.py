@@ -206,6 +206,14 @@ class Config:
     # 调小能更快切到 random，代价是多花几页请求做试探。
     empty_limit: int = 15
 
+    # 固定榜单（toplist / favorites / views）**翻到底**或连续 empty_limit 页全是旧图时，
+    # 要不要自动切到 random 继续抓。
+    #   true  （默认）切过去，同样的关键词往往还能捞出几百张没下过的；
+    #   false         不切，打一行提示就停 —— 想自己决定什么时候换排序就关掉它。
+    # 注意：榜单页数是服务端算的（查询越窄、atleast/ratios 筛得越狠，页数越少）。
+    # 例如 toplist + 窄关键词只有 6 页，翻到底时还没到 empty_limit 就该决定下一步了。
+    random_fallback: bool = True
+
     # ---------- 网络 ----------
     #   "auto" 自动探测   "" 直连   "http://127.0.0.1:7897" 指定
     proxy: str = "auto"
@@ -448,7 +456,11 @@ def load_user_config(cfg: "Config" = CONFIG, path: Path = None) -> bool:
                 p = Path(str(raw)).expanduser()
                 val = p if p.is_absolute() else (path.parent / p)
             elif isinstance(cur, bool):
-                val = bool(raw)
+                # JSON 里写了字符串 "false" 时 bool("false") 会是 True —— 手改配置最容易踩这个坑
+                if isinstance(raw, str):
+                    val = raw.strip().lower() not in ("false", "0", "no", "off", "")
+                else:
+                    val = bool(raw)
             elif isinstance(cur, list):
                 val = list(raw)
             elif isinstance(cur, dict):
@@ -1196,7 +1208,8 @@ def _run_one(cfg: Config) -> None:
     log.info("分级   : %s%s", cfg.purity, "  (已带 API Key)" if api_key else "  (匿名)")
     log.info("分辨率 : %s 起   比例: %s   颜色: %s",
              cfg.atleast or "不限", cfg.ratios or "不限", cfg.colors or "不限")
-    log.info("排序   : %s   目标: %d 张   空页阈值: %d 页", cfg.sorting, cfg.count, EMPTY_LIMIT)
+    log.info("排序   : %s   目标: %d 张   空页阈值: %d 页%s", cfg.sorting, cfg.count, EMPTY_LIMIT,
+             "" if cfg.random_fallback else "（不自动切 random）")
     log.info("代理   : %s", proxy or "(直连)")
     log.info("输出   : %s", folder)
     log.info("-" * 60)
@@ -1267,6 +1280,13 @@ def _run_one(cfg: Config) -> None:
                 empty_pages += 1
                 if empty_pages >= EMPTY_LIMIT:
                     if cfg.sorting != "random" and not switched_random:
+                        if not cfg.random_fallback:
+                            log.warning("%s 排序连着 %d 页全是下过的，"
+                                        "random_fallback=false 所以不自动换排序",
+                                        cfg.sorting, empty_pages)
+                            log.warning("  想继续抓新的：把 config.json 的 random_fallback 改回 true，"
+                                        "或者直接把 sorting 设成 \"random\"")
+                            break
                         # 固定榜单翻不出新东西了 —— 切随机排序，同样的关键词还能捞出别的图
                         log.warning("%s 排序连着 %d 页全是下过的，自动切到 random 再翻",
                                     cfg.sorting, empty_pages)
@@ -1284,8 +1304,17 @@ def _run_one(cfg: Config) -> None:
                 if not has_next:
                     # 翻到底了 —— 固定榜单到底就是到底了，但 random 还能捞出别的
                     if cfg.sorting != "random" and not switched_random:
-                        log.warning("%s 排序翻到底了（%d 页）都是下过的，切到 random 再试",
+                        if not cfg.random_fallback:
+                            log.warning("%s 排序翻到底了（这条查询只有 %d 页，全是下过的），"
+                                        "random_fallback=false 所以不自动换排序",
+                                        cfg.sorting, page)
+                            log.warning("  想继续抓新的：把 config.json 的 random_fallback 改回 true，"
+                                        "或者直接把 sorting 设成 \"random\"")
+                            break
+                        log.warning("%s 排序翻到底了（这条查询只有 %d 页，全是下过的），切到 random 再试",
                                     cfg.sorting, page)
+                        log.warning("  （页数是服务端算的：关键词越窄、atleast/ratios 筛得越狠，页数越少；"
+                                    "想要长榜单就放宽筛选）")
                         cfg.sorting = "random"
                         switched_random = True
                         page = 1

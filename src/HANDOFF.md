@@ -573,6 +573,10 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
     `sorting="toplist"` + 固定关键词时第一页永远是同一批，第二次跑必然 0 张 —— 这是预期行为。
     容忍度和应对策略由 `config.json` 的 `empty_limit` 控制（默认 15 页）：连续这么多页全是
     已下载 → 自动切 `random` 从头再翻；`random` 也连着这么多页空才收工。库大了往上调。
+    另有一条**独立**分支：榜单页数是服务端算的，`has_next=False`（翻到底）时**不经过**
+    `empty_limit` 就直接决定切不切 —— 关键词窄 + atleast/ratios 严时 toplist 可能只有
+    五六页，翻完立刻切 `random` 是正常现象，别误判成阈值没生效。嫌切得早就把
+    `random_fallback` 设成 `false`（只提示然后停），或放宽筛选让榜单变长。
 17. **429 是限流** —— 报 `wallhaven web HTTP 429` 时等 10~30 分钟，或把 `sleep` 调大；
     这条提示已经加到抓取失败的 except 里。
 
