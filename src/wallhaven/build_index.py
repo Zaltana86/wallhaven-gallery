@@ -507,7 +507,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       confirm: 'OK',
       unknown: 'unknown',
       noServer: 'Cannot reach the local service',
-      secChanged: 'Slideshow interval set to {0}s',
+      secApplied: 'Interval set to {0}s — Windows slideshow updated',
+      secRecorded: 'Saved {0}s — applies the next time the slideshow starts',
       secFail: 'Could not change the interval: ',
       favSaved: 'Favorite not saved: cannot reach the local service',
       unfaved: 'Removed from favorites',
@@ -559,7 +560,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       confirm: '确定',
       unknown: '未知',
       noServer: '连不上本地服务',
-      secChanged: '轮放周期已改成 {0} 秒',
+      secApplied: '轮放周期已改成 {0} 秒，Windows 已同步',
+      secRecorded: '已记下 {0} 秒，下次开始轮放时生效',
       secFail: '改周期失败：',
       favSaved: '收藏没存上：连不上本地服务',
       unfaved: '已取消收藏',
@@ -1273,34 +1275,39 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     });
   }
 
-  function saveSec(v) {
+  function persistSec(v) {
     try { localStorage.setItem(SEC_KEY, String(v)); } catch (e) { /* 忽略 */ }
-    if (SERVE) api('/api/interval', {sec: v}).catch(function () {});
   }
 
   var lastSec = 5;          // 输入框里「上一次算数的值」，输入不合法时退回它
   var appliedSec = 0;
+  var secPending = false;   // change 和 blur 会连着触发，防一下重复请求
 
   function readSec() {
     var v = parseInt(favSec.value, 10);
     if (!(v >= 1 && v <= 86400)) v = lastSec;     // 别偷偷改成 5，退回上次的值
     favSec.value = v;
     lastSec = v;
-    saveSec(v);
+    persistSec(v);
     return v;
   }
 
-  // 失焦 / 回车 / 开始轮放都按输入框里的秒数来；正在跑就立刻改周期
+  // 失焦 / 回车 / 开始轮放都按输入框里的秒数来。
+  // 这里只发一个请求：PUT /api/interval。后端在轮放运行时会用 -TickOnly
+  // 把新间隔写进 Windows 的幻灯片设置；没在跑就只是记下来。
+  // 以前这里是「存一次 + 重发 /api/slideshow start」—— 改个秒数等于把整个
+  // 轮放重启一遍，_slideshow 目录重建、正在显示的那张图被删掉。
   function applyInterval() {
     var sec = readSec();
-    if (!SERVE || !slideRunning || sec === appliedSec) return;
-    api('/api/slideshow', {
-      action: 'start', interval: sec,
-      items: FAV.map(function (it) { return it.href; })
-    }).then(function (j) {
-      if (j && j.ok) { appliedSec = sec; setSlide(true); toast(T('secChanged', [sec])); }
-      else { toast(T('secFail') + ((j && j.error) || T('unknown'))); }
-    }).catch(function () { toast(T('noServer')); });
+    if (!SERVE || secPending) return;
+    if (slideRunning && sec === appliedSec) return;
+    secPending = true;
+    api('/api/interval', {sec: sec}).then(function (j) {
+      secPending = false;
+      if (!j || !j.ok) { toast(T('secFail') + ((j && j.error) || T('unknown'))); return; }
+      if (slideRunning) appliedSec = sec;
+      toast(j.applied ? T('secApplied', [sec]) : T('secRecorded', [sec]));
+    }).catch(function () { secPending = false; toast(T('noServer')); });
   }
 
   function saveFav() {

@@ -399,10 +399,31 @@ class Handler(SimpleHTTPRequestHandler):
                 print(f"[收藏] {len(items)} 张", flush=True)
                 return self._json({"ok": True, "favorites": items})
             if path == "/api/interval":
-                sec = int(data.get("sec") or 5)
-                APP["interval"] = max(1, min(sec, 86400))
+                sec = max(1, min(int(data.get("sec") or 5), 86400))
+                APP["interval"] = sec
                 save_state()
-                return self._json({"ok": True, "interval": APP["interval"]})
+                # 轮放正在跑：光记数字没用，得把新间隔写进 Windows 的幻灯片设置。
+                #
+                # 这里复用现有 _slideshow 目录重新跑一遍 set_slideshow.ps1，而不是
+                # 重建文件列表（sync_slideshow）—— 重建会先删掉所有硬链接，正在显示的
+                # 那张图会瞬间消失。
+                #
+                # 为什么不用「只改 tick」：实测单独调 IDesktopWallpaper::SetSlideshowOptions
+                # 在幻灯片运行中会被忽略（GetSlideshowOptions 读回来还是旧值），必须
+                # SetSlideshow + SetSlideshowOptions 一起走一遍才生效。代价是幻灯片会从
+                # 第一张重新开始，这一点写进了前端提示里。
+                applied = False
+                out = ""
+                if APP["running"] and SLIDESHOW_DIR.is_dir():
+                    try:
+                        has_img = any(p.is_file() for p in SLIDESHOW_DIR.iterdir())
+                    except OSError:
+                        has_img = False
+                    if has_img:
+                        applied, out = _run_ps(
+                            ["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(sec)])
+                        print(f"[Windows 轮放] 间隔改成 {sec}s -> {out}", flush=True)
+                return self._json({"ok": True, "interval": sec, "applied": applied})
             if path == "/api/wallpaper":
                 img = safe_image(data.get("path", ""))
                 style = str(data.get("style") or "fill")
