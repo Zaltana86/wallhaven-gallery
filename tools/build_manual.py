@@ -104,7 +104,7 @@ stores the token on your machine and every later download and gallery session re
   <li>Once you are signed in, <b>do nothing</b>: the script opens the settings page, reads the token,
       saves it to <code>wallhaven\\apikey.txt</code>, and closes the browser.</li>
   <li>These three lines in the console mean success:
-      <div class="mono">API Key: xxxxxxxx...xxxx<br>Saved: ...\\apikey.txt<br>Online verification passed: purity=sfw,sketchy,nsfw</div>
+      <div class="mono">API Key: xxxxxxxx...xxxx<br>已保存: ...\\apikey.txt<br>在线校验通过：purity=sfw,sketchy,nsfw</div>
       Press any key to close the window.</li>
 </ol>
 
@@ -116,19 +116,19 @@ them. The program reads them automatically on every run; <b>you never type anyth
 
 <table>
 <tr><th>Symptom</th><th>What to do</th></tr>
-<tr><td>Console keeps showing "Cloudflare check in progress"</td>
+<tr><td>Console keeps showing <code>Cloudflare 校验中</code></td>
     <td>Click the human-verification checkbox in Chrome; the script continues on its own.</td></tr>
-<tr><td>It says "现在没有登录" and stops</td>
+<tr><td>It prints <code>现在没有登录。</code> and stops</td>
     <td>Sign in manually in Chrome and it will resume; or run <code>run-login.cmd</code> again
         after signing in.</td></tr>
-<tr><td>Online check failed / 401</td>
+<tr><td><code>在线校验没过</code> / 401</td>
     <td>Go to wallhaven.cc → Settings → Account, click <b>Regenerate</b>, then run
         <code>run-login.cmd</code> again.</td></tr>
 <tr><td>NSFW used to download, now it does not</td>
     <td>The token expired. Run <code>run-login.cmd</code> once more.</td></tr>
 </table>
-<p class="small">Console output is English throughout the program; the messages quoted above are the exact
-strings to look for.</p>
+<p class="small">Console output is in Chinese; the strings above are quoted verbatim from the program
+so you can match them against what you see.</p>
 
 <h2>3. Configure config.json (query / proxy / account)</h2>
 <p>Everything you may want to change lives in <b><code>config.json</code></b>, next to the
@@ -254,8 +254,7 @@ BODY_ZH = """
 <h2>二、登录并获取 Token（最重要，一次就够）</h2>
 <p>wallhaven 的成人内容只给<b>登录用户</b>。程序要一次登录，把凭证（token）存在本机，
 之后看图、下载都自动用它，<b>不用再登录</b>。</p>
-<p class="small">程序的控制台输出统一是<code>英文</code>（方便国际用户贴日志求助），
-下面引用的是你实际会看到的样子。</p>
+<p class="small">下面引用的是控制台里实际会出现的原文。</p>
 
 <ol>
   <li>双击 <b><code>run-login.cmd</code></b>：会弹出一个 Chrome 窗口和一个小黑窗口。</li>
@@ -264,7 +263,7 @@ BODY_ZH = """
   <li>登录成功后<b>什么都不用做</b>：脚本自己进设置页取 token、存成
       <code>wallhaven\\apikey.txt</code>，然后关掉浏览器。</li>
   <li>黑窗口最后出现这三行 = 成功：
-      <div class="mono">API Key: xxxxxxxx...xxxx<br>Saved: ...\\apikey.txt<br>Online verification passed: purity=sfw,sketchy,nsfw</div>
+      <div class="mono">API Key: xxxxxxxx...xxxx<br>已保存: ...\\apikey.txt<br>在线校验通过：purity=sfw,sketchy,nsfw</div>
       看到就按任意键关掉窗口。</li>
 </ol>
 
@@ -276,12 +275,12 @@ BODY_ZH = """
 
 <table>
 <tr><th>遇到的情况</th><th>怎么办</th></tr>
-<tr><td>黑窗口一直显示 <code>Cloudflare check in progress</code></td>
+<tr><td>黑窗口一直显示 <code>Cloudflare 校验中</code></td>
     <td>在 Chrome 里点一下人机验证的勾选框，脚本会自己继续。</td></tr>
 <tr><td>提示「现在没有登录」后停住</td>
     <td>在 Chrome 里手动登录，成功后脚本自动往下走；也可以登录完再双击一次
         <code>run-login.cmd</code>。</td></tr>
-<tr><td>提示 <code>Online verification failed</code> / 401</td>
+<tr><td>提示 <code>在线校验没过</code> / 401</td>
     <td>到 wallhaven.cc → Settings → Account 点 <b>Regenerate</b>，再双击一次
         <code>run-login.cmd</code>。</td></tr>
 <tr><td>以前能下，现在下不到成人内容</td>
@@ -402,8 +401,8 @@ never sign in again.
 
    ```
    API Key: xxxxxxxx...xxxx
-   Saved: ...\\apikey.txt
-   Online verification passed: purity=sfw,sketchy,nsfw
+   已保存: ...\\apikey.txt
+   在线校验通过：purity=sfw,sketchy,nsfw
    ```
 
 > The token is in `wallhaven\\apikey.txt`, the browser session in `wallhaven\\auth.json`.
@@ -412,12 +411,12 @@ never sign in again.
 
 | Symptom | What to do |
 |---|---|
-| Console keeps showing "Cloudflare check in progress" | Click the human-verification checkbox in Chrome |
-| Says "现在没有登录" and stops | Sign in manually in Chrome, it resumes; or run `run-login.cmd` again |
-| Online check failed / 401 | Settings → Account → Regenerate, then run `run-login.cmd` again |
+| Console keeps showing `Cloudflare 校验中` | Click the human-verification checkbox in Chrome |
+| Says `现在没有登录。` then stops | Sign in manually in Chrome, it resumes; or run `run-login.cmd` again |
+| `在线校验没过` / 401 | Settings → Account → Regenerate, then run `run-login.cmd` again |
 | NSFW worked before, not now | Token expired, run `run-login.cmd` again |
 
-> Console output is English throughout the program; the strings above are exactly what to look for.
+> Console output is in Chinese; the strings above are quoted verbatim from the program.
 
 ## 3. Configure config.json (query / proxy / account)
 
@@ -501,7 +500,7 @@ MD_ZH = """# wallhaven 壁纸下载器 —— 使用说明
 ## 二、登录并获取 Token（最重要）
 
 wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，之后不用再登。
-程序的控制台输出统一是英文（方便国际用户贴日志求助），下面引用的是你实际会看到的样子。
+下面引用的是控制台里实际会出现的原文。
 
 1. 双击 **`run-login.cmd`**，会弹出 Chrome 和小黑窗口。
 2. 在 Chrome 里登录（没账号点 Register）；出现「验证你是人类」就点一下勾选框。
@@ -510,8 +509,8 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
 
    ```
    API Key: xxxxxxxx...xxxx
-   Saved: ...\\apikey.txt
-   Online verification passed: purity=sfw,sketchy,nsfw
+   已保存: ...\\apikey.txt
+   在线校验通过：purity=sfw,sketchy,nsfw
    ```
 
 > token 在 `wallhaven\\apikey.txt`，登录态在 `wallhaven\\auth.json`。
@@ -519,9 +518,9 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
 
 | 遇到的情况 | 怎么办 |
 |---|---|
-| 一直显示 `Cloudflare check in progress` | 在 Chrome 里点一下人机验证勾选框 |
+| 一直显示 `Cloudflare 校验中` | 在 Chrome 里点一下人机验证勾选框 |
 | 提示「现在没有登录」后停住 | 在 Chrome 里手动登录，脚本会自动继续；或登录完再跑一次 `run-login.cmd` |
-| 提示 `Online verification failed` / 401 | Settings → Account 点 Regenerate，再跑一次 `run-login.cmd` |
+| 提示 `在线校验没过` / 401 | Settings → Account 点 Regenerate，再跑一次 `run-login.cmd` |
 | 以前能下、现在下不到 | 凭证过期，重跑 `run-login.cmd` |
 
 ## 三、配置 config.json（关键词 / 代理 / 账号）

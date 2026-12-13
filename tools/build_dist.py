@@ -290,8 +290,8 @@ def bundle_manuals(out: Path) -> None:
             continue
         shutil.copy2(src, out / name)
     if missing:
-        print("warning: manuals missing from the package: " + ", ".join(missing)
-              + "\n  run: python tools/build_manual.py  (writes Manual-EN/ZH .md and .pdf)")
+        print("警告：说明书缺失，包里没有：" + "、".join(missing)
+              + "\n  先跑 python tools/build_manual.py 生成 Manual-EN/ZH 的 md 和 pdf")
 
 
 def bundle_runtime(out: Path) -> Path:
@@ -303,9 +303,9 @@ def bundle_runtime(out: Path) -> Path:
     exe = RUNTIME / "python.exe"
     if not exe.exists():
         raise SystemExit(
-            f"portable runtime not found: {RUNTIME}\n"
-            "  run: uv python install 3.10\n"
-            "  or point WDLD_RUNTIME at an existing python-build-standalone directory"
+            f"找不到便携运行时：{RUNTIME}\n"
+            "  uv python install 3.10\n"
+            "  或设环境变量 WDLD_RUNTIME 指向已有的 python-build-standalone 目录"
         )
 
     dst = out / "python"
@@ -323,7 +323,7 @@ def bundle_runtime(out: Path) -> Path:
     else:
         cmd = [str(dst / "python.exe"), "-m", "pip", "install",
                "--no-warn-script-location", "-r", str(req)]
-    print("installing deps:", " ".join(cmd))
+    print("装依赖:", " ".join(cmd))
     subprocess.run(cmd, check=True)
 
     for rel in RUNTIME_TRIM_DIRS:
@@ -342,7 +342,7 @@ def bundle_runtime(out: Path) -> Path:
         shutil.rmtree(cache, ignore_errors=True)
 
     size = sum(f.stat().st_size for f in dst.rglob("*") if f.is_file()) / 1024 / 1024
-    print("runtime: %.1f MB after trimming" % size)
+    print("运行时: %.1f MB（精简后）" % size)
     return dst
 
 
@@ -413,14 +413,14 @@ def build(no_zip: bool = False, portable: bool = False) -> Path:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--portable", action="store_true",
-                    help="bundle a trimmed Python runtime so users need no Python install")
+                    help="把精简 Python 运行时打进包里（对方不用装 Python）")
     ap.add_argument("--no-zip", action="store_true")
     args = ap.parse_args()
     path = build(args.no_zip, args.portable)
-    print("output:", path)
+    print("输出:", path)
     if path.is_file():
-        print("size: %.1f MB" % (path.stat().st_size / 1024 / 1024))
+        print("大小: %.1f MB" % (path.stat().st_size / 1024 / 1024))
     else:
         total = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-        print("dir size: %.1f MB" % (total / 1024 / 1024))
+        print("目录大小: %.1f MB" % (total / 1024 / 1024))
 

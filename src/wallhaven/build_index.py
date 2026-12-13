@@ -1171,7 +1171,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     heart.type = 'button';
     heart.className = 'heart';
     heart.textContent = '♡';
-    heart.title = T('favToggle');
+    heart.setAttribute('data-t', 'favToggle');
     heart.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -1185,7 +1185,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     kill.type = 'button';
     kill.className = 'kill';
     kill.textContent = '✕';
-    kill.title = T('deleteNeedServe');
+    kill.setAttribute('data-t', 'deleteNeedServe');
     kill.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -1264,7 +1264,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   function syncFavBtn() {
     var cur = lbImg.getAttribute('src');
     var on = isFav(cur);
-    lbFav.textContent = on ? T('favOn') : T('favOff');
+    lbFav.querySelector('.en').textContent = I18N.en[on ? 'favOn' : 'favOff'];
+    lbFav.querySelector('.zh').textContent = I18N.zh[on ? 'favOn' : 'favOff'];
     lbFav.classList.toggle('on', on);
     Array.prototype.forEach.call(favGrid.children, function (el) {
       if (!el.dataset) return;
@@ -1360,7 +1361,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       var img = document.createElement('img');
       img.src = item.thumb || item.href;
       img.loading = 'lazy';
-      img.title = T('openFull');
+      img.setAttribute('data-t', 'openFull');
       img.addEventListener('click', function () {
         openFavAt(i);          // 收藏夹整屏留着，关掉灯箱就回到收藏夹
       });
@@ -1370,7 +1371,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       var del = document.createElement('button');
       del.className = 'del';
       del.type = 'button';
-      del.title = T('unfavTitle');
+      del.setAttribute('data-t', 'unfavTitle');
       del.textContent = '\u00d7';
       del.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1396,14 +1397,18 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   }
 
   // 轮放状态：现在只有一种实现 —— Windows 自带的桌面幻灯片放映
+  // 注意：.en / .zh 两个 span **各写各的语言**，不要都塞 T() 的返回值。
+  // 都塞同一个语言的话，切换语言时这两处不会重渲染，按钮就停在旧语言上
+  // （之前「轮放收藏夹」点了没反应就是这个原因）。各写各的之后，切语言交给
+  // CSS 的 html[lang] 自动处理，不需要任何重渲染。
   function setSlide(on) {
     slideRunning = !!on;
-    playBtn.querySelector('.en').textContent = slideRunning ? T('slideStop') : T('slideStart');
-  playBtn.querySelector('.zh').textContent = slideRunning ? T('slideStop') : T('slideStart');
+    var key = slideRunning ? 'slideStop' : 'slideStart';
+    playBtn.querySelector('.en').textContent = I18N.en[key];
+    playBtn.querySelector('.zh').textContent = I18N.zh[key];
     playBtn.classList.toggle('running', slideRunning);
-    favPlay.innerHTML = '<span class="en"></span><span class="zh"></span>';
-  favPlay.querySelector('.en').textContent = slideRunning ? T('slideStop') : T('slideStart');
-  favPlay.querySelector('.zh').textContent = slideRunning ? T('slideStop') : T('slideStart');
+    favPlay.querySelector('.en').textContent = I18N.en[key];
+    favPlay.querySelector('.zh').textContent = I18N.zh[key];
     favPlay.classList.toggle('primary', !slideRunning);
   }
 
@@ -1604,7 +1609,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       b.disabled = true;
       b.style.opacity = '.45';
       b.style.cursor = 'default';
-      b.title = T('needServe');
+      b.setAttribute('data-t', 'needServe');
     });
   } else {
     lbWall.addEventListener('click', function (e) {
@@ -1859,11 +1864,11 @@ def build_each(root: Path) -> list:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root", nargs="?", default=None,
-                    help="root directory to index (default: Config.index_root)")
+                    help="要汇总的根目录，默认 Config.index_root")
     ap.add_argument("-o", "--out", default=None,
-                    help="output html path (default: <root>/wall.html)")
+                    help="输出的 html 路径，默认 <root>/wall.html")
     ap.add_argument("--each", action="store_true",
-                    help="write one wall.html per category directory under root")
+                    help="root 下每个分类目录各生成一份 wall.html")
     args = ap.parse_args()
 
     root = Path(args.root) if args.root else W.CONFIG.index_root
@@ -1871,23 +1876,22 @@ def main():
     if args.each:
         results = build_each(root)
         if not results:
-            raise SystemExit(f"no images under {root}")
+            raise SystemExit(f"{root} 下没有图片")
         for stats in results:
-            print(f"{stats['output']}  {stats['images']} images / "
-                  f"{stats['ratios']} ratios / {stats['resolutions']} resolution buckets")
-        print(f"{len(results)} categories, "
-              f"thumbnails created {sum(s['thumbs']['made'] for s in results)}")
+            print(f"{stats['output']}  {stats['images']} 张 / "
+                  f"{stats['ratios']} 比例 / {stats['resolutions']} 分辨率档")
+        print(f"共 {len(results)} 个分类，缩略图新建 {sum(s['thumbs']['made'] for s in results)}")
         return
 
     stats = build_index(root, Path(args.out) if args.out else None)
     if not stats["output"]:
-        raise SystemExit(f"no images under {root}")
-    print(f"output    : {stats['output']}")
-    print(f"images    : {stats['images']}")
-    print(f"categories: {stats['categories']}")
-    print(f"ratios    : {stats['ratios']}")
-    print(f"res buckets: {stats['resolutions']}")
-    print(f"thumbnails: created {stats['thumbs']['made']}, reused {stats['thumbs']['reused']}")
+        raise SystemExit(f"{root} 下没有图片")
+    print(f"输出      : {stats['output']}")
+    print(f"图片      : {stats['images']} 张")
+    print(f"分类      : {stats['categories']} 个")
+    print(f"比例      : {stats['ratios']} 个")
+    print(f"分辨率档  : {stats['resolutions']} 个")
+    print(f"缩略图    : 新建 {stats['thumbs']['made']}，复用 {stats['thumbs']['reused']}")
 
 
 if __name__ == "__main__":

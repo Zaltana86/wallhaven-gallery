@@ -137,15 +137,15 @@ class Config:
     def __post_init__(self):
         """参数校验。宁可启动就报错，也别跑到一半发现配置写错。"""
         if self.mode not in (2, 3):
-            raise ValueError(f"mode must be 2 (by time) or 3 (by popularity), got {self.mode}")
+            raise ValueError(f"mode 只能是 2（按时间）或 3（按热度），当前是 {self.mode}")
         if self.sleep < 0.5:
-            raise ValueError(f"sleep={self.sleep} is too aggressive, anything below 0.5s will almost certainly hit -412")
+            raise ValueError(f"sleep={self.sleep} 太激进，低于 0.5 秒基本必吃 -412")
         if self.max_main_comments <= 0:
-            raise ValueError(f"max_main_comments must be greater than 0, got {self.max_main_comments}")
+            raise ValueError(f"max_main_comments 必须大于 0，当前是 {self.max_main_comments}")
         if self.max_sub_pages < 0:
-            raise ValueError(f"max_sub_pages cannot be negative, got {self.max_sub_pages}")
+            raise ValueError(f"max_sub_pages 不能为负，当前是 {self.max_sub_pages}")
         if self.log_level.upper() not in ("DEBUG", "INFO", "WARNING", "ERROR"):
-            raise ValueError(f"invalid log_level: {self.log_level}")
+            raise ValueError(f"log_level 取值无效: {self.log_level}")
 
 
 # 全局配置实例。想临时改配置可以在运行时替换：
@@ -174,10 +174,10 @@ SUB_API = "https://api.bilibili.com/x/v2/reply/reply"        # 楼中楼
 # 需要降速重试的错误码 -> 人话说明。
 # 不在这里的 code 一律视为不可恢复，直接退出。
 RISK_CODES = {
-    -412: "request blocked (IP rate too high)",
-    -352: "risk-control check failed (missing device fingerprint)",
-    -509: "too many requests",
-    -403: "permission denied (this endpoint requires a wbi signature)",
+    -412: "请求被拦截（IP 频率过高）",
+    -352: "风控校验失败（缺设备指纹）",
+    -509: "请求过于频繁",
+    -403: "访问权限不足（该接口需要 wbi 签名）",
 }
 
 
@@ -252,7 +252,7 @@ def make_session(cfg: Config) -> requests.Session:
     session.headers.update(HEADERS)
     if cfg.cookie:
         session.headers["Cookie"] = cfg.cookie
-        log.debug("cookie login state enabled")
+        log.debug("已启用 cookie 登录态")
     return session
 
 
@@ -266,7 +266,7 @@ def parse_target(video: str) -> dict:
         return {"bvid": match.group(1)}
     if video.isdigit():
         return {"aid": int(video)}
-    raise SystemExit(f"unrecognized video identifier: {video}")
+    raise SystemExit(f"无法识别的视频标识: {video}")
 
 
 def call_api(session: requests.Session, url: str, params: dict) -> dict:
@@ -282,9 +282,9 @@ def call_api(session: requests.Session, url: str, params: dict) -> dict:
     try:
         resp = session.get(url, params=params, timeout=15)
     except requests.RequestException as exc:
-        log.debug("request failed %s %s -> %s", url.rsplit("/", 1)[-1], params,
+        log.debug("请求失败 %s %s -> %s", url.rsplit("/", 1)[-1], params,
                   type(exc).__name__)
-        raise RiskControl(f"network error: {type(exc).__name__}") from exc
+        raise RiskControl(f"网络异常: {type(exc).__name__}") from exc
 
     elapsed = (time.perf_counter() - started) * 1000
     payload = resp.json()
@@ -297,8 +297,8 @@ def call_api(session: requests.Session, url: str, params: dict) -> dict:
         return payload["data"]
 
     if code in RISK_CODES:
-        raise RiskControl(f"{RISK_CODES[code]} (code={code})")
-    raise FatalAPIError(f"API error code={code} msg={payload.get('message')}")
+        raise RiskControl(f"{RISK_CODES[code]}（code={code}）")
+    raise FatalAPIError(f"接口报错 code={code} msg={payload.get('message')}")
 
 
 def sleep_random(base: float) -> None:
@@ -308,7 +308,7 @@ def sleep_random(base: float) -> None:
     点一次刷新。这里在基准值上做 ±40% 抖动。
     """
     delay = base * random.uniform(0.6, 1.4)
-    log.debug("sleeping %.2fs", delay)
+    log.debug("等待 %.2fs", delay)
     time.sleep(delay)
 
 
@@ -334,10 +334,10 @@ def fetch_main(session: requests.Session, oid: int, cursor: int, cfg: Config) ->
             if attempt == cfg.max_retries:
                 raise
             wait = cfg.sleep * (cfg.slowdown_factor ** attempt)
-            log.warning("rate limited: %s, retrying in %.1fs (%d/%d)", exc, wait, attempt, cfg.max_retries)
+            log.warning("风控: %s，%.1fs 后重试 %d/%d", exc, wait, attempt, cfg.max_retries)
             time.sleep(wait)
 
-    raise RiskControl("retries exhausted")
+    raise RiskControl("重试次数用尽")
 
 
 def fetch_sub(session: requests.Session, oid: int, root: int, cfg: Config) -> list:
@@ -352,7 +352,7 @@ def fetch_sub(session: requests.Session, oid: int, root: int, cfg: Config) -> li
         try:
             data = call_api(session, SUB_API, params)
         except RiskControl as exc:
-            log.warning("failed to fetch replies rpid=%s: %s, skipped", root, exc)
+            log.warning("楼中楼抓取失败 rpid=%s: %s，跳过", root, exc)
             break
 
         batch = data.get("replies") or []
@@ -393,14 +393,14 @@ def main(cfg: Config = CONFIG) -> None:
     setup_logging(cfg)
 
     log.info("=" * 62)
-    log.info("scraping started")
-    log.info("  video  : %s", cfg.video)
-    log.info("  target : main comments %d, sort %s, replies %s (max %d pages each)",
+    log.info("开始抓取")
+    log.info("  视频   : %s", cfg.video)
+    log.info("  目标   : 主评论 %d 条，排序 %s，楼中楼 %s（每条最多 %d 页）",
              cfg.max_main_comments,
-             "popularity" if cfg.mode == 3 else "time",
-             "on" if cfg.include_sub else "off",
+             "热度" if cfg.mode == 3 else "时间",
+             "开" if cfg.include_sub else "关",
              cfg.max_sub_pages)
-    log.info("  pacing : interval %.1fs, risk-control slowdown x%.1f, retries %d",
+    log.info("  节奏   : 间隔 %.1fs，风控降速 x%.1f，重试 %d 次",
              cfg.sleep, cfg.slowdown_factor, cfg.max_retries)
 
     session = make_session(cfg)
@@ -410,15 +410,15 @@ def main(cfg: Config = CONFIG) -> None:
     meta = call_api(session, VIEW_API, target)
     oid = meta["aid"]
 
-    log.info("  title  : %s", meta["title"])
-    log.info("  aid    : %s   total comments: %s", oid, meta["stat"]["reply"])
+    log.info("  标题   : %s", meta["title"])
+    log.info("  aid    : %s   评论总数: %s", oid, meta["stat"]["reply"])
     log.info("-" * 62)
 
     rows, seen = [], set()
     main_count = 0      # 已抓到的主评论条数（不含楼中楼）
     cursor = 0          # 翻页游标，第一页固定传 0
     page = 0            # 页计数，仅用于日志
-    stop_reason = "target count reached"
+    stop_reason = "达到目标条数"
 
     try:
         while main_count < cfg.max_main_comments:
@@ -427,8 +427,8 @@ def main(cfg: Config = CONFIG) -> None:
             replies = data.get("replies") or []
 
             if not replies:
-                stop_reason = "API returned an empty page"
-                log.info("page %d returned no data, stopping", page)
+                stop_reason = "接口返回空页"
+                log.info("第 %d 页没有数据，结束", page)
                 break
 
             new = 0
@@ -459,7 +459,7 @@ def main(cfg: Config = CONFIG) -> None:
                     subs_this_page += len(subs)
 
             cursor_info = data.get("cursor") or {}
-            log.info("page %3d: main +%2d  total %d/%d  replies +%d  records %d  next cursor=%s",
+            log.info("第 %3d 页: 主评论 +%2d  累计 %d/%d  楼中楼 +%d  总记录 %d  下页游标=%s",
                      page, new, main_count, cfg.max_main_comments,
                      subs_this_page, len(rows), cursor_info.get("next"))
 
@@ -467,33 +467,33 @@ def main(cfg: Config = CONFIG) -> None:
             # 实测第一页就可能带着 is_end=True 但 next 仍然有效，
             # 所以只有 next 也失效时才真正结束。
             if cursor_info.get("is_end") and not cursor_info.get("next"):
-                stop_reason = "cursor marked as end"
-                log.info("cursor is marked as the end")
+                stop_reason = "游标标记末尾"
+                log.info("游标标记已到末尾")
                 break
 
             next_cursor = cursor_info.get("next")
             if not next_cursor or next_cursor == cursor:
-                stop_reason = "cursor stopped advancing"
-                log.info("cursor stopped advancing, stopping")
+                stop_reason = "游标不再前进"
+                log.info("游标不再前进，结束")
                 break
             cursor = next_cursor
 
             sleep_random(cfg.sleep)
 
     except RiskControl as exc:
-        stop_reason = f"interrupted by rate limiting: {exc}"
-        log.error("rate limiting did not recover: %s", exc)
-        log.error("  -> raise sleep, or put the browser SESSDATA into Config.cookie")
+        stop_reason = f"风控中断: {exc}"
+        log.error("风控未恢复: %s", exc)
+        log.error("  → 调大 sleep，或者把浏览器里的 SESSDATA 填进 Config.cookie")
     except FatalAPIError as exc:
-        stop_reason = f"API error: {exc}"
+        stop_reason = f"接口错误: {exc}"
         log.error("%s", exc)
     except KeyboardInterrupt:
-        stop_reason = "interrupted manually"
-        log.warning("stopped by user")
+        stop_reason = "手动中断"
+        log.warning("用户手动停止")
 
     if not rows:
-        log.error("nothing scraped, exiting")
-        raise SystemExit("nothing scraped")
+        log.error("一条都没抓到，退出")
+        raise SystemExit("一条都没抓到")
 
     # utf-8-sig 会写 BOM，Excel 打开中文才不会乱码
     with open(cfg.out_file, "w", newline="", encoding="utf-8-sig") as handle:
@@ -505,13 +505,13 @@ def main(cfg: Config = CONFIG) -> None:
     elapsed = time.perf_counter() - started
 
     log.info("-" * 62)
-    log.info("done (%s)", stop_reason)
-    log.info("  main comments %d + replies %d = %d records", main_count, subs_total, len(rows))
-    log.info("  total likes %d", sum(r["like"] for r in rows))
-    log.info("  elapsed %.1fs (avg %.2f records/s)", elapsed, len(rows) / elapsed if elapsed else 0)
+    log.info("完成（%s）", stop_reason)
+    log.info("  主评论 %d 条 + 楼中楼 %d 条 = %d 条记录", main_count, subs_total, len(rows))
+    log.info("  总点赞 %d", sum(r["like"] for r in rows))
+    log.info("  耗时 %.1fs（平均 %.2f 条/秒）", elapsed, len(rows) / elapsed if elapsed else 0)
     log.info("  CSV    : %s", Path(cfg.out_file).resolve())
     if cfg.log_file:
-        log.info("  log    : %s", Path(cfg.log_file).resolve())
+        log.info("  日志   : %s", Path(cfg.log_file).resolve())
     log.info("=" * 62)
 
 

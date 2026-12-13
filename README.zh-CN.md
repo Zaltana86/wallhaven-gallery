@@ -100,8 +100,7 @@ config.json 不用改，照样跑。
 **token 存在哪**：`src/wallhaven/apikey.txt`（32 位字母数字，API 通道认证用）
 + `src/wallhaven/auth.json`（网页通道登录态）。这两个文件等于账号，**不要提交、不要外传**，
 `.gitignore` 已排除。登录脚本抓完会自动在线校验，控制台出现
-`Online verification passed: purity=sfw,sketchy,nsfw` 才算成功（程序的控制台输出统一是英文，
-方便国际用户贴日志求助）。
+`在线校验通过：purity=sfw,sketchy,nsfw` 才算成功。
 
 ## 目录结构
 

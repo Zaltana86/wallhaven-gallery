@@ -104,8 +104,8 @@ If you do not know your port, look for "HTTP port" / "mixed port" in your proxy 
 **Where the token lives**: `src/wallhaven/apikey.txt` (32 alphanumerics, API auth) and
 `src/wallhaven/auth.json` (browser session). These are account credentials — **do not commit,
 do not share**; `.gitignore` already excludes them. The login script validates online after
-capturing, and only prints `Online verification passed: purity=sfw,sketchy,nsfw` when it
-actually works.
+capturing, and only prints `在线校验通过：purity=sfw,sketchy,nsfw` when it actually works.
+Console output across the project is in Chinese.
 
 ## Directory layout
 
