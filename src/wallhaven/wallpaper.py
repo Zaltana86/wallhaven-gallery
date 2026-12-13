@@ -153,7 +153,7 @@ class Config:
     #
     # key 不对时的典型表现：SFW 正常、NSFW 返回 0 条或 401 —— 先跑
     # `wallhaven_login.py --key-only` 重新抓一次，别急着换通道。
-    purity: str = "001"
+    purity: str = "100"
 
     # API Key **不放在这里**：运行时从同目录的 apikey.txt 现读（见 load_api_key）。
     # key 是会过期的凭据，写进配置类会跟着代码一起被复制/分发出去。
@@ -196,7 +196,7 @@ class Config:
 
     # ---------- 抓取量 ----------
     # 目标张数。脚本一直翻页直到凑够或没有下一页。
-    count: int = 10
+    count: int = 400
 
     # ---------- 网络 ----------
     #   "auto" 自动探测   "" 直连   "http://127.0.0.1:7897" 指定
@@ -1214,7 +1214,13 @@ def _run_one(cfg: Config) -> None:
     archive = load_archive(cfg)
     seen, saved, failed, dup, mismatched = set(), 0, 0, 0, 0
     page = 1
-    empty_pages = 0          # 连续「全是已下载」的页数，到 5 就收手
+    # 连续「全是已下载」的页数。到 EMPTY_LIMIT 就换策略：
+    #   toplist / favorites / views 这类固定榜单，翻到第 15 页还全是旧图，说明这条查询的
+    #   前十页已经被下完了，再翻也不会变 → 自动切到 random 从头再来。
+    #   random 也连着 15 页空，才是真的没图可下了。
+    EMPTY_LIMIT = 15
+    empty_pages = 0
+    switched_random = False
     started = time.perf_counter()
 
     try:
@@ -1237,12 +1243,32 @@ def _run_one(cfg: Config) -> None:
                 # 这页有图，只是全在去重库里 —— 不是"没结果"，别报成筛选太窄
                 log.info("第 %2d 页: %d 张都下过了（去重库），翻下一页", page, skipped)
                 empty_pages += 1
-                if empty_pages >= 5:
-                    log.warning("连着 %d 页都是下过的，先停 —— 这条查询的新图基本没了", empty_pages)
-                    log.warning("  想继续抓新的：sorting 改 random / 换关键词 / 放宽筛选；"
-                                "或把 dedup 设成 False")
+                if empty_pages >= EMPTY_LIMIT:
+                    if cfg.sorting != "random" and not switched_random:
+                        # 固定榜单翻不出新东西了 —— 切随机排序，同样的关键词还能捞出别的图
+                        log.warning("%s 排序连着 %d 页全是下过的，自动切到 random 再翻",
+                                    cfg.sorting, empty_pages)
+                        log.warning("  （固定榜单前几页永远是那几张，下完就不会再变）")
+                        cfg.sorting = "random"
+                        switched_random = True
+                        page = 1
+                        empty_pages = 0
+                        continue
+                    log.warning("连 random 都连着 %d 页是下过的，先停 —— 这条查询真没新图了",
+                                empty_pages)
+                    log.warning("  换个 query / 放宽 atleast、ratios、purity；"
+                                "或把 dedup 设成 False（会重新下已有的）")
                     break
                 if not has_next:
+                    # 翻到底了 —— 固定榜单到底就是到底了，但 random 还能捞出别的
+                    if cfg.sorting != "random" and not switched_random:
+                        log.warning("%s 排序翻到底了（%d 页）都是下过的，切到 random 再试",
+                                    cfg.sorting, page)
+                        cfg.sorting = "random"
+                        switched_random = True
+                        page = 1
+                        empty_pages = 0
+                        continue
                     log.warning("没有新图了：这条查询前 %d 页都在去重库里", page)
                     log.warning("  想继续抓新的：")
                     log.warning("  * sorting 改成 \"random\"（每次结果都不一样）或 \"date_added\"")
