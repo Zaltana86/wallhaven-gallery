@@ -966,10 +966,28 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     path.length = depth;
   }
 
-  // ---- 树形菜单（多选，默认全展开，父项可折叠）----
-  // closedSet 只记「用户手动收起了哪几支」；没记过的都当展开，
-  // 所以第一次打开是完整的四层，收起过的分支在本次会话里一直保持收起。
+  // ---- 树形菜单（多选，默认折叠到分类层）----
+  // closedSet 记「哪一支是收起的」。初始把所有分类及以下都塞进去，
+  // 所以第一次打开只看到「全部 → 分类」两三层，想看细节点箭头展开。
+  // 只有根节点（全部）不进去，它一打开就是展开的。
   var closedSet = {};
+  (function initClosed(items) {
+    items.forEach(function (it) {
+      if (it.kids && it.kids.length) {
+        closedSet[it.v] = true;
+        initClosed(it.kids);
+      }
+    });
+  })(DATA.nodes);
+
+  // 把某个节点沿途的祖先都打开 —— 恢复 hash 时用，否则选中的项藏在收起的分支里看不见
+  function expandPath(value) {
+    var p = parentOf(value);
+    while (p) {
+      delete closedSet[p];
+      p = parentOf(p);
+    }
+  }
 
   function rerenderTree() {
     var keep = stack.length ? stack[0].scrollTop : 0;
@@ -1098,6 +1116,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       if (!it) return;
       if (SELECTED.indexOf(x) < 0) SELECTED.push(x);
       childValues(it).forEach(function (k) { if (SELECTED.indexOf(k) < 0) SELECTED.push(k); });
+      expandPath(x);          // 选中项所在的支要自动打开，不然界面看着像没选
     });
     closeAll();
     setBtn();
