@@ -279,10 +279,10 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   .tnode.part .tl{color:#c7d4e4}
   .tnode .tc{flex:0 0 auto;width:14px;height:14px;margin:0 2px 0 0;
     accent-color:#4a86d8;cursor:pointer}
-  .tnode .tw{flex:0 0 18px;width:18px;text-align:center;color:#9fb3cc;font-size:12px;
-    line-height:1;user-select:none}
-  .tnode .tw.leaf{visibility:hidden}
-  .tnode:hover .tw{color:#fff}
+  .tnode .tw{flex:0 0 15px;width:15px;text-align:center;color:#8b919b;font-size:10px;
+    line-height:1;user-select:none;cursor:pointer;border-radius:3px}
+  .tnode .tw:hover{color:#fff;background:#2c3542}
+  .tnode .tw.leaf{visibility:hidden;cursor:default}
   .tnode .tl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .tnode .tn{flex:0 0 auto;color:#6b7280;font-size:11px;padding-left:10px}
   .tnode.on .tn{color:#a9c4e0}
@@ -529,6 +529,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       unknown: 'unknown',
       noServer: 'Cannot reach the local service',
       selN: 'Selected {0}',
+      expand: 'Expand',
+      collapse: 'Collapse',
       clearSel: 'Clear selection',
       secApplied: 'Interval set to {0}s — Windows slideshow updated',
       secRecorded: 'Saved {0}s — applies the next time the slideshow starts',
@@ -584,6 +586,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       unknown: '未知',
       noServer: '连不上本地服务',
       selN: '已选 {0} 项',
+      expand: '展开',
+      collapse: '收起',
       clearSel: '清空选择',
       secApplied: '轮放周期已改成 {0} 秒，Windows 已同步',
       secRecorded: '已记下 {0} 秒，下次开始轮放时生效',
@@ -962,15 +966,40 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     path.length = depth;
   }
 
-  // ---- 树形菜单（多选，全展开）----
+  // ---- 树形菜单（多选，默认全展开，父项可折叠）----
+  // closedSet 只记「用户手动收起了哪几支」；没记过的都当展开，
+  // 所以第一次打开是完整的四层，收起过的分支在本次会话里一直保持收起。
+  var closedSet = {};
+
+  function rerenderTree() {
+    var keep = stack.length ? stack[0].scrollTop : 0;
+    treeRender();
+    if (stack.length) stack[0].scrollTop = keep;
+  }
 
   // 树形渲染：每一行 = 复选框 + 名字 + 张数，**所有层级一次展开**，没有折叠交互。
   // 层级只有四级、节点几十个，全渲染出来反而比一层层点更快找到目标。
   function treeRows(box, nodes, depth) {
     nodes.forEach(function (it) {
+      var hasKids = !!(it.kids && it.kids.length);
+      var closed = hasKids && !!closedSet[it.v];
+
       var row = document.createElement('div');
       row.className = 'tnode' + (it.v && isSel(it.v) ? ' on' : '');
-      row.style.paddingLeft = (depth * 14 + 7) + 'px';
+      row.style.paddingLeft = (depth * 14 + 4) + 'px';
+
+      // 行首箭头：只负责折叠，和勾选互不干扰
+      var tw = document.createElement('span');
+      tw.className = 'tw' + (hasKids ? '' : ' leaf');
+      tw.textContent = hasKids ? (closed ? '\u25b8' : '\u25be') : '';
+      if (hasKids) {
+        tw.title = closed ? T('expand') : T('collapse');
+        tw.addEventListener('click', function (e) {
+          e.stopPropagation();
+          closedSet[it.v] = !closedSet[it.v];
+          rerenderTree();
+        });
+      }
 
       var cb = document.createElement('input');
       cb.type = 'checkbox';
@@ -986,14 +1015,15 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       tn.className = 'tn';
       tn.textContent = it.n;
 
+      row.appendChild(tw);
       row.appendChild(cb);
       row.appendChild(tl);
       row.appendChild(tn);
 
-      // 点行 = 勾选；点复选框本身交给 change，别重复触发
+      // 点行 = 勾选；点复选框和箭头各自处理，别再触发一次
       row.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (e.target === cb) return;
+        if (e.target === cb || e.target === tw) return;
         cb.checked = !cb.checked;
         toggleSel(it.v);
       });
@@ -1001,7 +1031,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       cb.addEventListener('change', function () { toggleSel(it.v); });
 
       box.appendChild(row);
-      if (it.kids && it.kids.length) treeRows(box, it.kids, depth + 1);
+      if (hasKids && !closed) treeRows(box, it.kids, depth + 1);
     });
   }
 
