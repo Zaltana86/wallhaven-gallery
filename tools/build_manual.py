@@ -108,11 +108,21 @@ No Python to install, nothing to compile; NSFW content needs the one-time sign-i
 <div class="cap">The gallery: facet menu, level controls and paging on top, thumbnails below.
 Click any image for a full-screen view.</div>
 
-<h2>2. Sign in and get a token (once, and only once)</h2>
-<p>wallhaven only serves NSFW images to <b>signed-in users</b>. The program needs one sign-in; it
-stores the token on your machine and every later download and gallery session reuses it —
-<b>you never sign in again</b>.</p>
+<h2>2. Get an API token — two ways, pick one</h2>
+<p>wallhaven only serves NSFW images to <b>signed-in users</b>. You need a token once; the program
+stores it on your machine and every later download and gallery session reuses it.</p>
 
+<p><b>Way A — paste the API key yourself (no browser automation):</b></p>
+<ol>
+  <li>Sign in at <b>wallhaven.cc</b> in your browser and open <b>Settings → Account</b>.</li>
+  <li>Copy the <b>API Key</b> (32 letters and digits).</li>
+  <li>In the extracted folder, create a plain text file named <b><code>apikey.txt</code></b>
+      inside the <b><code>wallhaven\\</code></b> folder (next to <code>wallpaper.py</code>) and
+      paste the key as the only line — no quotes, no extra text.</li>
+  <li>Save. The next <code>run-wallhaven.cmd</code> reads it automatically.</li>
+</ol>
+
+<p><b>Way B — let <code>run-login.cmd</code> fetch it (also stores the browser session):</b></p>
 <ol>
   <li>Double-click <b><code>run-login.cmd</code></b>. A Chrome window and a console window appear.</li>
   <li><b>Sign in</b> in Chrome (click Register if you have no account). If a "verify you are human"
@@ -125,9 +135,11 @@ stores the token on your machine and every later download and gallery session re
 </ol>
 
 <div class="note">
-<b>Where the token lives:</b> <code>wallhaven\\apikey.txt</code> (32 alphanumerics) plus the browser
-session in <code>wallhaven\\auth.json</code>. Those two files <b>are your account</b> — never share
-them. The program reads them automatically on every run; <b>you never type anything by hand</b>.
+<b>Where the token lives:</b> <code>wallhaven\\apikey.txt</code> (32 alphanumerics, used by the API
+channel) and — only when you use Way B — the browser session in <code>wallhaven\\auth.json</code>
+(used by the web channel). Those files <b>are your account</b> — never share them. Way A is enough
+for normal use; Way B additionally gives you <code>auth.json</code>, which the
+<code>"source": "wallhaven-web"</code> channel needs.
 </div>
 
 <table>
@@ -139,7 +151,8 @@ them. The program reads them automatically on every run; <b>you never type anyth
         after signing in.</td></tr>
 <tr><td><code>在线校验没过</code> / 401</td>
     <td>Go to wallhaven.cc → Settings → Account, click <b>Regenerate</b>, then run
-        <code>run-login.cmd</code> again.</td></tr>
+        <code>run-login.cmd</code> again — or paste the new key into
+        <code>wallhaven\\apikey.txt</code> (Way A).</td></tr>
 <tr><td>NSFW used to download, now it does not</td>
     <td>The token expired. Run <code>run-login.cmd</code> once more.</td></tr>
 </table>
@@ -267,11 +280,20 @@ BODY_ZH = """
 <img src="{SHOT_UI}" alt="图库">
 <div class="cap">图库：最上面是筛选、层级、翻页，下面是图片墙；点图整屏看</div>
 
-<h2>二、登录并获取 Token（最重要，一次就够）</h2>
-<p>wallhaven 的成人内容只给<b>登录用户</b>。程序要一次登录，把凭证（token）存在本机，
-之后看图、下载都自动用它，<b>不用再登录</b>。</p>
-<p class="small">下面引用的是控制台里实际会出现的原文。</p>
+<h2>二、获取 Token —— 两种方式，选一种</h2>
+<p>wallhaven 的成人内容只给<b>登录用户</b>。只需要一个 token，程序会把它存在本机，
+之后下载、看图都自动复用。</p>
 
+<p><b>方式 A：自己填 API Key（不打开浏览器自动化）</b></p>
+<ol>
+  <li>用浏览器登录 <b>wallhaven.cc</b>，打开 <b>Settings → Account</b>。</li>
+  <li>复制页面上的 <b>API Key</b>（32 位字母数字）。</li>
+  <li>解压目录里找到 <b><code>wallhaven\\</code></b> 文件夹（和 <code>wallpaper.py</code> 同级），
+      新建一个纯文本文件 <b><code>apikey.txt</code></b>，把 key 粘进去（只写这一行，不要引号、不要多余文字）。</li>
+  <li>保存即可，下次双击 <code>run-wallhaven.cmd</code> 自动读取。</li>
+</ol>
+
+<p><b>方式 B：双击 <code>run-login.cmd</code> 自动取（同时保存浏览器登录态）</b></p>
 <ol>
   <li>双击 <b><code>run-login.cmd</code></b>：会弹出一个 Chrome 窗口和一个小黑窗口。</li>
   <li>在 Chrome 里<b>登录</b>（没账号就点 Register 注册）。
@@ -284,9 +306,10 @@ BODY_ZH = """
 </ol>
 
 <div class="note">
-<b>token 存在哪：</b><code>wallhaven\\apikey.txt</code>（32 位字母数字）+ 登录态
-<code>wallhaven\\auth.json</code>。这两个文件<b>等于你的账号</b>，别发给别人。
-程序每次运行都会自动读它们，<b>不需要你手填任何东西</b>。
+<b>token 存在哪：</b><code>wallhaven\\apikey.txt</code>（32 位字母数字，API 通道用）+
+仅方式 B 会有的登录态 <code>wallhaven\\auth.json</code>（网页通道用）。
+这两个文件<b>等于你的账号</b>，别发给别人。方式 A 对正常使用已经够用；要用
+<code>"source": "wallhaven-web"</code> 网页通道，才需要方式 B 的 <code>auth.json</code>。
 </div>
 
 <table>
@@ -298,7 +321,7 @@ BODY_ZH = """
         <code>run-login.cmd</code>。</td></tr>
 <tr><td>提示 <code>在线校验没过</code> / 401</td>
     <td>到 wallhaven.cc → Settings → Account 点 <b>Regenerate</b>，再双击一次
-        <code>run-login.cmd</code>。</td></tr>
+        <code>run-login.cmd</code>；或者把新 key 填进 <code>wallhaven\\apikey.txt</code>（方式 A）。</td></tr>
 <tr><td>以前能下，现在下不到成人内容</td>
     <td>凭证过期了，双击 <code>run-login.cmd</code> 重登一次。</td></tr>
 </table>
@@ -403,10 +426,21 @@ MD_EN = """# wallhaven wallpaper downloader — user manual
 3. Double-click **`run-wallhaven.cmd`** to fetch a batch (the first run takes a few minutes),
    then **`run-serve.cmd`** to browse.
 
-## 2. Sign in and get a token (once)
+## 2. Get an API token — two ways, pick one
 
-wallhaven only serves NSFW to signed-in users. Sign in once, the token is stored locally, and you
-never sign in again.
+wallhaven only serves NSFW to signed-in users. You need a token once, the program stores it
+locally, and every later download and gallery session reuses it.
+
+**Way A — paste the API key yourself (no browser automation):**
+
+1. Sign in at **wallhaven.cc** in your browser and open **Settings → Account**.
+2. Copy the **API Key** (32 letters and digits).
+3. In the extracted folder, create a plain text file named **`apikey.txt`** inside the
+   **`wallhaven\\`** folder (next to `wallpaper.py`) and paste the key as the only line —
+   no quotes, no extra text.
+4. Save. The next `run-wallhaven.cmd` reads it automatically.
+
+**Way B — let `run-login.cmd` fetch it (also stores the browser session):**
 
 1. Double-click **`run-login.cmd`**; a Chrome window and a console window appear.
 2. Sign in in Chrome (Register if you have no account); if a "verify you are human" challenge
@@ -421,15 +455,16 @@ never sign in again.
    在线校验通过：purity=sfw,sketchy,nsfw
    ```
 
-> The token is in `wallhaven\\apikey.txt`, the browser session in `wallhaven\\auth.json`.
-> Those two files are your account — never share them. The program reads them automatically;
-> you never type anything by hand.
+> The token is in `wallhaven\\apikey.txt` (API channel); the browser session in
+> `wallhaven\\auth.json` exists only when you use Way B (web channel). Those files are your
+> account — never share them. Way A is enough for normal use; Way B additionally gives you
+> `auth.json`, which `"source": "wallhaven-web"` needs.
 
 | Symptom | What to do |
 |---|---|
 | Console keeps showing `Cloudflare 校验中` | Click the human-verification checkbox in Chrome |
 | Says `现在没有登录。` then stops | Sign in manually in Chrome, it resumes; or run `run-login.cmd` again |
-| `在线校验没过` / 401 | Settings → Account → Regenerate, then run `run-login.cmd` again |
+| `在线校验没过` / 401 | Settings → Account → Regenerate, then run `run-login.cmd` again — or paste the new key into `wallhaven\\apikey.txt` (Way A) |
 | NSFW worked before, not now | Token expired, run `run-login.cmd` again |
 
 > Console output is in Chinese; the strings above are quoted verbatim from the program.
@@ -513,10 +548,20 @@ MD_ZH = """# wallhaven 壁纸下载器 —— 使用说明
 2. 双击 **`run-login.cmd`** 登录一次（第二节）。
 3. 双击 **`run-wallhaven.cmd`** 下载一批图（第一次要等几分钟），再双击 **`run-serve.cmd`** 看图。
 
-## 二、登录并获取 Token（最重要）
+## 二、获取 Token —— 两种方式，选一种
 
-wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，之后不用再登。
+wallhaven 的成人内容只给登录用户。只要一个 token，程序存在本机，之后下载、看图自动复用。
 下面引用的是控制台里实际会出现的原文。
+
+**方式 A：自己填 API Key（不打开浏览器自动化）**
+
+1. 用浏览器登录 **wallhaven.cc**，打开 **Settings → Account**。
+2. 复制页面上的 **API Key**（32 位字母数字）。
+3. 解压目录里找到 **`wallhaven\\`** 文件夹（和 `wallpaper.py` 同级），新建纯文本文件
+   **`apikey.txt`**，把 key 粘进去（只写这一行，不要引号、不要多余文字）。
+4. 保存即可，下次双击 `run-wallhaven.cmd` 自动读取。
+
+**方式 B：双击 `run-login.cmd` 自动取（同时保存浏览器登录态）**
 
 1. 双击 **`run-login.cmd`**，会弹出 Chrome 和小黑窗口。
 2. 在 Chrome 里登录（没账号点 Register）；出现「验证你是人类」就点一下勾选框。
@@ -529,14 +574,15 @@ wallhaven 的成人内容只给登录用户。登录一次，凭证存本机，�
    在线校验通过：purity=sfw,sketchy,nsfw
    ```
 
-> token 在 `wallhaven\\apikey.txt`，登录态在 `wallhaven\\auth.json`。
-> 这两个文件等于你的账号，别外传；程序每次运行自动读，不用手填。
+> token 在 `wallhaven\\apikey.txt`（API 通道）；登录态 `wallhaven\\auth.json` 只有方式 B 才有
+> （网页通道）。这两个文件等于你的账号，别外传。方式 A 对正常使用已经够用；要用
+> `"source": "wallhaven-web"` 网页通道，才需要方式 B 的 `auth.json`。
 
 | 遇到的情况 | 怎么办 |
 |---|---|
 | 一直显示 `Cloudflare 校验中` | 在 Chrome 里点一下人机验证勾选框 |
 | 提示「现在没有登录」后停住 | 在 Chrome 里手动登录，脚本会自动继续；或登录完再跑一次 `run-login.cmd` |
-| 提示 `在线校验没过` / 401 | Settings → Account 点 Regenerate，再跑一次 `run-login.cmd` |
+| 提示 `在线校验没过` / 401 | Settings → Account 点 Regenerate，再跑一次 `run-login.cmd`；或者把新 key 填进 `wallhaven\\apikey.txt`（方式 A） |
 | 以前能下、现在下不到 | 凭证过期，重跑 `run-login.cmd` |
 
 ## 三、配置 config.json（关键词 / 代理 / 账号）

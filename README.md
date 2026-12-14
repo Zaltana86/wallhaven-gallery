@@ -122,6 +122,12 @@ do not share**; `.gitignore` already excludes them. The login script validates o
 capturing, and only prints `在线校验通过：purity=sfw,sketchy,nsfw` when it actually works.
 Console output across the project is in Chinese.
 
+**Two ways to get a token** (pick one):
+- **Manual**: sign in at wallhaven.cc → **Settings → Account**, copy the **API Key**, and paste it
+  as the only line of `src/wallhaven/apikey.txt` (create the file if it does not exist).
+- **Script**: run `src/wallhaven/wallhaven_login.py` and sign in — it writes `apikey.txt` and also
+  `auth.json` (needed only for `"source": "wallhaven-web"`).
+
 ## Directory layout
 
 ```

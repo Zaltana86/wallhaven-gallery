@@ -116,6 +116,12 @@ config.json 不用改，照样跑。
 `.gitignore` 已排除。登录脚本抓完会自动在线校验，控制台出现
 `在线校验通过：purity=sfw,sketchy,nsfw` 才算成功。
 
+**获取 token 的两种方式**（选一种）：
+- **手动**：浏览器登录 wallhaven.cc → **Settings → Account**，复制 **API Key**，粘到
+  `src/wallhaven/apikey.txt`（文件不存在就新建，只写这一行）。
+- **脚本**：运行 `src/wallhaven/wallhaven_login.py` 登录一次，它会写 `apikey.txt`，
+  同时写 `auth.json`（只有 `"source": "wallhaven-web"` 网页通道才需要它）。
+
 ## 目录结构
 
 ```
