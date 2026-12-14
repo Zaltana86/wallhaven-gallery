@@ -210,7 +210,7 @@ def _ratio_nodes(cat, ratios, prefix: str = ""):
 
 
 PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
-<title>$title ($total)</title>
+<title>wallhaven-gallery</title>
 <style>
  :root{
    --bg:#0d0f12; --bar:rgba(15,17,21,.88); --line:#23262c; --ink:#e6e8eb;

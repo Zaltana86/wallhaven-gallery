@@ -39,6 +39,7 @@ import argparse
 import ctypes
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -581,6 +582,10 @@ class Handler(SimpleHTTPRequestHandler):
     def _page(self):
         QUIT["served"] = time.time()      # 有页面请求 = 没在关窗（刷新会取消退出）
         html = INDEX.read_text(encoding="utf-8")
+        # 窗口标题固定成程序名：Chrome --app 的标题栏取的就是 <title>，
+        # 旧 wall.html 里还是「目录名 (N)」，这里统一盖掉（新生成的页面已经是这个标题）。
+        html = re.sub(r"<title>.*?</title>", "<title>wallhaven-gallery</title>",
+                      html, count=1, flags=re.S)
         # 页面没有 <head>，把 token 插在 charset 后面（找不到就退回插到最前面）
         if '<meta charset="utf-8">' in html:
             html = html.replace('<meta charset="utf-8">',
@@ -618,17 +623,57 @@ CHROME_CANDIDATES = [
 ]
 
 
+def _centered_window(width: int = 1500, height: int = 950) -> tuple:
+    """算出窗口该用的宽高和左上角坐标（在主屏工作区里居中，避开任务栏）。
+
+    返回 (w, h, x, y)，单位是 Chrome 认的逻辑像素（DIP）：这个进程是 DPI 无感知的，
+    GetSystemMetrics / SystemParametersInfo 返回的正好也是逻辑值，两边一致。
+    屏幕比 1500x950 小时把窗口缩到能放下的尺寸，仍然居中。
+    """
+    left = top = 0
+    avail_w = avail_h = 0
+    try:
+        from ctypes import wintypes
+        rect = wintypes.RECT()
+        # SPI_GETWORKAREA = 0x0030：工作区 = 屏幕减去任务栏
+        if ctypes.windll.user32.SystemParametersInfoW(
+                0x0030, 0, ctypes.byref(rect), 0):
+            left, top = rect.left, rect.top
+            avail_w = rect.right - rect.left
+            avail_h = rect.bottom - rect.top
+    except Exception:                                     # noqa: BLE001
+        pass
+    if avail_w <= 0 or avail_h <= 0:
+        try:
+            avail_w = ctypes.windll.user32.GetSystemMetrics(0)
+            avail_h = ctypes.windll.user32.GetSystemMetrics(1)
+            left = top = 0
+        except Exception:                                 # noqa: BLE001
+            pass
+    if avail_w <= 0 or avail_h <= 0:
+        return width, height, 0, 0
+
+    w = max(320, min(width, avail_w - 80))
+    h = max(240, min(height, avail_h - 80))
+    x = left + max(0, (avail_w - w) // 2)
+    y = top + max(0, (avail_h - h) // 2)
+    return w, h, x, y
+
+
 def open_app_window(url: str):
     """用 Chrome 的 --app 模式开一个没有地址栏的窗口，看起来就像客户端。
 
+    窗口默认 1500x950，位置按主屏工作区算出来居中（--window-position）。
     返回 Popen，调用方拿它守望：这个进程结束（= 窗口被关掉）就退出服务。
     `--disable-background-mode` 很关键：不加的话窗口关了 Chrome 进程还赖在后台，
     下次启动就会「交给已有实例」，守望那条路就失效。
     """
+    w, h, x, y = _centered_window()
     for exe in CHROME_CANDIDATES:
         if Path(exe).exists():
             return subprocess.Popen([
-                exe, f"--app={url}", "--window-size=1500,950",
+                exe, f"--app={url}",
+                f"--window-size={w},{h}", f"--window-position={x},{y}",
                 "--disable-background-mode", "--no-first-run", "--no-default-browser-check",
                 "--user-data-dir=%s" % (W.BASE_DIR / ".wall_app_profile"),
             ])
