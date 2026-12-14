@@ -327,9 +327,12 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  #lb img{max-width:100vw;max-height:calc(100vh - 64px);width:auto;height:auto;
          object-fit:contain;background:#0b0b0b;border-radius:0;box-shadow:none}
  #lb .cap{position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 18px;font-size:12px;
-          color:#a2a9b3;background:#0a0c0f;border-top:1px solid #20242b;
-          display:flex;gap:10px;align-items:center}
- #lbIdx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+          color:#a2a9b3;background:#0a0c0f;border-top:1px solid #20242b}
+ /* 按钮组永远居中：左边那张图的编号/分辨率再长，也不带偏它 */
+ #lb .cap .acts{position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);
+                display:flex;gap:10px;align-items:center}
+ #lbIdx{position:absolute;left:18px;top:0;bottom:0;line-height:64px;max-width:calc(50% - 290px);
+        min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #lb .cap .act{background:var(--accent);color:#fff;border:1px solid #5c9be8;border-radius:999px;
                padding:5px 14px;font:inherit;font-size:12px;cursor:pointer;
                transition:background .15s,transform .1s}
@@ -342,7 +345,9 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  #lb .cap .act.danger{background:#8a2430;border-color:#c2536f;color:#fff}
  #lb .cap .act.danger:hover{background:#a83244}
  #lb .cap .act[hidden]{display:none}
- #lb .cap .msg{color:#7fb0ea;font-size:12px}
+ #lb .cap .msg{position:absolute;right:18px;top:0;bottom:0;line-height:64px;
+              max-width:calc(50% - 290px);overflow:hidden;text-overflow:ellipsis;
+              white-space:nowrap;color:#7fb0ea;font-size:12px}
  #lb .nav,#lb .x{position:absolute;opacity:0;transition:opacity .16s ease;
                  background:rgba(18,21,26,.86);border:1px solid #313742;color:#e6e8eb;
                  cursor:pointer;user-select:none;display:flex;align-items:center;
@@ -483,11 +488,13 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   <button class="x" id="lbX" type="button" data-t="close">×</button>
   <div class="zoomhint" id="lbHint"><span class="en">Double-click to zoom to 1:1 · drag to pan · double-click again to reset</span><span class="zh">双击放大到原始像素 · 拖动移动 · 再双击复原</span></div>
   <div class="cap"><span id="lbIdx"></span>
+    <span class="acts">
     <button class="act" id="lbWall" type="button"><span class="en">Set as wallpaper</span><span class="zh">设为壁纸</span></button>
     <button class="act ghost" id="lbFav" type="button"><span class="en">♡ Favorite</span><span class="zh">♡ 收藏</span></button>
     <button class="act ghost" id="lbLib" type="button"><span class="en">▤ Add to library</span><span class="zh">▤ 加入轮放库</span></button>
     <button class="act ghost" id="lbReveal" type="button"><span class="en">Show in folder</span><span class="zh">打开位置</span></button>
     <button class="act ghost danger" id="lbDel" type="button"><span class="en">Delete</span><span class="zh">删除</span></button>
+    </span>
     <span class="msg" id="lbMsg"></span>
   </div>
 </div>

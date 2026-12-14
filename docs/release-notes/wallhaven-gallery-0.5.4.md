@@ -23,7 +23,9 @@ early when there is nothing playable.
 **Lightbox polish**
 
 - Double-clicking the empty area no longer selects the image (it used to turn blue).
-- Bottom buttons are ordered: **Set as wallpaper · Favorite · Add to library · Show in folder · Delete**.
+- Bottom buttons are ordered: **Set as wallpaper · Favorite · Add to library · Show in folder · Delete**,
+  and the group is always centred — a long image caption on the left no longer pushes it sideways
+  (the caption is ellipsised instead).
 
 **Memory**
 
@@ -60,7 +62,8 @@ early when there is nothing playable.
 **灯箱细节**
 
 - 双击空白处不再选中图片（以前会变蓝）；`#lb` 加了 `user-select:none`。
-- 大图底部按钮顺序：**设为壁纸 · 收藏 · 加入轮放库 · 打开位置 · 删除**。
+- 大图底部按钮顺序：**设为壁纸 · 收藏 · 加入轮放库 · 打开位置 · 删除**；整组按钮固定在底栏正中，
+  左边的图片信息再长也不会把它带偏（信息过长就省略号）。
 
 **内存**
 
