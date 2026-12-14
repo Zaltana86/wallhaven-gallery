@@ -4,6 +4,10 @@
 
 ### What's new
 
+**Lightbox: clicking the empty area no longer closes it.** Only the **✕** button (or `Esc`) does —
+a stray click next to the image used to drop you back to the grid and lose your place. The same
+behaviour applies to the lightbox opened from the favorites panel.
+
 **Documentation only** — the manual now lists both ways to get an API token in section 2:
 
 - **Way A (manual)** — sign in at wallhaven.cc → **Settings → Account** → copy the **API Key** →
@@ -25,6 +29,9 @@ are documented in both READMEs.
 - `wallhaven-gallery-0.5.3.zip` — 轻量版，需要 Python 3.10+
 
 ### 这版改了什么
+
+**灯箱：点空白处不再关闭。** 只有右上角的 **✕**（或 `Esc`）能关 —— 以前在图片旁边手滑一下就
+退回网格，还得重新找刚才看到哪张。从收藏夹点开的灯箱也是同样的行为。
 
 **只改说明书** —— 第二节把获取 token 的两种方式都写清楚了：
 

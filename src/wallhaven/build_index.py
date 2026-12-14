@@ -1366,10 +1366,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     e.stopPropagation();
     closeLb();
   });
-  // 点空白处（图以外）也关
-  lb.addEventListener('click', function (e) {
-    if (e.target === lb) closeLb();
-  });
+  // 不再「点空白处关闭」：只认右上角的 ✕（和 Esc）—— 点图旁边的手滑一下就退出，
+  // 回来还得重新找刚才看到哪张。灯箱开着时空白处什么都不做。
   lbImg.addEventListener('click', function (e) { e.stopPropagation(); });
 
   // ---- 收藏夹（收藏的这几张 = Windows 轮放列表）----
