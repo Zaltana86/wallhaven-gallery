@@ -285,12 +285,21 @@ uv run python tools\release.py --dry-run   # 只看它要做什么，不动远�
    正文仍取 `docs/release-notes/<tag>.md`，没有这个文件就 `--generate-notes`。
    用的 `GITHUB_TOKEN`（workflow 里 `permissions: contents: write`），**不用配任何 secret**。
 
-2. **手动试跑**：仓库页 Actions → Build & Release → Run workflow。
-   只打包不发布，两个 zip 在运行页面下方 Artifacts 里下载（保留 7 天）。
+2. **手动运行（也能直接发版）**：Actions → Build & Release → Run workflow，有两个输入：
+
+   - `release`：勾选（默认）= 打包完自动发 Release；取消 = 只打包，zip 在运行页面下方
+     Artifacts 里下载（保留 7 天）。
+   - `tag`：留空 = 用当前分支的代码，tag 自动取 `wallhaven-gallery-<tools/version.txt>`；
+     远端没有这个 tag 时自动在当前提交上创建并推送，已有就校验它必须指向同一提交。
+     填已有 tag（如 `wallhaven-gallery-0.5.4`）= 检出那个 tag 的代码重新打包，并更新它的 Release。
+
+   「Use workflow from」选的是跑哪个分支上的 workflow 文件；要发布哪份代码看 `tag`
+   （留空 = 当前分支）。
 
 **注意**
 
-- 只在 `wallhaven-gallery-*` tag 推送时触发；tag 和 `version.txt` 对不上会在发布前直接失败。
+- tag 推送、手动 Run workflow 都会触发；发布时 tag 必须和这次检出的 `version.txt` 一致。
+- 手动触发会自己创建 tag（用 GITHUB_TOKEN，不会再触发本 workflow，不会循环）。
 - 想重新发同一个版本：不要删/重打 tag，直接 Actions 里重跑（或本地 `tools/release.py`），
   已有 Release 会被更新而不是新建。
 - `tools/build_dist.py` 自动调用 `tools/build_manual.py` 生成 PDF，CI 上依赖 Edge headless；

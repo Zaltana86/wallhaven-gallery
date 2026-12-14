@@ -2,14 +2,28 @@ name: Build & Release
 
 # 什么时候跑：
 #   1) push 一个 wallhaven-gallery-* 的 tag  -> 打包 + 发布 GitHub Release
-#   2) 手动点 Run workflow                    -> 只打包，zip 在 Artifacts 里下载
+#   2) 手动点 Run workflow                    -> 默认也是打包 + 发 Release：
+#        - release 勾选（默认）：打包后自动发版
+#        - release 不勾：只打包，zip 在运行页面的 Artifacts 里
+#        - tag 留空：用当前分支代码，tag 自动取 wallhaven-gallery-<tools/version.txt>
+#        - tag 填已有 tag（如 wallhaven-gallery-0.5.4）：按那个 tag 的代码重新打包并更新它的 Release
 on:
   push:
     tags:
       - "wallhaven-gallery-*"
   workflow_dispatch:
+    inputs:
+      release:
+        description: "发布 Release（勾选：打包后自动发版；取消：只打包，zip 在 Artifacts 里）"
+        type: boolean
+        default: true
+      tag:
+        description: "可选：已有 tag（如 wallhaven-gallery-0.5.4），按它的代码重发；留空=用当前分支代码，自动用 wallhaven-gallery-<version.txt> 当 tag"
+        type: string
+        required: false
+        default: ""
 
-# 发布 Release 要写仓库内容，GITHUB_TOKEN 默认只读，这里显式给写权限
+# 发布 Release / 创建 tag 要写仓库内容，GITHUB_TOKEN 默认只读，这里显式给写权限
 permissions:
   contents: write
 
@@ -22,6 +36,44 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # 手动触发且填了 tag：检出那个 tag；否则检出触发提交（push tag 时就是该 tag 的提交）
+          ref: ${{ inputs.tag || github.sha }}
+
+      - name: Resolve release target
+        id: rel
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_RELEASE: ${{ inputs.release }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = (Get-Content tools\version.txt -Raw).Trim()
+          $autoTag = "wallhaven-gallery-$ver"
+          if ($env:EVENT_NAME -eq 'push') {
+            $publish = $true
+            $tag = $env:GITHUB_REF_NAME
+          } else {
+            $publish = ($env:INPUT_RELEASE -eq 'true')
+            $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG.Trim() } else { $autoTag }
+          }
+          "publish=$($publish.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "publish=$publish  tag=$tag  version=$ver"
+
+      - name: Validate release tag
+        if: steps.rel.outputs.publish == 'true'
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          VERSION: ${{ steps.rel.outputs.version }}
+        run: |
+          $expected = "wallhaven-gallery-$($env:VERSION)"
+          if ($env:TAG -cne $expected) {
+            Write-Error "Tag '$($env:TAG)' does not match tools/version.txt ('$($env:VERSION)' -> expected '$expected')."
+            exit 1
+          }
+          Write-Host "ok: $($env:TAG)"
 
       - name: Install uv (and Python 3.10)
         uses: astral-sh/setup-uv@v5
@@ -61,32 +113,54 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Check tag matches tools/version.txt
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          $ver = (Get-Content tools\version.txt -Raw).Trim()
-          $tag = $env:GITHUB_REF_NAME
-          if ($tag -ne "wallhaven-gallery-$ver") {
-            Write-Error "Tag '$tag' does not match tools/version.txt ('$ver' -> expected 'wallhaven-gallery-$ver')."
-            exit 1
-          }
-          Write-Host "ok: $tag"
-
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.rel.outputs.publish == 'true'
         env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          VERSION: ${{ steps.rel.outputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
 
-          $tag = $env:GITHUB_REF_NAME
-          $ver = (Get-Content tools\version.txt -Raw).Trim()
+          $tag = $env:TAG
+          $ver = $env:VERSION
           $title = "wallhaven-gallery $ver"
           $notes = "docs\release-notes\$tag.md"
           $assets = @(Get-ChildItem dist\*.zip | ForEach-Object { $_.FullName })
 
+          $head = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $head) {
+            Write-Error "Cannot resolve HEAD commit."
+            exit 1
+          }
+
+          # 1) 远程 tag：有就必须指向这次打包的提交；没有就在这个提交上补一个（手动触发 + 新版本号的情况）
+          $tagLines = @(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $direct = $null
+          $peeled = $null
+          foreach ($line in $tagLines) {
+            $sha, $ref = $line -split "`t", 2
+            if ($ref -ceq "refs/tags/$tag") { $direct = $sha }
+            elseif ($ref -ceq "refs/tags/$tag^{}") { $peeled = $sha }
+          }
+          if ($direct) {
+            $tagCommit = if ($peeled) { $peeled } else { $direct }
+            if ($tagCommit -ne $head) {
+              Write-Error "Tag '$tag' already exists at commit $tagCommit, but this run built $head. Bump tools/version.txt first, or select that tag in the tag input."
+              exit 1
+            }
+            Write-Host "tag exists: $tag -> $tagCommit"
+          } else {
+            Write-Host "tag $tag not found on remote; creating it at $head"
+            git tag -a $tag -m "wallhaven-gallery $ver"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git push origin "refs/tags/$tag"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          # 2) Release：已存在就更新附件/标题/正文，否则新建
           $existing = $false
           gh release view $tag --json url 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) { $existing = $true }
@@ -109,3 +183,4 @@ jobs:
             }
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          Write-Host "Release ready: https://github.com/$($env:GITHUB_REPOSITORY)/releases/tag/$tag"
