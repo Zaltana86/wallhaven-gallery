@@ -635,6 +635,36 @@ def open_app_window(url: str):
     return None
 
 
+_CTRL_CB = None            # 保住引用：回调被 GC 掉后 ctypes 会崩
+
+
+def _hook_console_close(proc) -> None:
+    """关黑窗口（点 × 或按 Ctrl+C）时，把我们自己起的 Chrome 也关掉。
+
+    Windows 的关窗口事件不走 Python 的 finally，只能挂控制台回调；
+    Ctrl+C 同样会进这个回调。返回 False = 继续走默认退出流程。
+    只动 `open_app_window()` 起的那个进程（独立 user-data-dir），不影响日常浏览器。
+    """
+    global _CTRL_CB
+    if os.name != "nt" or proc is None:
+        return
+    try:
+        from ctypes import wintypes
+
+        def handler(_event):
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+            return False
+
+        _CTRL_CB = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)(handler)
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(_CTRL_CB, True)
+    except Exception as exc:                          # noqa: BLE001
+        print("[窗口] 关闭联动挂不上（不影响使用）：", exc, flush=True)
+
+
 def index_stale() -> bool:
     """索引页是不是该重建：文件不在，或者比图库里最新的图还旧。
 
@@ -720,6 +750,7 @@ def main() -> None:
             webbrowser.open(url)
         else:
             threading.Thread(target=watch_client, args=(proc,), daemon=True).start()
+            _hook_console_close(proc)
 
     try:
         httpd.serve_forever()
@@ -727,6 +758,13 @@ def main() -> None:
         print("\n已退出")
     finally:
         httpd.server_close()
+        # 正文：服务停了，我们自己起的那个 Chrome 窗口也别留着
+        # （它有独立 user-data-dir，不会影响平时用的浏览器；关掉窗口、内存就还回去）
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
 
 
 if __name__ == "__main__":

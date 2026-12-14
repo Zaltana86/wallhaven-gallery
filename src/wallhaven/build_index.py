@@ -321,7 +321,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  #lb{position:fixed;inset:0;z-index:100;background:rgba(6,7,9,.96);
      display:flex;align-items:center;justify-content:center;
      padding:0 0 64px;                 /* 给底部按钮栏留位置，图片不再压着按钮 */
-     opacity:0;pointer-events:none;transition:opacity .15s ease}
+     opacity:0;pointer-events:none;transition:opacity .15s ease;
+     user-select:none;-webkit-user-select:none}   /* 双击空白处别把图片/文字选中变蓝 */
  #lb.on{opacity:1;pointer-events:auto}
  #lb img{max-width:100vw;max-height:calc(100vh - 64px);width:auto;height:auto;
          object-fit:contain;background:#0b0b0b;border-radius:0;box-shadow:none}
@@ -483,10 +484,10 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   <div class="zoomhint" id="lbHint"><span class="en">Double-click to zoom to 1:1 · drag to pan · double-click again to reset</span><span class="zh">双击放大到原始像素 · 拖动移动 · 再双击复原</span></div>
   <div class="cap"><span id="lbIdx"></span>
     <button class="act" id="lbWall" type="button"><span class="en">Set as wallpaper</span><span class="zh">设为壁纸</span></button>
-    <button class="act ghost" id="lbReveal" type="button"><span class="en">Show in folder</span><span class="zh">打开位置</span></button>
-    <button class="act ghost danger" id="lbDel" type="button"><span class="en">Delete</span><span class="zh">删除</span></button>
     <button class="act ghost" id="lbFav" type="button"><span class="en">♡ Favorite</span><span class="zh">♡ 收藏</span></button>
     <button class="act ghost" id="lbLib" type="button"><span class="en">▤ Add to library</span><span class="zh">▤ 加入轮放库</span></button>
+    <button class="act ghost" id="lbReveal" type="button"><span class="en">Show in folder</span><span class="zh">打开位置</span></button>
+    <button class="act ghost danger" id="lbDel" type="button"><span class="en">Delete</span><span class="zh">删除</span></button>
     <span class="msg" id="lbMsg"></span>
   </div>
 </div>
@@ -713,6 +714,32 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 
   var figures = Array.prototype.slice.call(document.querySelectorAll('figure'));
   var ROOT_ITEMS = [{l: T('all'), v: '', n: DATA.total}].concat(DATA.nodes);
+
+  // ---- 缩略图内存：滚出很远的卡片把位图释放掉 ----
+  // 1952 张缩略图全部解码后 ≈ 500 MB（360×200×4 字节 × 1952），浏览器会一直留着，
+  // 笔记本就明显卡。这里只保留视野上下 ±1200px 的图，其余换成 1px 透明占位，
+  // 滚回来再放回去 —— 显示效果一样，但内存有个上限。
+  (function watchThumbs() {
+    if (!('IntersectionObserver' in window)) return;
+    var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('figure img'));
+    imgs.forEach(function (img) {
+      if (!img.getAttribute('data-src')) img.setAttribute('data-src', img.getAttribute('src') || '');
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var img = en.target;
+        var real = img.getAttribute('data-src') || '';
+        if (!real) return;
+        if (en.isIntersecting) {
+          if (img.getAttribute('src') !== real) img.setAttribute('src', real);
+        } else if (img.getAttribute('src') !== BLANK) {
+          img.setAttribute('src', BLANK);
+        }
+      });
+    }, {rootMargin: '1200px 0px'});
+    imgs.forEach(function (img) { io.observe(img); });
+  })();
 
   var stack = [];   // 已打开的菜单元素（树形面板只有一层）
   var path = [];
@@ -1360,6 +1387,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     lb.classList.remove('on');
     lb.setAttribute('aria-hidden', 'true');
     lbImg.removeAttribute('src');
+    preload = {};          // 关灯箱就把预取的原图放过（4K 图解码一张几十 MB）
   }
 
   figures.forEach(function (f) {
@@ -2191,7 +2219,7 @@ def render_page(entries, tree, title: str, base_dir: Path, keep_category: bool =
             f'<figure data-cat="{cat}" data-purity="{purity}" '
             f'data-ratio="{ratio}" data-res="{res}">'
             f'<a href="{href}" target="_blank" rel="noopener">'
-            f'<img loading="lazy" src="{thumb_ref}" alt=""></a>'
+            f'<img loading="lazy" decoding="async" src="{thumb_ref}" alt=""></a>'
             f"<figcaption>{cap}</figcaption></figure>"
         )
 

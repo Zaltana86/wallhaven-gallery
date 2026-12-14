@@ -20,6 +20,19 @@ collecting; a separate **▤ Library** decides what actually rotates on the desk
 folder that is currently playing — the copy step now validates the source list first and returns
 early when there is nothing playable.
 
+**Lightbox polish**
+
+- Double-clicking the empty area no longer selects the image (it used to turn blue).
+- Bottom buttons are ordered: **Set as wallpaper · Favorite · Add to library · Show in folder · Delete**.
+
+**Memory**
+
+- Thumbnails far off-screen (beyond 1200 px) are replaced by a 1-pixel placeholder and restored
+  when scrolled back, so the ~500 MB of decoded thumbnails for a 2000-image library no longer stays
+  resident forever. Preloaded full-size neighbours are dropped when the lightbox closes.
+- Closing the program (console window / Ctrl+C) now also closes the Chrome window it opened, so
+  the browser process no longer lingers and holds that memory.
+
 ---
 
 <details>
@@ -42,5 +55,17 @@ early when there is nothing playable.
 
 **顺手修的一个安全点：** 轮放库空着点「开始轮放」，以前会先把 `_slideshow` 目录清空再报错，
 现在先校验列表，一张可用的都没有就直接返回，不动正在播放的那批文件。
+
+**灯箱细节**
+
+- 双击空白处不再选中图片（以前会变蓝）；`#lb` 加了 `user-select:none`。
+- 大图底部按钮顺序：**设为壁纸 · 收藏 · 加入轮放库 · 打开位置 · 删除**。
+
+**内存**
+
+- 滚出视野 1200px 以外的缩略图换成 1 像素占位，滚回来再恢复 —— 两千张缩略图全部解码
+  要占五百多 MB，以前会一直留在浏览器里；灯箱关闭时也把预取的相邻大图丢掉。
+- 关掉程序（黑窗口 / Ctrl+C）时，把程序自己开的那个 Chrome 窗口也一起关掉，
+  浏览器进程不再留着吃内存。python 进程本身不存图片，占内存的是浏览器。
 
 </details>
