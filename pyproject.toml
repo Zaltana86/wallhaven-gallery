@@ -1,5 +1,5 @@
 [project]
-name = "spider"
+name = "wallhaven-gallery"
 version = "0.1.0"
 description = "wallhaven bulk downloader + local gallery (filters / lightbox / favorites / slideshow)"
 readme = "README.md"

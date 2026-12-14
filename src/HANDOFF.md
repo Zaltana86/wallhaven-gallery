@@ -617,8 +617,8 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
   登录脚本还会读 `proxy`，显式地址会通过 `CDP(proxy=...)` 传给 Chrome（`--proxy-server`）。
 - **打包脚本**：`<项目根>\tools\build_dist.py`
   - 不带参数，两个包一起出（说明书只在开头生成一次，两个包共用）：
-    - `dist/wallhaven-dl-<ver>.zip`：0.7 MB，对方要自己装 Python
-    - `dist/wallhaven-dl-<ver>-portable.zip`：16 MB，**内置精简 CPython 3.10**，对方不用装 Python
+    - `dist/wallhaven-gallery-<ver>.zip`：0.7 MB，对方要自己装 Python
+    - `dist/wallhaven-gallery-<ver>-portable.zip`：16 MB，**内置精简 CPython 3.10**，对方不用装 Python
   - **包里只有 3 个 .cmd**：`run-login.cmd`（登录取 token）、`run-serve.cmd`（看图/设壁纸/收藏）、
     `run-wallhaven.cmd`（下载）。轻量版另加 `setup.cmd` 装依赖。
     `run-index.cmd` 已删（下载结尾会自动重建索引，用户不用点）、`run-purity.cmd` 删、

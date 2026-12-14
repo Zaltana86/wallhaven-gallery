@@ -615,8 +615,8 @@ def img_b64(path: Path, width: int = 1000) -> str:
 
 
 def build_html(body: str, shot: str, lang: str) -> str:
-    tag, title = ("en", "wallhaven-dl user manual") if lang == "en" else \
-                 ("zh-CN", "wallhaven-dl 使用说明")
+    tag, title = ("en", "wallhaven-gallery user manual") if lang == "en" else \
+                 ("zh-CN", "wallhaven-gallery 使用说明")
     page = HEAD.replace("{lang}", tag).replace("{title}", title).replace("{css}", CSS)
     return (page + body).replace("{SHOT_UI}", shot).replace("{VER}", VER)
 

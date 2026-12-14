@@ -3,8 +3,8 @@
     python tools/build_dist.py
 
     不带参数，两个包一起出：
-        dist/wallhaven-dl-<ver>.zip             轻量版（对方自备 Python 3.10+）
-        dist/wallhaven-dl-<ver>-portable.zip    免安装版（内置精简 CPython，解压即用）
+        dist/wallhaven-gallery-<ver>.zip             轻量版（对方自备 Python 3.10+）
+        dist/wallhaven-gallery-<ver>-portable.zip    免安装版（内置精简 CPython，解压即用）
 
     说明书（html / md / pdf）会先生成一次，两个包共用同一批文件。
 
@@ -52,7 +52,7 @@ def read_version() -> str:
 
 
 VERSION = read_version()
-NAME = "wallhaven-dl"
+NAME = "wallhaven-gallery"
 
 # 脚本在 tools/ 里，项目根是上一级；所有路径都相对它算，换机器不用改
 ROOT = Path(__file__).resolve().parents[1]

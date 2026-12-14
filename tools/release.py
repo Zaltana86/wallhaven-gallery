@@ -7,7 +7,7 @@
     uv run python tools\\release.py          # 打 tag（缺的话）→ 建 release → 传两个 zip
 
     uv run python tools\\release.py --dry-run          # 只打印要做什么
-    uv run python tools\\release.py --tag wallhaven-dl-0.5.1
+    uv run python tools\\release.py --tag wallhaven-gallery-0.5.1
 
 正文来源：docs/release-notes/<tag>.md；没有这个文件就用
 「上一个 tag 到 HEAD 的提交列表」自动拼一段。
@@ -30,9 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 NOTES_DIR = ROOT / "docs" / "release-notes"
-OWNER_REPO = "Zaltana86/wallhaven-spider"
-API = f"https://api.github.com/repos/{OWNER_REPO}"
-NAME = "wallhaven-dl"
+DEFAULT_REPO = "Zaltana86/wallhaven-gallery"
+NAME = "wallhaven-gallery"
 
 
 def load_version() -> str:
@@ -44,6 +43,17 @@ def run_git(*args: str, check: bool = True) -> str:
     if check and res.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} 失败：{res.stderr.strip()}")
     return res.stdout.strip()
+
+
+def repo_slug() -> str:
+    """仓库名从 origin 推导：改仓库名后只改 remote，脚本和 workflow 都不用动。"""
+    url = run_git("remote", "get-url", "origin", check=False)
+    m = re.search(r"github\.com[:/]+([^/]+)/([^/\s]+?)(?:\.git)?$", url.strip())
+    return f"{m.group(1)}/{m.group(2)}" if m else DEFAULT_REPO
+
+
+def api_base() -> str:
+    return f"https://api.github.com/repos/{repo_slug()}"
 
 
 def git_token() -> str:
@@ -64,7 +74,7 @@ def api(url: str, token: str, method: str = "GET", data: bytes | None = None,
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Authorization", f"token {token}")
     req.add_header("Accept", "application/vnd.github+json")
-    req.add_header("User-Agent", "wallhaven-dl-release")
+    req.add_header("User-Agent", "wallhaven-gallery-release")
     if data is not None:
         req.add_header("Content-Type", content_type)
     try:
@@ -77,7 +87,7 @@ def api(url: str, token: str, method: str = "GET", data: bytes | None = None,
 
 
 def _version_key(tag: str) -> tuple:
-    """wallhaven-dl-0.4.9 → (0, 4, 9)，用来按版本号而不是字典序挑「上一个 tag」。"""
+    """wallhaven-gallery-0.4.9 → (0, 4, 9)，用来按版本号而不是字典序挑「上一个 tag」。"""
     nums = re.findall(r"\d+", tag.rsplit("-", 1)[-1])
     return tuple(int(n) for n in nums)
 
@@ -127,7 +137,7 @@ def ensure_tag(tag: str, dry: bool) -> None:
 
 
 def find_release(tag: str, token: str) -> dict | None:
-    url = f"{API}/releases/tags/{urllib.parse.quote(tag)}"
+    url = f"{api_base()}/releases/tags/{urllib.parse.quote(tag)}"
     try:
         return api(url, token)
     except RuntimeError as exc:
@@ -153,12 +163,12 @@ def upsert_release(tag: str, title: str, body: str, token: str, dry: bool,
         print(f"  release 已存在（id={rel['id']}），更新标题与正文")
         if dry:
             return rel
-        return api(f"{API}/releases/{rel['id']}", token, "PATCH", payload)
+        return api(f"{api_base()}/releases/{rel['id']}", token, "PATCH", payload)
     print("  创建 release")
     data = json.dumps(dict(common, tag_name=tag), ensure_ascii=False).encode("utf-8")
     if dry:
         return {}
-    return api(f"{API}/releases", token, "POST", data)
+    return api(f"{api_base()}/releases", token, "POST", data)
 
 
 def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
@@ -168,7 +178,7 @@ def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
         for f in files:
             print(f"  （dry-run）release 建好后会上传 {f.name}（{f.stat().st_size / 1024 / 1024:.2f} MB）")
         return
-    have = {a["name"] for a in api(f"{API}/releases/{rid}/assets", token)}
+    have = {a["name"] for a in api(f"{api_base()}/releases/{rid}/assets", token)}
     base = rel["upload_url"].split("{", 1)[0]
     for f in files:
         if f.name in have:
@@ -185,7 +195,7 @@ def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="把 dist/ 的分发包发到 GitHub Release")
-    ap.add_argument("--tag", default=f"{NAME}-{load_version()}", help="默认 wallhaven-dl-<version.txt>")
+    ap.add_argument("--tag", default=f"{NAME}-{load_version()}", help="默认 wallhaven-gallery-<version.txt>")
     ap.add_argument("--notes", help="release 正文文件；默认 docs/release-notes/<tag>.md")
     ap.add_argument("--dry-run", action="store_true", help="只打印，不动远端")
     args = ap.parse_args()
@@ -199,7 +209,7 @@ def main() -> int:
         print(f"dist/ 里没有 {tag}*.zip —— 先跑 `uv run python tools\\build_dist.py`", file=sys.stderr)
         return 2
 
-    print(f"仓库 {OWNER_REPO}")
+    print(f"仓库 {repo_slug()}")
     print(f"tag  {tag}   正文 {len(body)} 字符   附件 {len(zips)} 个")
     ensure_tag(tag, args.dry_run)
     token = git_token()
@@ -207,7 +217,7 @@ def main() -> int:
     upload(rel, zips, token, args.dry_run)
     if rel and not args.dry_run:
         print(f"\n完成：{rel.get('html_url')}")
-        for a in api(f"{API}/releases/{rel['id']}/assets", token):
+        for a in api(f"{api_base()}/releases/{rel['id']}/assets", token):
             print(f"  {a['name']}  {a['size'] / 1024 / 1024:.2f} MB  {a['state']}")
     return 0
 

@@ -1,7 +1,7 @@
 # 推广材料（维护者用）
 
 这个文件不是给用户看的，是给维护者自己用的：录演示、改仓库设置、发帖时的现成文案。
-所有链接都指向 `https://github.com/Zaltana86/wallhaven-spider`。
+所有链接都指向 `https://github.com/Zaltana86/wallhaven-gallery`。
 
 ---
 
@@ -17,7 +17,7 @@ GitHub 的搜索、Explore、相关推荐全靠这几项。现在仓库的 **Top
 
 About 在**仓库首页**：
 
-1. 打开 <https://github.com/Zaltana86/wallhaven-spider>（默认的 Code 标签页）
+1. 打开 <https://github.com/Zaltana86/wallhaven-gallery>（默认的 Code 标签页）
 2. 看**右侧边栏**，About 标题右边有个**齿轮图标**
 3. 点它，弹出 "Edit repository details"
 4. 里面有 Description / Website / Topics 三个输入框
@@ -81,7 +81,7 @@ desktop-wallpaper slideshow anime-wallpaper python windows portable lightbox
 ### Homepage
 
 ```
-https://github.com/Zaltana86/wallhaven-spider/releases/latest
+https://github.com/Zaltana86/wallhaven-gallery/releases/latest
 ```
 
 ### Social preview（在 Settings 里，不在 About 里）
@@ -103,8 +103,8 @@ Release 只有一个 body，所以中英放同一份：英文在上（国际用�
 
 ````markdown
 ### Download
-- **`wallhaven-dl-<ver>-portable.zip`** — Windows x64, unzip and double-click, no Python needed (16 MB)
-- `wallhaven-dl-<ver>.zip` — slim build, requires Python 3.10+
+- **`wallhaven-gallery-<ver>-portable.zip`** — Windows x64, unzip and double-click, no Python needed (16 MB)
+- `wallhaven-gallery-<ver>.zip` — slim build, requires Python 3.10+
 
 ### What it does
 Bulk-download from wallhaven with your own query, then auto-organise into
@@ -121,8 +121,8 @@ full screen, favorite, delete, and hand favorites to the Windows slideshow.
 <summary>中文说明</summary>
 
 ### 下载
-- **`wallhaven-dl-<ver>-portable.zip`** — Windows x64，解压双击即用，不用装 Python（16 MB）
-- `wallhaven-dl-<ver>.zip` — 轻量版，需要 Python 3.10+
+- **`wallhaven-gallery-<ver>-portable.zip`** — Windows x64，解压双击即用，不用装 Python（16 MB）
+- `wallhaven-gallery-<ver>.zip` — 轻量版，需要 Python 3.10+
 
 ### 它做什么
 用你自己的关键词从 wallhaven 批量下载，下完自动按
@@ -219,8 +219,8 @@ rotation.
 Windows x64, and the portable zip bundles a trimmed CPython — 16 MB, unzip, double-click,
 no Python install. The slim zip is 0.7 MB if you already have Python.
 
-Repo: https://github.com/Zaltana86/wallhaven-spider
-Releases: https://github.com/Zaltana86/wallhaven-spider/releases/latest
+Repo: https://github.com/Zaltana86/wallhaven-gallery
+Releases: https://github.com/Zaltana86/wallhaven-gallery/releases/latest
 
 Happy to answer questions about the bucketing logic — the 0.05 rounding and the
 16x10→16x9 merge were the two decisions I went back and forth on the most.
@@ -272,7 +272,7 @@ Two bugs worth mentioning because they cost me the most time:
 Console output is in Chinese (the primary audience); the manual ships in both languages and
 the gallery UI switches at runtime.
 
-https://github.com/Zaltana86/wallhaven-spider
+https://github.com/Zaltana86/wallhaven-gallery
 ```
 
 ### 3.3 V2EX `分享创造`（中文）
@@ -302,14 +302,14 @@ wallhaven 不认的比例（比如 A4 那种 0.70、7:5 的 1.40）会按 0.05 �
 Windows x64，免安装包 16MB（里面带精简 Python），解压双击就行；有 Python 环境的话
 用 0.7MB 的轻量版。
 
-- 仓库：https://github.com/Zaltana86/wallhaven-spider
-- 下载：https://github.com/Zaltana86/wallhaven-spider/releases/latest
+- 仓库：https://github.com/Zaltana86/wallhaven-gallery
+- 下载：https://github.com/Zaltana86/wallhaven-gallery/releases/latest
 
 成人内容需要在脚本里登录一次拿 token，说明书里写了步骤。
 ```
 
 > ⚠️ 上面第二个链接有个笔误（`wallhaven` 少个 e），发之前记得核对成
-> `wallhaven-spider`。
+> `wallhaven-gallery`。
 
 ### 3.4 小众软件（appinn）投稿
 

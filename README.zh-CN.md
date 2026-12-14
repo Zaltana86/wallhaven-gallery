@@ -1,13 +1,13 @@
 # wallhaven 壁纸爬虫 + 本地图库
 
-![GitHub stars](https://img.shields.io/github/stars/Zaltana86/wallhaven-spider?style=flat-square)
+![GitHub stars](https://img.shields.io/github/stars/Zaltana86/wallhaven-gallery?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-6c757d?style=flat-square)
 ![Deps](https://img.shields.io/badge/runtime%20deps-4-2ea44f?style=flat-square)
 
 [English](README.md) · 中文
 
-**[下载最新版 →](https://github.com/Zaltana86/wallhaven-spider/releases/latest)**
+**[下载最新版 →](https://github.com/Zaltana86/wallhaven-gallery/releases/latest)**
 —— Windows x64，解压，双击 `run-wallhaven.cmd`。不用装 Python、不用装依赖、不用配置。
 
 ![演示](docs/demo.gif)

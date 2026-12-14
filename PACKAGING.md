@@ -10,7 +10,7 @@
 - `danbooru/fetch.py` 支持同目录 `config.json` 覆盖 `tags / count / images_only / proxy / out_root /
   passes / retries / sleep_request`。
 - 两份 JSON 都按 `utf-8-sig` 读 —— Windows 记事本和 `Set-Content` 默认带 BOM，不兼容就白给。
-- 打包脚本 `<项目根>\tools\build_dist.py`，产物在 `dist/wallhaven-dl-<ver>.zip`。
+- 打包脚本 `<项目根>\tools\build_dist.py`，产物在 `dist/wallhaven-gallery-<ver>.zip`。
   构建脚本一律放 `tools/`：`src/` 下的东西会被原样复制进包，放里面就只能靠 `SKIP_FILES`
   手写黑名单把自己排除掉（v0.4.8 之前就是这样，现在不需要了）。
 - **配置在包里是两份**（v0.4.8 起）：`config.json` 是纯合法 JSON、零注释（`build_dist.py`
@@ -21,10 +21,10 @@
 
 ## 方案 A+：自带 Python 的免安装版（已实现，推荐对外分发）
 
-产物：`dist/wallhaven-dl-0.3.1-portable.zip`，**17.0 MB**，解压 42 MB，对方什么都不用装。
+产物：`dist/wallhaven-gallery-0.3.1-portable.zip`，**17.0 MB**，解压 42 MB，对方什么都不用装。
 
 ```
-wallhaven-dl-0.3.1-portable/
+wallhaven-gallery-0.3.1-portable/
   python/                精简 CPython 3.10.22 + 预装好的 4 个依赖（42 MB）
   wallhaven/  danbooru/  代码
   config.json            生效配置：纯 JSON、无注释（用户改这个）
@@ -65,8 +65,8 @@ wallhaven-dl-0.3.1-portable/
 
 ```
 python <项目根>\tools\build_dist.py    # 不带参数，两个包一起出：
-                                        #   wallhaven-dl-<ver>.zip           轻量版（0.7 MB，要装 Python）
-                                        #   wallhaven-dl-<ver>-portable.zip  免安装版（16 MB，内置运行时）
+                                        #   wallhaven-gallery-<ver>.zip           轻量版（0.7 MB，要装 Python）
+                                        #   wallhaven-gallery-<ver>-portable.zip  免安装版（16 MB，内置运行时）
 ```
 
 venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` 也行 ——
@@ -82,10 +82,10 @@ venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` �
 
 ## 方案 A：便携源码包（轻量版的形态，留着做小分发包）
 
-产物：`dist/wallhaven-dl-0.3.1.zip`（0.6 MB，大头是说明书 PDF），对方需要自己装 Python 3.10+。
+产物：`dist/wallhaven-gallery-0.3.1.zip`（0.6 MB，大头是说明书 PDF），对方需要自己装 Python 3.10+。
 
 ```
-wallhaven-dl-0.3.1/
+wallhaven-gallery-0.3.1/
   Manual-EN.pdf / Manual-ZH.pdf  详细用户手册（带截图）
   LICENSE.txt
   requirements.txt
@@ -140,7 +140,7 @@ config.json 不用改；打包侧用同一个模块的 `to_plain()` 反向生成
 ```
 uv add --dev pyinstaller
 uv run pyinstaller --noconfirm --clean --onedir --console ^
-    --name wallhaven-dl --add-data "src/wallhaven;wallhaven" ^
+    --name wallhaven-gallery --add-data "src/wallhaven;wallhaven" ^
     --collect-all gallery_dl  src/wallhaven/wallpaper.py
 ```
 
@@ -155,13 +155,13 @@ uv run pyinstaller --noconfirm --clean --onedir --console ^
 
 ```toml
 [project]
-name = "wallhaven-dl"
+name = "wallhaven-gallery"
 version = "0.3.1"
 requires-python = ">=3.10"
 dependencies = ["gallery-dl>=1.32.22", "pillow>=12.3.0", "requests>=2.34.2", "websocket-client>=1.9.2"]
 
 [project.scripts]
-wallhaven-dl = "wallhaven.wallpaper:main"
+wallhaven-gallery = "wallhaven.wallpaper:main"
 wall-index = "wallhaven.build_index:main"
 wall-login = "wallhaven.wallhaven_login:main"
 danbooru-dl = "danbooru.fetch:main"
@@ -173,7 +173,7 @@ danbooru-dl = "danbooru.fetch:main"
 ```
 uv build                       # 出 sdist + wheel
 uv tool install dist/wallhaven_dl-0.3.1-py3-none-any.whl
-# 或者直接发 git 仓库： uv tool install git+https://.../wallhaven-dl
+# 或者直接发 git 仓库： uv tool install git+https://.../wallhaven-gallery
 ```
 
 - 优点：一条命令装、好升级（`uv tool upgrade`）、没有 bat 壳子。
@@ -245,15 +245,17 @@ Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-
 ## 发布到 GitHub Release（自动化）
 
 ```powershell
-uv run python tools\build_dist.py      # 打包，产物在 dist/wallhaven-dl-<ver>*.zip
+uv run python tools\build_dist.py      # 打包，产物在 dist/wallhaven-gallery-<ver>*.zip
 uv run python tools\release.py         # 打 tag（缺就补）→ 建/更新 release → 传附件
 uv run python tools\release.py --dry-run   # 只看它要做什么，不动远端
 ```
 
-- **版本号仍然只改一处**：`tools/version.txt`。`release.py` 用 `wallhaven-dl-<ver>` 当 tag，
+- **版本号仍然只改一处**：`tools/version.txt`。`release.py` 用 `wallhaven-gallery-<ver>` 当 tag，
   附件从 `dist/` 里按前缀自动找，不用手填文件名。
+- **仓库名从 `git remote get-url origin` 推导**：以后改仓库名只改 remote，`release.py` 里不写死
+  owner/repo（`DEFAULT_REPO` 只是拿不到 remote 时的兜底）。
 - **正文**：放 `docs/release-notes/<tag>.md`（英文在上、中文 `<details>` 折叠，见模板
-  `docs/release-notes/wallhaven-dl-0.5.1.md`）；没有这个文件时用
+  `docs/release-notes/wallhaven-gallery-0.5.1.md`）；没有这个文件时用
   「上一个 tag 到 HEAD 的提交列表」自动拼一段。
 - **凭据**：脚本用 `git credential fill` 取 github.com 的 token——就是 `git push` 用的那一份，
   不读环境变量、不写盘、不回显。classic PAT 需要 `repo`；fine-grained 需要
