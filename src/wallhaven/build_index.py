@@ -303,7 +303,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
         border-radius:10px;overflow:hidden;position:relative;
         transition:border-color .15s,transform .15s}
  figure:hover{border-color:#39414d;transform:translateY(-2px)}
- figure img{width:100%;display:block;background:#101317}
+ figure img{width:100%;display:block;background:#101317;object-fit:cover}
  figcaption{padding:7px 10px;font-size:11.5px;color:#9aa1ab;white-space:nowrap;
             overflow:hidden;text-overflow:ellipsis;border-top:1px solid #191d23}
  /* 卡片右上角的收藏心：没收藏时鼠标移上去才出现，收藏过的常显 */
@@ -717,8 +717,10 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 
   // ---- 缩略图内存：滚出很远的卡片把位图释放掉 ----
   // 1952 张缩略图全部解码后 ≈ 500 MB（360×200×4 字节 × 1952），浏览器会一直留着，
-  // 笔记本就明显卡。这里只保留视野上下 ±1200px 的图，其余换成 1px 透明占位，
-  // 滚回来再放回去 —— 显示效果一样，但内存有个上限。
+  // 笔记本就明显卡。只保留视野附近的图，其余换成 1px 透明占位。
+  // 两个观察者留出缓冲带：离视野 2400px 才卸、回到 800px 内才装 —— 同一个阈值
+  // 上「载入/卸载」来回切，快速滚动时图片就会闪；中间这一大段什么都不做。
+  // 卡片 img 带 aspect-ratio，换成占位图时高度不变，不会触发重排跳动。
   (function watchThumbs() {
     if (!('IntersectionObserver' in window)) return;
     var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -726,19 +728,20 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     imgs.forEach(function (img) {
       if (!img.getAttribute('data-src')) img.setAttribute('data-src', img.getAttribute('src') || '');
     });
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        var img = en.target;
-        var real = img.getAttribute('data-src') || '';
-        if (!real) return;
-        if (en.isIntersecting) {
-          if (img.getAttribute('src') !== real) img.setAttribute('src', real);
-        } else if (img.getAttribute('src') !== BLANK) {
-          img.setAttribute('src', BLANK);
-        }
-      });
-    }, {rootMargin: '1200px 0px'});
-    imgs.forEach(function (img) { io.observe(img); });
+    function load(img) {
+      var real = img.getAttribute('data-src') || '';
+      if (real && img.getAttribute('src') !== real) img.setAttribute('src', real);
+    }
+    function unload(img) {
+      if (img.getAttribute('src') !== BLANK) img.setAttribute('src', BLANK);
+    }
+    var near = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) load(en.target); });
+    }, {rootMargin: '800px 0px'});
+    var far = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (!en.isIntersecting) unload(en.target); });
+    }, {rootMargin: '2400px 0px'});
+    imgs.forEach(function (img) { near.observe(img); far.observe(img); });
   })();
 
   var stack = [];   // 已打开的菜单元素（树形面板只有一层）
@@ -2219,7 +2222,9 @@ def render_page(entries, tree, title: str, base_dir: Path, keep_category: bool =
             f'<figure data-cat="{cat}" data-purity="{purity}" '
             f'data-ratio="{ratio}" data-res="{res}">'
             f'<a href="{href}" target="_blank" rel="noopener">'
-            f'<img loading="lazy" decoding="async" src="{thumb_ref}" alt=""></a>'
+            f'<img loading="lazy" decoding="async" src="{thumb_ref}" alt=""'
+            + (f' style="aspect-ratio:{width}/{height}"' if width and height else '')
+            + f'></a>'
             f"<figcaption>{cap}</figcaption></figure>"
         )
 

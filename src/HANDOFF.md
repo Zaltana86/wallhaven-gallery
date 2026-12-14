@@ -404,8 +404,9 @@ anime_girl 288  ›
   - **灯箱底部按钮顺序（2026-12-14 定稿）**：`设为壁纸 → 收藏 → 加入轮放库 → 打开位置 → 删除`。
   - **双击空白处不能选中图片**：`#lb` 加 `user-select:none`；以前双击会把 `<img>` 选中变蓝。
   - **点空白处不再关灯箱**（只认 ✕ / Esc）—— 用户误触会丢位置。
-  - **缩略图内存**：`watchThumbs()` 用 IntersectionObserver（rootMargin 1200px）把滚远的
-    `figure img` 换成 1px 占位，滚回来再恢复；关灯箱清 `preload`。1952 张全解码 ≈ 550 MB。
+  - **缩略图内存**：`watchThumbs()` 两个 IntersectionObserver —— 离开 2400px 才换 1px 占位、
+    进到 800px 内才恢复（单阈值来回切会闪，必须留缓冲带）；卡片 img 带 `aspect-ratio`，
+    否则占位图会把高度压成 1px、滚动时整列重排跳动；关灯箱清 `preload`。1952 张全解码 ≈ 550 MB。
   - **关程序时把 Chrome 也关掉**：`_hook_console_close()` 注册控制台回调（关黑窗 / Ctrl+C），
     `main()` 的 `finally` 里也 `proc.terminate()` —— 只动 `open_app_window()` 起的那个独立 profile 进程。
     Esc 先关灯箱、再关收藏夹 —— 灯箱的 keydown 注册得晚，收藏夹那个监听器要先判 `lb` 是否开着。

@@ -27,9 +27,10 @@ early when there is nothing playable.
 
 **Memory**
 
-- Thumbnails far off-screen (beyond 1200 px) are replaced by a 1-pixel placeholder and restored
-  when scrolled back, so the ~500 MB of decoded thumbnails for a 2000-image library no longer stays
-  resident forever. Preloaded full-size neighbours are dropped when the lightbox closes.
+- Thumbnails far off-screen (beyond 2400 px) are replaced by a 1-pixel placeholder; they come
+  back when they re-enter 800 px around the viewport. The gap between those two thresholds is a
+  buffer zone, and every card reserves its aspect ratio, so scrolling no longer flickers or jumps.
+  Preloaded full-size neighbours are dropped when the lightbox closes.
 - Closing the program (console window / Ctrl+C) now also closes the Chrome window it opened, so
   the browser process no longer lingers and holds that memory.
 
@@ -63,8 +64,9 @@ early when there is nothing playable.
 
 **内存**
 
-- 滚出视野 1200px 以外的缩略图换成 1 像素占位，滚回来再恢复 —— 两千张缩略图全部解码
-  要占五百多 MB，以前会一直留在浏览器里；灯箱关闭时也把预取的相邻大图丢掉。
+- 缩略图滚出视野 2400px 才换成 1 像素占位，回到 800px 以内才恢复：两个阈值之间留出
+  缓冲带，加上每张卡片都写死了宽高比，滚动时不再一闪一闪、也不会重排跳动；
+  两千张缩略图全部解码要占五百多 MB，以前会一直留在浏览器里。灯箱关闭时也把预取的相邻大图丢掉。
 - 关掉程序（黑窗口 / Ctrl+C）时，把程序自己开的那个 Chrome 窗口也一起关掉，
   浏览器进程不再留着吃内存。python 进程本身不存图片，占内存的是浏览器。
 
