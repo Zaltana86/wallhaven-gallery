@@ -320,11 +320,11 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  /* ---- 看大图：左右翻页，按钮只在鼠标放上去时出现 ---- */
  #lb{position:fixed;inset:0;z-index:100;background:rgba(6,7,9,.96);
      display:flex;align-items:center;justify-content:center;
-     padding:0 0 64px;                 /* 给底部按钮栏留位置，图片不再压着按钮 */
+     padding:40px 0 64px;              /* 顶部 40px 留白给「双击放大」提示，底部给按钮栏 */
      opacity:0;pointer-events:none;transition:opacity .15s ease;
      user-select:none;-webkit-user-select:none}   /* 双击空白处别把图片/文字选中变蓝 */
  #lb.on{opacity:1;pointer-events:auto}
- #lb img{max-width:100vw;max-height:calc(100vh - 64px);width:auto;height:auto;
+ #lb img{max-width:100vw;max-height:calc(100vh - 104px);width:auto;height:auto;
          object-fit:contain;background:#0b0b0b;border-radius:0;box-shadow:none}
  #lb .cap{position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 18px;font-size:12px;
           color:#a2a9b3;background:#0a0c0f;border-top:1px solid #20242b}

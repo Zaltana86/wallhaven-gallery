@@ -26,6 +26,8 @@ early when there is nothing playable.
 - Bottom buttons are ordered: **Set as wallpaper · Favorite · Add to library · Show in folder · Delete**,
   and the group is always centred — a long image caption on the left no longer pushes it sideways
   (the caption is ellipsised instead).
+- A 40 px strip is reserved at the top of the lightbox so the “double-click to zoom to 1:1”
+  hint sits in empty space instead of on top of the image; the image height accounts for it.
 
 **Memory**
 
@@ -64,6 +66,7 @@ early when there is nothing playable.
 - 双击空白处不再选中图片（以前会变蓝）；`#lb` 加了 `user-select:none`。
 - 大图底部按钮顺序：**设为壁纸 · 收藏 · 加入轮放库 · 打开位置 · 删除**；整组按钮固定在底栏正中，
   左边的图片信息再长也不会把它带偏（信息过长就省略号）。
+- 灯箱顶部留出 40px：「双击放大到原始像素」的提示写在留白里，不再压在图片上；图片最大高度同步扣掉这段。
 
 **内存**
 
