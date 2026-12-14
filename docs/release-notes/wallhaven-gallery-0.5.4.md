@@ -1,0 +1,46 @@
+### Download
+- **`wallhaven-gallery-0.5.4-portable.zip`** — Windows x64, unzip and double-click, no Python needed (16 MB)
+- `wallhaven-gallery-0.5.4.zip` — slim build, requires Python 3.10+
+
+### What's new
+
+**The Windows slideshow now plays a dedicated library, not your favorites.** Favorites are for
+collecting; a separate **▤ Library** decides what actually rotates on the desktop.
+
+- Toolbar order is now `♥ Favorites · ▤ Library · ▶ Start slideshow`, so the library button sits
+  exactly between them.
+- Add images with the **▤** button on a thumbnail or **Add to library** in the full-screen view.
+  Remove them from the library panel (`×`), and **Import favorites** copies the whole favorites
+  list in one click (duplicates skipped).
+- The interval box, start/stop and clear live in the library panel now.
+- On the first launch after upgrading, favorites are copied into the library once, so a slideshow
+  that is already running keeps working. Nothing else is touched afterwards.
+
+**Safety fix:** starting a slideshow with an empty library no longer wipes the `_slideshow`
+folder that is currently playing — the copy step now validates the source list first and returns
+early when there is nothing playable.
+
+---
+
+<details>
+<summary>中文说明</summary>
+
+### 下载
+- **`wallhaven-gallery-0.5.4-portable.zip`** — Windows x64，解压双击即用，不用装 Python（16 MB）
+- `wallhaven-gallery-0.5.4.zip` — 轻量版，需要 Python 3.10+
+
+### 这版改了什么
+
+**Windows 轮放改成放「轮放库」，不再直接放收藏夹。** 收藏夹负责收，轮放库决定桌面上到底轮哪几张。
+
+- 顶栏顺序变成 `♥ 收藏夹 · ▤ 轮放库 · ▶ 开始轮放`，轮放库按钮就夹在收藏夹和开始/停止之间。
+- 加图：缩略图右上角 **▤**，或大图底部「加入轮放库」；轮放库面板里 **×** 移出，
+  **导入收藏夹** 可以一次把收藏全搬进来（重复的跳过）。
+- 「每 __ 秒」、开始/停止、清空都移到轮放库面板里了。
+- 升级后第一次启动会把收藏夹**一次性**复制进轮放库，保证正在跑的轮放不会突然变成空的；
+  之后删条目、清空都不会再自动搬。
+
+**顺手修的一个安全点：** 轮放库空着点「开始轮放」，以前会先把 `_slideshow` 目录清空再报错，
+现在先校验列表，一张可用的都没有就直接返回，不动正在播放的那批文件。
+
+</details>

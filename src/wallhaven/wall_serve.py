@@ -77,10 +77,10 @@ STYLE_NAMES = {"fill": "填充", "fit": "适应", "stretch": "拉伸",
 TOKEN = secrets.token_urlsafe(18)
 SERVER = None                 # main() 里赋值，/api/quit 和窗口守望都用它
 
-# ---------------- 持久状态：收藏夹（= 轮放列表）/ 间隔 / 端口 ----------------
+# ---------------- 持久状态：收藏夹 / 轮放库 / 间隔 / 端口 ----------------
 STATE_FILE = W.BASE_DIR / "app_state.json"
 STATE_LOCK = threading.Lock()
-APP = {"favorites": [], "interval": 5, "running": False, "port": 0}
+APP = {"favorites": [], "slides": [], "interval": 5, "running": False, "port": 0}
 
 
 def load_state() -> None:
@@ -95,6 +95,17 @@ def load_state() -> None:
     if isinstance(favs, list):
         APP["favorites"] = [f for f in favs
                             if isinstance(f, dict) and str(f.get("href") or "").strip()]
+    # 轮放库：Windows 幻灯片真正轮放的列表，和收藏夹互相独立
+    slides = data.get("slides")
+    if isinstance(slides, list):
+        APP["slides"] = [f for f in slides
+                         if isinstance(f, dict) and str(f.get("href") or "").strip()]
+    elif APP["favorites"]:
+        # 从旧版本升级（那时轮放的就是收藏夹）：把收藏夹搬进轮放库一次，
+        # 保证已经在跑的轮放不会在下次开始时突然变成空列表。
+        # 之后用户清空 / 删条目都不会再触发 —— 那时文件里已经有 slides 字段了。
+        APP["slides"] = [dict(f) for f in APP["favorites"]]
+        save_state()
     sec = data.get("interval")
     if isinstance(sec, int) and 1 <= sec <= 86400:
         APP["interval"] = sec
@@ -195,7 +206,7 @@ INJECT = ("<script>window.__SERVE__ = " +
 # ---------------- 轮放：交给 Windows 自带的幻灯片放映 ----------------
 # 为什么不用线程自己换：Windows 的「桌面幻灯片放映」本来就干这事，
 # 而且它跑在资源管理器里，**关掉本程序也会继续轮换**。
-# 做法：把收藏夹里的图硬链接到一个专用目录，再让幻灯片指向这个目录。
+# 做法：把轮放库里的图硬链接到一个专用目录，再让幻灯片指向这个目录。
 SLIDESHOW_DIR = ROOT / "_slideshow"
 PS1 = Path(__file__).with_name("set_slideshow.ps1")
 
@@ -227,12 +238,12 @@ def _link_or_copy(src: Path, dst: Path) -> None:
 
 
 def sync_slideshow(items: list) -> int:
-    """把轮放列表同步到 _slideshow 目录，返回图片张数。"""
-    SLIDESHOW_DIR.mkdir(parents=True, exist_ok=True)
-    for old in SLIDESHOW_DIR.iterdir():
-        if old.is_file():
-            old.unlink()
-    n = 0
+    """把轮放列表（轮放库）同步到 _slideshow 目录，返回图片张数。
+
+    先收齐可用的原图，一张都没有就直接返回、**不清空目录** ——
+    否则「轮放库空着点开始」会把正在跑的幻灯片素材全删掉。
+    """
+    sources = []
     for rel in items:
         try:
             src = safe_image(rel)
@@ -240,9 +251,16 @@ def sync_slideshow(items: list) -> int:
             continue
         if SLIDESHOW_DIR in src.parents:      # 别把 _slideshow 自己的副本当素材
             continue
-        n += 1
+        sources.append(src)
+    if not sources:
+        return 0
+    SLIDESHOW_DIR.mkdir(parents=True, exist_ok=True)
+    for old in SLIDESHOW_DIR.iterdir():
+        if old.is_file():
+            old.unlink()
+    for n, src in enumerate(sources, 1):
         _link_or_copy(src, SLIDESHOW_DIR / f"{n:03d}_{src.name}")
-    return n
+    return len(sources)
 
 
 def slideshow_status() -> dict:
@@ -362,6 +380,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._page()
         if path == "/api/state":
             return self._json({"favorites": APP["favorites"],
+                               "slides": APP["slides"],
                                "interval": APP["interval"],
                                "running": bool(APP["running"]),
                                "slideshow": slideshow_status()})
@@ -396,18 +415,23 @@ class Handler(SimpleHTTPRequestHandler):
                 items = clean_favorites(data.get("favorites"))
                 APP["favorites"] = items
                 save_state()
+                # 收藏夹只是收藏，不再喂给轮放 —— 轮放库（/api/slides）才是轮放的列表
+                print(f"[收藏] {len(items)} 张", flush=True)
+                return self._json({"ok": True, "favorites": items})
+            if path == "/api/slides":
+                items = clean_favorites(data.get("slides"))
+                APP["slides"] = items
+                save_state()
                 # 轮放正在跑的时候，Windows 指向的是 _slideshow 里的硬链接副本。
                 # 这里只更新目录，**不重新 SetSlideshow** —— 正在看的那一轮不会跳回第一张，
                 # 新列表等下次「开始轮放」时才真正生效（前端会提示这一点）。
                 synced = 0
                 if APP["running"]:
-                    # 注意：favorites 是 [{href,thumb,cap}] 对象数组，
-                    # sync_slideshow 要的是相对路径字符串数组，得先摊平
                     synced = sync_slideshow([f["href"] for f in items])
                     if synced:
                         print(f"[Windows 轮放] 目录已更新为 {synced} 张（下次开始时生效）", flush=True)
-                print(f"[收藏] {len(items)} 张" + ("（轮放目录已更新）" if synced else ""), flush=True)
-                return self._json({"ok": True, "favorites": items, "synced": bool(synced),
+                print(f"[轮放库] {len(items)} 张" + ("（轮放目录已更新）" if synced else ""), flush=True)
+                return self._json({"ok": True, "slides": items, "synced": bool(synced),
                                    "applied": False})
             if path == "/api/interval":
                 sec = max(1, min(int(data.get("sec") or 5), 86400))
@@ -452,7 +476,7 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/delete":
                 img = safe_image(data.get("path", ""))
                 if SLIDESHOW_DIR in img.parents:
-                    raise ValueError("这是轮放用的副本，不是原图；请先在收藏夹里取消收藏再删原图")
+                    raise ValueError("这是轮放用的副本，不是原图；请先在收藏夹 / 轮放库里移出再删原图")
                 rel = img.relative_to(ROOT).as_posix()
                 thumb = thumb_of(img)
                 size = img.stat().st_size
@@ -460,26 +484,28 @@ class Handler(SimpleHTTPRequestHandler):
                 if thumb and thumb.is_file():
                     thumb.unlink()
                 links = drop_from_slideshow(img)
-                before = len(APP["favorites"])
-                APP["favorites"] = [f for f in APP["favorites"] if f["href"] != rel]
-                if len(APP["favorites"]) != before:
-                    save_state()
+                # 删掉的图同时从收藏夹和轮放库里摘掉（两个集合各存各的）
+                for key in ("favorites", "slides"):
+                    before = len(APP[key])
+                    APP[key] = [f for f in APP[key] if f["href"] != rel]
+                    if len(APP[key]) != before:
+                        save_state()
 
                 # 轮放正在跑：只把目录同步一下，不重新 SetSlideshow。
                 # 正在看的那一轮不会被打断；已经被删的那张如果正好轮到，Windows 会跳到下一张。
                 note = ""
                 if APP["running"]:
-                    rest = [f["href"] for f in APP["favorites"]]
+                    rest = [f["href"] for f in APP["slides"]]
                     left = sync_slideshow(rest)
                     if left:
                         note = f"  轮放目录剩 {left} 张（下次开始时生效）"
                         print(f"[Windows 轮放] 目录更新，剩 {left} 张（下次开始时生效）", flush=True)
                     else:
-                        # 收藏被删空了：没东西可转，账上标成停止，别留一个指向空目录的幻灯片
+                        # 轮放库被删空了：没东西可转，账上标成停止，别留一个指向空目录的幻灯片
                         APP["running"] = False
                         save_state()
-                        note = "  收藏已空，轮放停止"
-                        print("[Windows 轮放] 收藏已空，轮放停止", flush=True)
+                        note = "  轮放库已空，轮放停止"
+                        print("[Windows 轮放] 轮放库已空，轮放停止", flush=True)
                 stats = {}
                 with INDEX_LOCK:
                     try:
@@ -490,6 +516,7 @@ class Handler(SimpleHTTPRequestHandler):
                       f"轮放副本 {links} 张  索引剩 {stats.get('images')} 张{note}", flush=True)
                 return self._json({"ok": True, "deleted": rel, "images": stats.get("images"),
                                    "favorites": APP["favorites"],
+                                   "slides": APP["slides"],
                                    "slideshow": slideshow_status()})
             if path == "/api/reveal":
                 img = safe_image(data.get("path", ""))
@@ -498,7 +525,7 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/slideshow":
                 action = str(data.get("action") or "")
                 if action == "start":
-                    items = data.get("items") or [f["href"] for f in APP["favorites"]]
+                    items = data.get("items") or [f["href"] for f in APP["slides"]]
                     secs = max(1, min(int(data.get("interval") or APP["interval"]), 86400))
                     n = sync_slideshow(items)
                     if not n:
@@ -514,7 +541,7 @@ class Handler(SimpleHTTPRequestHandler):
                         hide_console()
                     return self._json({"ok": True, **slideshow_status()})
                 if action == "stop":
-                    items = data.get("items") or [f["href"] for f in APP["favorites"]]
+                    items = data.get("items") or [f["href"] for f in APP["slides"]]
                     first = None
                     for rel in items:
                         try:
@@ -681,7 +708,7 @@ def main() -> None:
     url = f"http://127.0.0.1:{port}/wall.html"
     print(f"图库目录 : {ROOT}")
     print(f"服务地址 : {url}")
-    print(f"收藏夹   : {len(APP['favorites'])} 张（存在 {STATE_FILE.name}）")
+    print(f"收藏夹   : {len(APP['favorites'])} 张   轮放库: {len(APP['slides'])} 张（存在 {STATE_FILE.name}）")
     print(f"填充方式 : {STYLE_NAMES[args.style]}（换图时生效）")
     print("关掉窗口就等于关掉本程序。", flush=True)
 

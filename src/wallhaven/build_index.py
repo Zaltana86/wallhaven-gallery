@@ -367,51 +367,34 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
         pointer-events:none}
  #toast.on{opacity:1;transform:none}
  /* 收藏夹：一整屏，不再是居中弹出的小窗 */
- #fav{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;
+ #fav,#lib{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;
       background:radial-gradient(1200px 600px at 15% -10%,#171c24 0%,#0b0d10 55%) fixed,#0b0d10}
- #fav.on{display:flex}
- #fav .head{padding:14px 22px;border-bottom:1px solid #23262c;display:flex;gap:12px;flex:0 0 auto;
-            align-items:center;font-size:13px;color:#ddd;background:rgba(15,17,21,.94);
+ #fav.on,#lib.on{display:flex}
+ #fav .head,#lib .head{padding:14px 22px;border-bottom:1px solid #23262c;display:flex;gap:12px;flex:0 0 auto;            align-items:center;font-size:13px;color:#ddd;background:rgba(15,17,21,.94);
             backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
- #fav .head b{font-size:15px;color:#fff}
- #fav .head .grow{flex:1;color:#8b919b;font-size:12px}
- #fav .grid2{flex:1;padding:18px 22px 32px;overflow:auto;display:grid;align-content:start;
-             grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
- #fav .item{position:relative;background:#15181d;border:1px solid #232830;border-radius:10px;
-            overflow:hidden;transition:border-color .15s,transform .15s}
- #fav .item:hover{border-color:#3d4552;transform:translateY(-2px)}
- #fav .item img{width:100%;height:200px;object-fit:cover;display:block;cursor:zoom-in}
- #fav .item .del{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;
-                 background:rgba(20,20,20,.85);color:#fff;border:1px solid #444;cursor:pointer;
+ #fav .head b,#lib .head b{font-size:15px;color:#fff} #fav .head .grow,#lib .head .grow{flex:1;color:#8b919b;font-size:12px} #fav .grid2,#lib .grid2{flex:1;padding:18px 22px 32px;overflow:auto;display:grid;align-content:start;             grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+ #fav .item,#lib .item{position:relative;background:#15181d;border:1px solid #232830;border-radius:10px;            overflow:hidden;transition:border-color .15s,transform .15s}
+ #fav .item:hover,#lib .item:hover{border-color:#3d4552;transform:translateY(-2px)} #fav .item img,#lib .item img{width:100%;height:200px;object-fit:cover;display:block;cursor:zoom-in} #fav .item .del,#lib .item .del{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;                 background:rgba(20,20,20,.85);color:#fff;border:1px solid #444;cursor:pointer;
                  font-size:12px;line-height:1;padding:0;display:flex;align-items:center;
                  justify-content:center}
- #fav .item .del:hover{background:#b03030;border-color:#d05050}
- #fav .item .no{position:absolute;left:6px;top:6px;background:rgba(20,20,20,.8);color:#aaa;
-                font-size:11px;padding:1px 6px;border-radius:4px}
- #fav .item.cur{outline:2px solid #3b82c4;outline-offset:-2px}
- #fav .empty{grid-column:1/-1;padding:60px 20px;color:#777;font-size:14px;text-align:center}
- #fav button{background:#2a2a2a;color:#ddd;border:1px solid #444;border-radius:6px;
+ #fav .item .del:hover,#lib .item .del:hover{background:#b03030;border-color:#d05050} #fav .item .no,#lib .item .no{position:absolute;left:6px;top:6px;background:rgba(20,20,20,.8);color:#aaa;                font-size:11px;padding:1px 6px;border-radius:4px}
+ #fav .item.cur,#lib .item.cur{outline:2px solid #3b82c4;outline-offset:-2px} #fav .empty,#lib .empty{grid-column:1/-1;padding:60px 20px;color:#777;font-size:14px;text-align:center} #fav button,#lib button{background:#2a2a2a;color:#ddd;border:1px solid #444;border-radius:6px;
              padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
- #fav button:hover{background:#3a3a3a;color:#fff}
- #fav button.primary{background:#2b6cb0;border-color:#3b82c4;color:#fff}
- #fav button.primary:hover{background:#3b82c4}
+ #fav button:hover,#lib button:hover{background:#3a3a3a;color:#fff}
+ #fav button.primary,#lib button.primary{background:#2b6cb0;border-color:#3b82c4;color:#fff}
+ #fav button.primary:hover,#lib button.primary:hover{background:#3b82c4}
  /* 警告色：停止轮放（运行中）和清空收藏夹共用一个红色渐变，
     和顶栏 .tbtn.running 完全一致 —— 「这两下都会改变现状，想清楚再点」 */
- #fav button.running,
- #fav button.danger{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
- #fav button.running:hover,
- #fav button.danger:hover{background:linear-gradient(#6d2c3c,#52242f)}
+ #fav button.running,#lib button.running,
+ #fav button.danger,#lib button.danger{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
+ #fav button.running:hover,#lib button.running:hover,
+ #fav button.danger:hover,#lib button.danger:hover{background:linear-gradient(#6d2c3c,#52242f)}
  /* 「每 X 秒」：胶囊里放一个大号蓝色数字，一眼看到当前周期 */
- #fav .sec{display:flex;align-items:center;gap:2px;color:#8b919b;font-size:12px;
-   padding:3px 11px;border:1px solid #2a3038;border-radius:999px;background:#161a20}
- #fav .sec input{width:54px;background:transparent;color:#8cc0f5;border:none;
-   font:inherit;font-size:15px;font-weight:700;text-align:center;padding:1px 0;
+ #fav .sec,#lib .sec{display:flex;align-items:center;gap:2px;color:#8b919b;font-size:12px;   padding:3px 11px;border:1px solid #2a3038;border-radius:999px;background:#161a20}
+ #fav .sec input,#lib .sec input{width:54px;background:transparent;color:#8cc0f5;border:none;   font:inherit;font-size:15px;font-weight:700;text-align:center;padding:1px 0;
    font-variant-numeric:tabular-nums;border-radius:4px}
- #fav .sec input:focus{outline:none;color:#fff;background:#1d2836}
- /* 数字输入框的上下箭头在窄胶囊里很难看，去掉 */
- #fav .sec input::-webkit-outer-spin-button,
- #fav .sec input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
- /* 顶栏按钮：收藏夹 / 轮放收藏夹 */
+ #fav .sec input:focus,#lib .sec input:focus{outline:none;color:#fff;background:#1d2836} /* 数字输入框的上下箭头在窄胶囊里很难看，去掉 */
+ #fav .sec input::-webkit-outer-spin-button,#lib .sec input::-webkit-outer-spin-button, #fav .sec input::-webkit-inner-spin-button,#lib .sec input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0} /* 顶栏按钮：收藏夹 / 轮放库 / 开始停轮放 */
  .tbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;
    background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;cursor:pointer;
    font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
@@ -421,8 +404,18 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
  .tbtn.on{background:#3a1a26;border-color:#c2536f;color:#ffd7e2}
  .tbtn.running{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
  .tbtn.running:hover{background:linear-gradient(#6d2c3c,#52242f)}
- /* 预览图右上角的删除按钮，摆在收藏心左边 */
- figure .kill{position:absolute;top:8px;right:46px;z-index:3;width:32px;height:32px;padding:0;
+ /* 预览图右上角的「加入轮放库」按钮：摆在删除按钮左边 */
+ figure .libbtn{position:absolute;top:8px;right:46px;z-index:3;width:32px;height:32px;padding:0;
+   border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(12,14,18,.66);
+   color:#cfe3ff;font:12px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:pointer;
+   display:flex;align-items:center;justify-content:center;opacity:0;
+   transition:opacity .15s,background .15s,transform .12s,color .15s}
+ figure:hover .libbtn,figure .libbtn.on{opacity:1}
+ figure .libbtn:hover{background:rgba(18,44,78,.92);transform:scale(1.08);color:#fff}
+ figure .libbtn.on{color:#8cc0f5;background:rgba(14,34,60,.86);border-color:#3b82c4;
+   text-shadow:0 0 8px rgba(120,180,255,.7)}
+ /* 预览图右上角的删除按钮，摆在收藏心/轮放库按钮左边 */
+ figure .kill{position:absolute;top:8px;right:84px;z-index:3;width:32px;height:32px;padding:0;
    border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(12,14,18,.66);
    color:#ffd9e4;font:13px/1 "Segoe UI",sans-serif;cursor:pointer;display:flex;
    align-items:center;justify-content:center;opacity:0;
@@ -476,7 +469,9 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   <span class="hint" id="stat"></span>
   <button class="tbtn" id="favBtn" type="button" data-t="favorites"><span class="en">♥ Favorites</span><span class="zh">♥ 收藏夹</span>
     <span class="cnt" id="favCount">0</span></button>
-  <button class="tbtn" id="playBtn" type="button" data-t="slideshowFav"><span class="en">▶ Slideshow</span><span class="zh">▶ 轮放收藏夹</span></button>
+  <button class="tbtn" id="libBtn" type="button" data-t="slideshowLib"><span class="en">▤ Library</span><span class="zh">▤ 轮放库</span>
+    <span class="cnt" id="libCount">0</span></button>
+  <button class="tbtn" id="playBtn" type="button" data-t="slideshowPlay"><span class="en">▶ Slideshow</span><span class="zh">▶ 开始轮放</span></button>
   <button class="langbtn" id="langBtn" type="button">中 / EN</button>
 </div>
 <div class="grid">$cards</div>
@@ -491,6 +486,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     <button class="act ghost" id="lbReveal" type="button"><span class="en">Show in folder</span><span class="zh">打开位置</span></button>
     <button class="act ghost danger" id="lbDel" type="button"><span class="en">Delete</span><span class="zh">删除</span></button>
     <button class="act ghost" id="lbFav" type="button"><span class="en">♡ Favorite</span><span class="zh">♡ 收藏</span></button>
+    <button class="act ghost" id="lbLib" type="button"><span class="en">▤ Add to library</span><span class="zh">▤ 加入轮放库</span></button>
     <span class="msg" id="lbMsg"></span>
   </div>
 </div>
@@ -506,13 +502,22 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 </div>
 <div id="fav" aria-hidden="true">
   <div class="head">
-    <b><span class="en">Favorites</span><span class="zh">收藏夹</span></b><span id="favTip" class="grow"><span class="en">（Click ♡ on a thumbnail to add it. These are the images the slideshow plays; changes made while it is running take effect the next time you start it）</span><span class="zh">（图片右上角点 ♡ 收藏；这几张就是轮放的图。点图 = 整屏看大图，右上角 × = 取消收藏；轮放运行中做的增删，下次开始时生效）</span></span>
-    <label class="sec"><span class="en">every</span><span class="zh">每</span> <input id="favSec" type="number" min="1" max="86400" step="1" value="5"> <span class="en">s</span><span class="zh">秒</span></label>
-    <button class="primary" id="favPlay" type="button"><span class="en">▶ Slideshow</span><span class="zh">▶ 轮放收藏夹</span></button>
+    <b><span class="en">Favorites</span><span class="zh">收藏夹</span></b><span id="favTip" class="grow"><span class="en">（Click ♡ on a thumbnail to favorite it. Click an image to view it full screen; the × in its corner un-favorites it）</span><span class="zh">（图片右上角点 ♡ 收藏；点图 = 整屏看大图，右上角 × = 取消收藏）</span></span>
     <button class="danger" id="favClear" type="button"><span class="en">Clear</span><span class="zh">清空</span></button>
     <button id="favClose" type="button"><span class="en">Close</span><span class="zh">关闭</span></button>
   </div>
   <div class="grid2" id="favGrid"></div>
+</div>
+<div id="lib" aria-hidden="true">
+  <div class="head">
+    <b><span class="en">Slideshow library</span><span class="zh">轮放库</span></b><span id="libTip" class="grow"><span class="en">（Add images with the ▤ button on a thumbnail or “Add to library” in the full-screen view. These are the images the Windows slideshow plays; changes made while it is running take effect the next time you start it）</span><span class="zh">（缩略图右上角点 ▤，或在大图下面点「加入轮放库」；这几张就是 Windows 轮放的图。轮放运行中做的增删，下次开始时生效）</span></span>
+    <label class="sec"><span class="en">every</span><span class="zh">每</span> <input id="libSec" type="number" min="1" max="86400" step="1" value="5"> <span class="en">s</span><span class="zh">秒</span></label>
+    <button id="libImport" type="button"><span class="en">Import favorites</span><span class="zh">导入收藏夹</span></button>
+    <button class="primary" id="libPlay" type="button"><span class="en">▶ Slideshow</span><span class="zh">▶ 开始轮放</span></button>
+    <button class="danger" id="libClear" type="button"><span class="en">Clear</span><span class="zh">清空</span></button>
+    <button id="libClose" type="button"><span class="en">Close</span><span class="zh">关闭</span></button>
+  </div>
+  <div class="grid2" id="libGrid"></div>
 </div>
 <script>window.__TREE__ = $data;</script>
 <script>
@@ -531,6 +536,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       up: 'Level up (one step)',
       down: 'Level down (back to the level you just left)',
       favorites: 'Open favorites (full screen)',
+      slideshowLib: 'Open the slideshow library (full screen)',
+      slideshowPlay: 'Play the slideshow library on the Windows desktop',
       slideshowFav: 'Play favorites as a Windows slideshow',
       prev: 'Previous (←)',
       next: 'Next (→)',
@@ -547,19 +554,19 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       favSaved: 'Favorite not saved: cannot reach the local service',
       unfaved: 'Removed from favorites',
       faved: 'Favorited ({0} total)',
-      favEmpty: 'Favorites are empty: hover an image and click the ♡ in its top-right corner. '
-              + 'These are the images the Windows slideshow plays.',
+      favEmpty: 'Favorites are empty: hover an image and click the ♡ in its top-right corner.',
       favRemoveAsk: 'Remove this image from favorites? (the file on disk is kept)',
       favRemove: 'Remove',
       slideStop: '■ Stop',
       slideStart: '▶ Slideshow',
       slideNeedServe: 'The slideshow only works when the page is opened via run-serve.cmd',
       slideNeedFav: 'Favorites are empty — favorite a few images first',
+      slideNeedLib: 'The slideshow library is empty — add a few images to it first',
       slideStarted: 'Handed to the Windows slideshow (every {0}s). It keeps running after you close this program.',
       slideStopped: 'Slideshow stopped; the wallpaper stays on the current image',
       startFail: 'Could not start: ',
       stopFail: 'Could not stop: ',
-      migrated: 'Imported your old slideshow list into favorites',
+      migrated: 'Imported your old slideshow list into the slideshow library',
       clearAsk: 'Clear all favorites? This only un-favorites them; the image files are kept.',
       clear: 'Clear',
       cleared: 'Favorites cleared',
@@ -573,6 +580,20 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       favOn: '♥ Favorited',
       favOff: '♡ Favorite',
       unfavTitle: 'Remove from favorites',
+      libEmpty: 'The slideshow library is empty: hover an image and click the ▤ in its top-right corner, '
+              + 'or open an image and click “Add to library”.',
+      libAdded: 'Added to the slideshow library ({0} total)',
+      libRemoved: 'Removed from the slideshow library',
+      libRemoveAsk: 'Remove this image from the slideshow library? (the file and the favorite stay)',
+      libOn: '▤ In library',
+      libOff: '▤ Add to library',
+      libToggle: 'Add / remove from the slideshow library',
+      libUnaddTitle: 'Remove from the slideshow library',
+      libCleared: 'Slideshow library cleared',
+      libClearAsk: 'Clear the slideshow library? The image files and your favorites are kept.',
+      libImported: 'Imported {0} images from favorites',
+      libImportAsk: 'Copy all favorites into the slideshow library? Duplicates are skipped.',
+      libImport: 'Import favorites',
       revealed: 'Revealed in Explorer',
       wallpapering: 'Setting wallpaper…',
       wallpaperFail: 'Failed: ',
@@ -587,7 +608,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       up: '上一层 (退一格)',
       down: '下一层 (回到刚才退出的那层)',
       favorites: '打开收藏夹（整屏看收藏的图）',
-      slideshowFav: '用 Windows 幻灯片放映轮放收藏夹里的图',
+      slideshowFav: '用 Windows 幻灯片放映轮放轮放库里的图',
       prev: '上一张 (←)',
       next: '下一张 (→)',
       close: '关闭 (Esc)',
@@ -603,19 +624,19 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       favSaved: '收藏没存上：连不上本地服务',
       unfaved: '已取消收藏',
       faved: '已收藏（共 {0} 张）',
-      favEmpty: '收藏夹是空的：鼠标放到图片上，点右上角的 ♡ 就收藏了；'
-              + '收藏的这几张就是 Windows 轮放的图片列表。',
+      favEmpty: '收藏夹是空的：鼠标放到图片上，点右上角的 ♡ 就收藏了。',
       favRemoveAsk: '把这张从收藏夹移除？（不会删除本地文件）',
       favRemove: '移除',
       slideStop: '■ 停止轮放',
-      slideStart: '▶ 轮放收藏夹',
+      slideStart: '▶ 开始轮放',
       slideNeedServe: '轮放要用 run-serve.cmd 打开页面才能用',
       slideNeedFav: '收藏夹是空的，先收藏几张',
+      slideNeedLib: '轮放库是空的，先往里加几张图',
       slideStarted: '已交给 Windows 幻灯片放映（每 {0} 秒）：关掉本程序也会继续换',
       slideStopped: '轮放已停止，壁纸停在当前这张',
       startFail: '启动失败：',
       stopFail: '停止失败：',
-      migrated: '已把原来的轮放列表搬进收藏夹',
+      migrated: '已把原来的轮放列表搬进轮放库',
       clearAsk: '清空收藏夹？只是取消收藏，图片不会被删除。',
       clear: '清空',
       cleared: '收藏夹已清空',
@@ -629,13 +650,26 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       favOn: '♥ 已收藏',
       favOff: '♡ 收藏',
       unfavTitle: '取消收藏',
+      libEmpty: '轮放库是空的：鼠标放到图片上，点右上角的 ▤；或者打开大图点「加入轮放库」。',
+      libAdded: '已加入轮放库（共 {0} 张）',
+      libRemoved: '已从轮放库移出',
+      libRemoveAsk: '把这张从轮放库移出？（本地文件和收藏都不会动）',
+      libOn: '▤ 已在轮放库',
+      libOff: '▤ 加入轮放库',
+      libToggle: '加入 / 移出轮放库',
+      libUnaddTitle: '从轮放库移出',
+      libCleared: '轮放库已清空',
+      libClearAsk: '清空轮放库？图片文件和收藏都不会动。',
+      libImported: '已从收藏夹导入 {0} 张',
+      libImportAsk: '把收藏夹里的图全部加进轮放库？重复的会跳过。',
+      libImport: '导入收藏夹',
       revealed: '已在资源管理器里定位',
       wallpapering: '正在设置壁纸…',
       wallpaperFail: '失败：',
       wallpaperOk: '壁纸已更新 ✔',
       wallpaperOkStop: '壁纸已更新 ✔（轮放已停止）',
       needServe: '要用 run-serve.cmd 打开页面才能用',
-      openFull: '点开整屏看大图（左右翻只在这几张收藏里转）'
+      openFull: '点开整屏看大图'
     }
   };
   var LANG = (function () {
@@ -1187,6 +1221,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   var lbNext = document.getElementById('lbNext');
   var lbWall = document.getElementById('lbWall');
   var lbFav = document.getElementById('lbFav');
+  var lbLib = document.getElementById('lbLib');
   var lbMsg = document.getElementById('lbMsg');
   var lbAt = 0;
   var preload = {};
@@ -1272,6 +1307,9 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     if (lbMode === 'fav') {
       return FAV.map(function (it) { return {href: it.href, cap: it.cap || ''}; });
     }
+    if (lbMode === 'lib') {
+      return LIB.map(function (it) { return {href: it.href, cap: it.cap || ''}; });
+    }
     return shownFigures().map(figureInfo);
   }
 
@@ -1311,6 +1349,12 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     showAt(i);
   }
 
+  // 从轮放库点进来：左右翻页只在这几张轮放图里转
+  function openLibAt(i) {
+    lbMode = 'lib';
+    showAt(i);
+  }
+
   function closeLb() {
     resetZoom();
     lb.classList.remove('on');
@@ -1341,6 +1385,20 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       toggleFav(info.href, info.cap);
     });
     f.appendChild(heart);
+
+    // 收藏心左边的「轮放库」：不点开大图也能加/移
+    var libAdd = document.createElement('button');
+    libAdd.type = 'button';
+    libAdd.className = 'libbtn';
+    libAdd.textContent = '▶';
+    libAdd.setAttribute('data-t', 'libToggle');
+    libAdd.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var info = figureInfo(f);
+      toggleLib(info.href, info.cap);
+    });
+    f.appendChild(libAdd);
 
     // 红心左边的删除：确认后连本地文件一起删，服务端会重建索引
     var kill = document.createElement('button');
@@ -1377,14 +1435,20 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   // （wallhaven/app_state.json），关程序、换端口、重开都还在。
   // file:// 下没有服务，退回 localStorage（同一路径的 origin 稳定，够用）。
   var FAV_KEY = 'wall_fav_v1';
+  var LIB_KEY = 'wall_lib_v1';
   var SEC_KEY = 'wall_fav_sec_v1';
   var FAV = [];
+  var LIB = [];
   var favPanel = document.getElementById('fav');
   var favGrid = document.getElementById('favGrid');
   var favBtn = document.getElementById('favBtn');
   var favCount = document.getElementById('favCount');
-  var favPlay = document.getElementById('favPlay');
-  var favSec = document.getElementById('favSec');
+  var libPanel = document.getElementById('lib');
+  var libGrid = document.getElementById('libGrid');
+  var libBtn = document.getElementById('libBtn');
+  var libCount = document.getElementById('libCount');
+  var libPlay = document.getElementById('libPlay');
+  var libSec = document.getElementById('libSec');
   var playBtn = document.getElementById('playBtn');
   var slideRunning = false;
 
@@ -1442,9 +1506,9 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   var secPending = false;   // change 和 blur 会连着触发，防一下重复请求
 
   function readSec() {
-    var v = parseInt(favSec.value, 10);
+    var v = parseInt(libSec.value, 10);
     if (!(v >= 1 && v <= 86400)) v = lastSec;     // 别偷偷改成 5，退回上次的值
-    favSec.value = v;
+    libSec.value = v;
     lastSec = v;
     persistSec(v);
     return v;
@@ -1550,6 +1614,141 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     syncFavBtn();
   }
 
+  // ---- 轮放库 ----
+  function libIndex(href) {
+    for (var i = 0; i < LIB.length; i++) if (LIB[i].href === href) return i;
+    return -1;
+  }
+
+  function isLib(href) { return !!href && libIndex(href) >= 0; }
+
+  function renderLib() {
+    libCount.textContent = LIB.length;
+    // 卡片右上角的 ▤：在库里显示实心方块
+    figures.forEach(function (f) {
+      var a = f.querySelector('a');
+      var btn = f.querySelector('.libbtn');
+      if (!a || !btn) return;
+      var on = isLib(a.getAttribute('href'));
+      btn.classList.toggle('on', on);
+      btn.textContent = on ? '\u25A0' : '\u25B6';
+      btn.setAttribute('data-t', on ? 'libUnaddTitle' : 'libToggle');
+    });
+    syncLibBtn();
+    renderLibGrid();
+  }
+
+  function syncLibBtn() {
+    var cur = lbImg.getAttribute('src');
+    var on = isLib(cur);
+    lbLib.querySelector('.en').textContent = I18N.en[on ? 'libOn' : 'libOff'];
+    lbLib.querySelector('.zh').textContent = I18N.zh[on ? 'libOn' : 'libOff'];
+    lbLib.classList.toggle('on', on);
+    Array.prototype.forEach.call(libGrid.children, function (el) {
+      if (!el.dataset) return;
+      el.classList.toggle('cur', el.dataset.href === cur);
+    });
+  }
+
+  function saveLib() {
+    if (!SERVE) {
+      try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch (e) { /* 忽略 */ }
+      return;
+    }
+    api('/api/slides', {slides: LIB}).then(function (j) {
+      if (j && j.slides) LIB = j.slides;
+      renderLib();
+    }).catch(function () { toast(T('noServer')); });
+  }
+
+  function toggleLib(href, cap, thumb) {
+    if (!href) return;
+    var at = libIndex(href);
+    if (at >= 0) {
+      // 和取消收藏一样先确认：移出轮放库不碰文件，但会改变下次轮放的内容
+      ask(T('libRemoveAsk'), T('favRemove')).then(function (ok) {
+        if (!ok) return;
+        var idx = libIndex(href);
+        if (idx < 0) return;
+        LIB.splice(idx, 1);
+        renderLib();
+        saveLib();
+        toast(T('libRemoved'));
+      });
+      return;
+    }
+    LIB.push({href: href, thumb: thumb || thumbOf(href), cap: cap || ''});
+    renderLib();
+    saveLib();
+    toast(T('libAdded', [LIB.length]));
+  }
+
+  function renderLibGrid() {
+    libGrid.innerHTML = '';
+    if (!LIB.length) {
+      libGrid.innerHTML = '<div class="empty">' + esc(T('libEmpty')) + '</div>';
+      return;
+    }
+    LIB.forEach(function (item, i) {
+      var box = document.createElement('div');
+      box.className = 'item';
+      box.dataset.href = item.href;
+      var img = document.createElement('img');
+      img.src = item.thumb || item.href;
+      img.loading = 'lazy';
+      img.setAttribute('data-t', 'openFull');
+      img.addEventListener('click', function () {
+        openLibAt(i);          // 轮放库整屏留着，关掉灯箱就回到轮放库
+      });
+      var no = document.createElement('span');
+      no.className = 'no';
+      no.textContent = i + 1;
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.type = 'button';
+      del.setAttribute('data-t', 'libUnaddTitle');
+      del.textContent = '\u00d7';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleLib(item.href, item.cap, item.thumb);
+      });
+      box.appendChild(img);
+      box.appendChild(no);
+      box.appendChild(del);
+      libGrid.appendChild(box);
+    });
+    syncLibBtn();
+  }
+
+  function openLibPanel() {
+    renderLibGrid();
+    libPanel.classList.add('on');
+    libPanel.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeLibPanel() {
+    libPanel.classList.remove('on');
+    libPanel.setAttribute('aria-hidden', 'true');
+  }
+
+  // 一键把收藏夹搬进轮放库（去重），省得一张张加
+  function importFavToLib() {
+    if (!FAV.length) { toast(T('favEmpty')); return; }
+    ask(T('libImportAsk'), T('libImport')).then(function (ok) {
+      if (!ok) return;
+      var have = {};
+      LIB.forEach(function (it) { have[it.href] = 1; });
+      FAV.forEach(function (it) {
+        if (have[it.href]) return;
+        have[it.href] = 1;
+        LIB.push({href: it.href, thumb: it.thumb || it.href, cap: it.cap || ''});
+      });
+      renderLib();
+      saveLib();
+      toast(T('libImported', [LIB.length]));
+    });
+  }
+
   function openFavPanel() {
     renderFavGrid();
     favPanel.classList.add('on');
@@ -1564,7 +1763,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   // 轮放状态：现在只有一种实现 —— Windows 自带的桌面幻灯片放映
   // 注意：.en / .zh 两个 span **各写各的语言**，不要都塞 T() 的返回值。
   // 都塞同一个语言的话，切换语言时这两处不会重渲染，按钮就停在旧语言上
-  // （之前「轮放收藏夹」点了没反应就是这个原因）。各写各的之后，切语言交给
+  // （之前「轮放」按钮点了没反应就是这个原因）。各写各的之后，切语言交给
   // CSS 的 html[lang] 自动处理，不需要任何重渲染。
   function setSlide(on) {
     slideRunning = !!on;
@@ -1572,19 +1771,19 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     playBtn.querySelector('.en').textContent = I18N.en[key];
     playBtn.querySelector('.zh').textContent = I18N.zh[key];
     playBtn.classList.toggle('running', slideRunning);
-    favPlay.querySelector('.en').textContent = I18N.en[key];
-    favPlay.querySelector('.zh').textContent = I18N.zh[key];
-    favPlay.classList.toggle('primary', !slideRunning);
-    favPlay.classList.toggle('running', slideRunning);
+    libPlay.querySelector('.en').textContent = I18N.en[key];
+    libPlay.querySelector('.zh').textContent = I18N.zh[key];
+    libPlay.classList.toggle('primary', !slideRunning);
+    libPlay.classList.toggle('running', slideRunning);
   }
 
   function startSlide() {
     if (!SERVE) { toast(T('slideNeedServe')); return; }
-    if (!FAV.length) { toast(T('slideNeedFav')); return; }
+    if (!LIB.length) { toast(T('slideNeedLib')); return; }
     var sec = readSec();
     api('/api/slideshow', {
       action: 'start', interval: sec,
-      items: FAV.map(function (it) { return it.href; })
+      items: LIB.map(function (it) { return it.href; })
     }).then(function (j) {
       if (j && j.ok) {
         appliedSec = sec;
@@ -1609,34 +1808,40 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     if (!SERVE) {
       try { FAV = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { FAV = []; }
       if (!Array.isArray(FAV)) FAV = [];
+      try { LIB = JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); } catch (e) { LIB = []; }
+      if (!Array.isArray(LIB)) LIB = [];
       var sec0 = parseInt(localStorage.getItem(SEC_KEY) || '', 10);
       lastSec = (sec0 >= 1 && sec0 <= 86400) ? sec0 : 5;
-      favSec.value = lastSec;
+      libSec.value = lastSec;
       renderFav();
+      renderLib();
       return;
     }
     api('/api/state').then(function (j) {
       FAV = (j && j.favorites) || [];
+      LIB = (j && j.slides) || [];
       var sec = (j && j.interval) || 5;
       lastSec = (sec >= 1 && sec <= 86400) ? sec : 5;
-      favSec.value = lastSec;
+      libSec.value = lastSec;
       setSlide(!!(j && j.running));
-      // 老版本把轮放列表塞在 localStorage（wall_plan_v1），搬一次过来
-      if (!FAV.length) {
+      // 老版本把轮放列表塞在 localStorage（wall_plan_v1），现在搬进轮放库（只搬一次）
+      if (!LIB.length) {
         var old = [];
         try { old = JSON.parse(localStorage.getItem('wall_plan_v1') || '[]'); } catch (e) { old = []; }
         if (Array.isArray(old) && old.length) {
-          FAV = old.map(function (it) {
+          LIB = old.map(function (it) {
             return {href: it.href, thumb: it.thumb || it.href, cap: it.cap || ''};
           });
-          saveFav();
+          saveLib();
           toast(T('migrated'));
         }
       }
       renderFav();
+      renderLib();
     }).catch(function () {
-      favSec.value = 5;
+      libSec.value = 5;
       renderFav();
+      renderLib();
     });
   }
 
@@ -1652,10 +1857,44 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     else startSlide();
   });
 
-  favPlay.addEventListener('click', function (e) {
+  libBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (libPanel.classList.contains('on')) closeLibPanel();
+    else openLibPanel();
+  });
+
+  playBtn.addEventListener('click', function (e) {
     e.stopPropagation();
     if (slideRunning) stopSlide();
     else startSlide();
+  });
+
+  libPlay.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (slideRunning) stopSlide();
+    else startSlide();
+  });
+
+  document.getElementById('libClose').addEventListener('click', function (e) {
+    e.stopPropagation();
+    closeLibPanel();
+  });
+
+  document.getElementById('libClear').addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!LIB.length) return;
+    ask(T('libClearAsk'), T('clear')).then(function (ok) {
+      if (!ok) return;
+      LIB = [];
+      renderLib();
+      saveLib();
+      toast(T('libCleared'));
+    });
+  });
+
+  document.getElementById('libImport').addEventListener('click', function (e) {
+    e.stopPropagation();
+    importFavToLib();
   });
 
   document.getElementById('favClose').addEventListener('click', function (e) {
@@ -1675,16 +1914,17 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     });
   });
 
-  favSec.addEventListener('change', applyInterval);
-  favSec.addEventListener('blur', applyInterval);
-  favSec.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); favSec.blur(); }
+  libSec.addEventListener('change', applyInterval);
+  libSec.addEventListener('blur', applyInterval);
+  libSec.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); libSec.blur(); }
   });
 
   document.addEventListener('keydown', function (e) {
     // 灯箱开着时 Esc 只关灯箱（那个监听器注册得晚，先在这里让开）
-    if (e.key === 'Escape' && favPanel.classList.contains('on')
-        && !lb.classList.contains('on')) closeFavPanel();
+    if (e.key !== 'Escape' || lb.classList.contains('on')) return;
+    if (favPanel.classList.contains('on')) closeFavPanel();
+    else if (libPanel.classList.contains('on')) closeLibPanel();
   });
 
   // ---- 删除图片：确认 → 服务端删文件 + 重建索引 → 页面上把这张抹掉 ----
@@ -1745,7 +1985,9 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
         if (!j || !j.ok) { toast(T('deleteFail') + ((j && j.error) || T('unknown'))); return; }
         dropFigure(href);
         if (j.favorites) FAV = j.favorites;
+        if (j.slides) LIB = j.slides;
         renderFav();
+        renderLib();
         apply();
         // 灯箱里正看着这张：换成当前位次上的下一张，没有了就关掉
         if (lb.classList.contains('on') && lbImg.getAttribute('src') === href) {
@@ -1765,6 +2007,16 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     var list = currentList();
     var cap = (list[lbAt] && list[lbAt].cap) || '';
     toggleFav(href, cap);
+  });
+
+  // 灯箱里的「加入 / 移出轮放库」
+  lbLib.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var href = lbImg.getAttribute('src');
+    if (!href) return;
+    var list = currentList();
+    var cap = (list[lbAt] && list[lbAt].cap) || '';
+    toggleLib(href, cap);
   });
 
   // 灯箱底部：设为壁纸 / 打开位置 / 删除 都要有本地服务

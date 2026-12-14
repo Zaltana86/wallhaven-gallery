@@ -208,9 +208,11 @@ stored in plain text on this machine, so <b>never send config.json to anyone</b>
   <li><b>Favorite:</b> click the <b>♡</b> in the top-right corner of an image. The
       <b>♥ favorites</b> button in the toolbar shows them full screen; <b>×</b> removes one
       (it asks first).</li>
-  <li><b>Slideshow:</b> the <b>▶ slideshow favorites</b> button hands your favorites to the Windows
-      slideshow, switching every __ seconds. It <b>keeps running after you close the program</b>;
-      click again to stop.</li>
+  <li><b>Slideshow library:</b> click the <b>▤</b> on an image (or “add to library” in the
+      large view) to put it in the slideshow library; the <b>▤ Library</b> button in the toolbar
+      shows that list full screen, with the interval and the <b>▶ start</b> / <b>■ stop</b> button.
+      That list — not your favorites — is what the Windows slideshow plays, and it <b>keeps running
+      after you close the program</b>.</li>
   <li><b>Delete:</b> <b>✕</b> on a thumbnail, or "delete" under the large image — confirm and it is
       removed from disk (not recoverable).</li>
   <li><b>Set as wallpaper:</b> the button under the large image.</li>
@@ -369,8 +371,10 @@ BODY_ZH = """
   <li><b>看图：</b>双击 <code>run-serve.cmd</code>，点缩略图整屏看，<code>←</code> <code>→</code> 翻页，<code>Esc</code> 退出。</li>
   <li><b>收藏：</b>图片右上角 <b>♡</b> 点一下就收藏；顶栏 <b>「♥ 收藏夹」</b> 整屏看收藏，
       <b>×</b> 取消收藏（会先问一次）。</li>
-  <li><b>轮放：</b>顶栏 <b>「▶ 轮放收藏夹」</b> 把收藏交给 Windows 自带的幻灯片放映，按「每 __ 秒」换，
-      <b>关掉程序也继续换</b>；再点一次停止。</li>
+  <li><b>轮放库：</b>图片右上角 <b>▤</b>（或大图底部「加入轮放库」）把图加进轮放库；顶栏
+      <b>「▤ 轮放库」</b> 整屏看这个列表，里面有「每 __ 秒」和
+      <b>「▶ 开始轮放 / ■ 停止轮放」</b>。Windows 幻灯片轮放的就是<b>这个列表</b>（不是收藏夹），
+      <b>关掉程序也继续换</b>。</li>
   <li><b>删图：</b>缩略图右上角 <b>✕</b> 或大图底部「删除」，确认后从本机删掉（不可恢复）。</li>
   <li><b>设壁纸：</b>大图底部「设为壁纸」。</li>
   <li><b>关窗口 = 关程序</b>，不会留后台进程。</li>
@@ -511,8 +515,10 @@ text — do not share config.json.
 - Browse: `run-serve.cmd` → click a thumbnail for full screen, `←` `→` to move, `Esc` to close
 - Favorite: the **♡** on a thumbnail; the **♥ favorites** button shows them full screen, **×** removes
   one (it asks first)
-- Slideshow: the **▶ slideshow favorites** button hands your favorites to the Windows slideshow;
+- Slideshow library: add images with the **▤** button, then the **▤ Library** panel has the
+  interval and **▶ start** / **■ stop**; that list (not favorites) is what Windows plays, and it
   keeps running after you close the program
+
 - Delete: **✕** on a thumbnail or "delete" under the large image (not recoverable)
 - Set as wallpaper: the button under the large image
 - Closing the window quits the program
@@ -624,7 +630,8 @@ wallhaven 的成人内容只给登录用户。只要一个 token，程序存在�
 
 - 看图：`run-serve.cmd` → 点缩略图整屏看，`←` `→` 翻页，`Esc` 退出
 - 收藏：图片右上角 **♡**；顶栏 **「♥ 收藏夹」** 整屏看，**×** 取消（会先确认）
-- 轮放：顶栏 **「▶ 轮放收藏夹」** 交给 Windows 幻灯片放映，关掉程序也继续
+- 轮放库：图片右上角 **▤** 加图，顶栏 **「▤ 轮放库」** 里有「每 __ 秒」和「▶ 开始轮放 / ■ 停止轮放」；
+  轮放的是这个列表（不是收藏夹），关掉程序也继续
 - 删图：缩略图右上角 **✕** 或大图底部「删除」（不可恢复）
 - 设壁纸：大图底部「设为壁纸」
 - 关窗口就是关程序
