@@ -16,6 +16,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # runner 的控制台默认 cp1252，脚本里 print 中文会 UnicodeEncodeError，强制 UTF-8 输出
+      PYTHONUTF8: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
