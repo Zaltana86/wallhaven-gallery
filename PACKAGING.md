@@ -263,6 +263,40 @@ uv run python tools\release.py --dry-run   # 只看它要做什么，不动远�
 - **幂等**：tag 已存在就跳过、release 已存在就 PATCH 正文、附件同名就跳过，
   所以发版到一半失败，重跑一遍即可。
 
+### GitHub Actions 自动打包 / 发版
+
+工作流：`.github/workflows/build-release.yml`，跑在 `windows-latest` 上。
+
+**两种用法**
+
+1. **打 tag = 自动发版**（主用法）：改 `tools/version.txt` → 提交推送 → 打 tag 并推送：
+
+   ```powershell
+   git add tools/version.txt docs/release-notes/wallhaven-gallery-<ver>.md
+   git commit -m "release <ver>"
+   git push
+   git tag -a wallhaven-gallery-<ver> -m "wallhaven-gallery <ver>"
+   git push origin wallhaven-gallery-<ver>
+   ```
+
+   Actions 自动：装 uv + Python 3.10 → `uv venv` + 装依赖 → `tools/build_dist.py`
+   （会现生成中英说明书 PDF）→ 校验 `tools/version.txt` 与 tag 一致 → `gh release create`
+   建 Release 并上传两个 zip（Release 已存在时改为 `gh release upload --clobber` + 更新标题/正文）。
+   正文仍取 `docs/release-notes/<tag>.md`，没有这个文件就 `--generate-notes`。
+   用的 `GITHUB_TOKEN`（workflow 里 `permissions: contents: write`），**不用配任何 secret**。
+
+2. **手动试跑**：仓库页 Actions → Build & Release → Run workflow。
+   只打包不发布，两个 zip 在运行页面下方 Artifacts 里下载（保留 7 天）。
+
+**注意**
+
+- 只在 `wallhaven-gallery-*` tag 推送时触发；tag 和 `version.txt` 对不上会在发布前直接失败。
+- 想重新发同一个版本：不要删/重打 tag，直接 Actions 里重跑（或本地 `tools/release.py`），
+  已有 Release 会被更新而不是新建。
+- `tools/build_dist.py` 自动调用 `tools/build_manual.py` 生成 PDF，CI 上依赖 Edge headless；
+  工作流里有一步校验四个说明书文件，缺 PDF 会失败，避免发出缺说明书的包。
+- Release 用 `gh` CLI（runner 自带），和本地 `tools/release.py` 的 tag 命名、正文、标题一致。
+
 
 ## 分级（purity）目录层与老图重分桶
 
