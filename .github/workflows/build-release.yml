@@ -154,7 +154,8 @@ jobs:
             Write-Host "tag exists: $tag -> $tagCommit"
           } else {
             Write-Host "tag $tag not found on remote; creating it at $head"
-            git tag -a $tag -m "wallhaven-gallery $ver"
+            # runner 上没有 git 身份，annotated tag 需要 committer；-c 只给这一条命令用
+            git -c user.name="github-actions[bot]" -c "user.email=41898282+github-actions[bot]@users.noreply.github.com" tag -a $tag -m "wallhaven-gallery $ver"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             git push origin "refs/tags/$tag"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
