@@ -1,4 +1,4 @@
-# wallhaven 壁纸爬虫 + 本地图库
+# wallhaven-gallery
 
 ![GitHub stars](https://img.shields.io/github/stars/Zaltana86/wallhaven-gallery?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)
@@ -10,164 +10,308 @@
 **[下载最新版 →](https://github.com/Zaltana86/wallhaven-gallery/releases/latest)**
 —— Windows x64，解压，双击 `run-wallhaven.cmd`。不用装 Python、不用装依赖、不用配置。
 
-![演示](docs/demo.gif)
+![图库演示](docs/demo.gif)
 
-按你自己的关键词从 [wallhaven](https://wallhaven.cc) 批量下载壁纸，每张图自动落到自己的位置
-—— `anime_girl/全年龄/ratio_16_9/4K/`，按**分级 → 比例 → 分辨率**自动分好，而不是全部堆在一个文件夹里。
+*演示使用一个只含全年龄图片的小型示例图库录制，不包含个人文件和本机路径。*
 
-下完直接打开内置图库：深色玻璃质感界面、悬停放大、筛选菜单、全屏灯箱、收藏夹、一键交给 Windows 幻灯片轮放、页面上直接删图。
+**wallhaven-gallery** 是一个面向 [wallhaven.cc](https://wallhaven.cc) 的 Windows 本地壁纸工具：
+按自己的关键词批量下载壁纸，每张图按**（可选分级）→ 真实比例 → 分辨率**自动归档到真实目录里，
+再用内置图库来浏览。图库支持大量图片、悬停放大、多级筛选、全屏灯箱、收藏夹和独立的 Windows
+幻灯片轮放库。免安装版内置精简过的 Python 运行时，解压双击就能用。
 
-| 为什么用它 | |
-|---|---|
-| **对方不用装 Python** | 16 MB 免安装包，里面塞了精简过的 CPython，解压双击就能跑 |
-| **是真目录，不是数据库** | `<关键词>/<分级>/ratio_x/<分辨率>/`，资源管理器、Everything、任何看图软件都能直接用 |
-| **只在本机跑** | 只监听 `127.0.0.1`；没有服务端、没有遥测、不经过我的任何账号 |
+## 功能一览
 
-| 做什么 | 用哪个 |
-|---|---|
-| 下载 | `src/wallhaven/wallpaper.py` |
-| 看图 / 设壁纸 / 收藏 / 轮放 | `src/wallhaven/wall_serve.py` |
-| 登录并获取 token | `src/wallhaven/wallhaven_login.py` |
-| 重建索引页 | `src/wallhaven/build_index.py`（下载完会自动跑） |
-| 其它爬虫 | `src/danbooru/`（要代理）、`src/bilibili/`（评论） |
+- **下载与自动归档**：支持官方 API 和已登录的网页通道、代理自动探测、限速、重试、跨关键词去重；
+  图片落在真实目录里，不用数据库也能被资源管理器或任何看图软件直接打开。
+- **深色玻璃质感图库**：最多支持 1024px 宽窗口；中 / 英双语界面；分类 → 分级 → 比例 → 分辨率
+  多选筛选树；CSS 多列瀑布流；近两千张图也能流畅浏览。
+- **悬停放大与快捷操作**：鼠标移到卡片上，缩略图在原框内放大到 109%，出现柔和光晕和遮罩，并滑入
+  收藏、轮放入库、删除按钮；滚动时会自动暂停悬停动效，停稳后恢复。
+- **全屏灯箱**：在当前筛选结果 / 收藏夹 / 轮放库内左右翻页；双击 1:1 放大、拖动平移；底部悬浮
+  控制条提供设为壁纸、收藏、加入轮放库、打开位置、删除。
+- **收藏夹和独立轮放库**：收藏和桌面轮放彻底分开。轮放库交给 Windows 自带的桌面幻灯片播放，
+  关掉图库程序后仍会继续轮放。
+- **本机运行**：看图服务只监听 `127.0.0.1`，每次启动生成随机 token 保护接口，没有遥测，也不经过
+  任何第三方账号。
 
-## 快速开始
+## 快速开始 —— 直接用免安装版
 
-需要 Python 3.10+。
+1. 到 [最新 Release](https://github.com/Zaltana86/wallhaven-gallery/releases/latest) 下载
+   `wallhaven-gallery-*-portable.zip` 并解压。
+2. 用记事本打开 `config.json`，至少改 `query`、`count` 和 `proxy`。
+3. *（可选，抓取 NSFW 必须）* 双击 `run-login.cmd` 登录一次 wallhaven，程序会把
+   `apikey.txt` 和浏览器登录态保存在 `wallhaven/` 里。
+4. 双击 `run-wallhaven.cmd`，图片会下载、自动归档并重建图库索引。
+5. 双击 `run-serve.cmd`，本地图库会在无边框 Chrome 窗口中打开。关掉窗口就等于关掉看图程序；
+   已经启动的 Windows 幻灯片仍会继续换壁纸。
+
+轻量版 `wallhaven-gallery-*.zip` 代码相同，但需要本机有 Python 3.10+：先运行一次 `setup.cmd`，
+之后同样双击 `run-*.cmd`。
+
+## 从源码运行
+
+需要 Windows 10/11 x64、Python 3.10+，以及 Chrome 或 Edge（用于打印说明书、打开图库窗口）。
 
 ```powershell
-# 1. 装依赖
+# 1. 安装依赖
 uv sync                              # 或： pip install -r requirements.txt
 
-# 2. 配置：仓库里只有带注释的模板，复制一份成 config.json
+# 2. 用带注释的模板生成自己的配置
 copy config.example.json config.json
 
-# 3. 登录一次，拿到 token（成人内容必须）
+# 3. 登录一次并抓取 API Key（NSFW 必须）
 python src\wallhaven\wallhaven_login.py
 
-# 4. 下载
+# 4. 下载 + 自动归档 + 重建图库索引
 python src\wallhaven\wallpaper.py
 
-# 5. 看图（本地服务 + 无边框窗口）
+# 5. 打开本地图库（无边框 Chrome 窗口）
 python src\wallhaven\wall_serve.py
 ```
 
-`wall_serve.py` 只监听 `127.0.0.1`，关掉窗口程序就退出。
+`wall_serve.py` 常用参数：
 
-## 配置：config.json
+| 参数 | 作用 |
+|---|---|
+| `--port PORT` | 指定本地端口（`0` = 复用上次端口或随机选一个） |
+| `--no-open` | 只启动 HTTP 服务，不自动开窗口；自己访问打印出来的地址 |
+| `--hide-console` | 开始轮放时隐藏黑窗口（`run-serve.cmd` 默认带上） |
 
-查找顺序：项目根 `config.json` → `src/wallhaven/config.json` → 同样两个名字的 `config.jsonc`。
-相对路径按 config.json 所在目录解析。
+## 图库使用指南
 
-两种文件分工：
+### 顶栏
 
-| 文件 | 内容 | 给谁 |
-|---|---|---|
-| `config.json` | **纯合法 JSON，无注释** —— 改这个 | 分发包里默认就有一份，记事本直接改 |
-| `config.example.json` | 带 `#` 注释的完整模板 —— 看懂字段用 | 仓库根、包里各一份 |
+从左到右：图库名称、筛选下拉框、`显示 X / Y 张`、**收藏夹**、**轮放库**、**开始 / 停止轮放**、
+**中 / EN** 语言切换。滚动页面时顶栏会以玻璃条形式吸顶悬浮。
 
-标准 JSON（RFC 8259）不允许注释，`json.loads` 读带 `#` 的文件会直接抛
-`JSONDecodeError: Expecting property name enclosed in double quotes`，而 VS Code / IDEA /
-在线校验器都按规范校验 —— 所以**发给别人的 config.json 必须是干净的**，注释版本另存一份参考。
+- 筛选生效时，张数胶囊会变成蓝色。
+- 收藏夹和轮放库的数字实时更新。
+- 中英文切换会同时更新静态文字、图片说明和悬停提示，不需要刷新页面。
 
-程序自己读配置时仍然能吃注释：`src/wallhaven/common/jsonc.py` 先剥 `#` / `//` / `/* */`
-再交给 `json.loads`，字符串里的 `#` 和 `https://` 不会被误伤。老用户手上那份带注释的
-config.json 不用改，照样跑。
+### 卡片、悬停放大与筛选
 
-**想留注释又不想编辑器标红**：把文件命名成 `config.jsonc`（VS Code / IDEA 原生认作 JSONC）。
+- 鼠标移到卡片上，缩略图在原框内平滑放大到 **109%**，卡片边缘出现光晕、底部出现渐变遮罩，
+  右上角滑入三个操作按钮。
+- `♡` 收藏：已收藏时变成 `♥` 并常显。`▤` 加入轮放库：已入库时变成蓝色 `✓`，再点会先确认再移出。
+  `✕` 是删除本地原图（会先确认）。
+- 点击卡片打开灯箱；键盘聚焦卡片时按 `Enter` / `Space` 也能打开。`Ctrl` / `Cmd` / `Shift` 点击
+  或鼠标中键会在新标签页打开原图。
+- 卡片使用原生 `<button>` 而不是 `<a href>`，所以鼠标悬停时 Chrome 左下角不会再弹出又长又多余的
+  链接地址预览。
+- 悬停动效只作用于当前指针下的那一张卡片，滚动期间自动暂停，避免在几千张图的墙上连续触发动画。
+- 筛选下拉框是**多选树**：**分类 → 分级 → 比例 → 分辨率**。点箭头展开分支，勾选行即生效；
+  **全部**清空筛选。勾父节点会包含整棵子树，右侧显示数量。筛选条件会写入 URL hash，刷新后仍保留。
+
+### 灯箱操作
+
+| 操作 | 方式 |
+|---|---|
+| 打开选中卡片 | 单击，或 `Enter` / `Space` |
+| 上一张 / 下一张 | `←` / `→`，或左右两侧箭头 |
+| 关闭灯箱 | `Esc`，或右上角 `✕` |
+| 放大到 1:1 | 双击图片 |
+| 放大后平移 | 按住拖动图片 |
+| 复原缩放 | 再双击一次（切换图片、关闭灯箱也会自动复原） |
+| 设为桌面壁纸 | 底部控制条 **设为壁纸** |
+| 收藏 / 加入轮放库 | **♡ 收藏** / **▤ 加入轮放库**（文字会按当前真实状态切换） |
+| 打开所在位置 / 删除 | **打开位置** / **删除** |
+
+灯箱翻页只在你打开它的那个列表里循环：当前筛选后的网格、收藏夹或轮放库。它会预取前后各一张原图，
+关闭灯箱时释放预加载的大图。底部左侧显示序号、分辨率、文件大小、分级、比例和分辨率档，
+文字语言跟随当前界面语言。
+
+### 收藏夹 ≠ 轮放库
+
+两者故意分开：收藏只负责“喜欢”，不会改变桌面播放内容；移出轮放库也不会取消收藏。
+
+- **收藏夹**（`♥ 收藏夹`）：收藏喜欢的图片。点缩略图进入灯箱；右上角 `×` 取消收藏。
+  收藏夹里的图**不会**直接参与 Windows 轮放。
+- **轮放库**（`▤ 轮放库`）：真正交给 Windows 桌面幻灯片播放的列表。
+  - `每 [N] 秒`：轮放周期，可填 1–86400 秒。运行中修改会立刻重新下发给 Windows 并从头开始播放。
+  - **开始 / 停止轮放**：把列表交给 Windows 原生桌面幻灯片。关掉图库程序后仍会继续轮换；
+    点 **停止轮放** 会把当前这张留作静态壁纸。
+  - **导入收藏夹**：把收藏夹里的图复制进轮放库，自动跳过重复项。
+  - **清空**：只清空轮放库，不动图片文件，也不动收藏。
+  - 轮放运行中对列表的增删会立即保存并同步到 `_slideshow/`，但按界面提示，新增/移出的生效时机是
+    **下一次开始轮放**。
+- 在大图里点「设为壁纸」会用手动壁纸顶掉当前幻灯片，因此轮放会被停止；这不会删除轮放库。
+
+### 删除图片
+
+任何删除入口都会先弹出确认框。确认后会删除本地原图、对应缩略图缓存、`_slideshow/` 里的硬链接副本，
+同时把这张图从收藏夹和轮放库状态里移除，并重建图库索引。删除不可恢复。
+
+### 状态文件与缓存
+
+- `src/wallhaven/app_state.json`（和 `wall_serve.py` 同目录；免安装包里是 `wallhaven/app_state.json`）
+  保存 `favorites`、`slides`、`interval`、`running` 和上次使用的 `port`，已被 `.gitignore` 排除。
+- Windows 幻灯片素材目录是图片根目录下的 `_slideshow/`，里面是指向原图的硬链接（跨盘时退化为复制），
+  不会进入图库索引。
+- 缩略图缓存在各分类的 `_thumbs/` 目录里，按需生成、自动复用。
+- 缩略图只保留视野附近的图片；滚出很远的卡片会释放位图，滚回来时分批恢复，避免一次加载几千张图。
+
+## 配置：`config.json`
+
+查找顺序：项目根 `config.json` → `src/wallhaven/config.json` → 同名的 `.jsonc` 文件。
+相对路径按配置文件所在目录解析。仓库根只提供带注释的模板；发布包里会另带一份干净的
+`config.json` 和供参考的 `config.example.json`。
+
+程序读配置时会通过 `src/wallhaven/common/jsonc.py` 剥掉 `#`、`//`、`/* */` 注释，字符串里的 `#`
+和 `https://` 不会被误伤。但标准 JSON 编辑器不认注释，所以想保留注释又不想满屏标红，可以把文件命名成
+`config.jsonc`。
+
+### 常用配置
 
 | 键 | 说明 |
 |---|---|
-| `query` | 关键词，语法见下 |
-| `queries` | 多组关键词，每组各下一个目录（写了它 `query` 失效） |
-| `count` | 每组抓几张 |
-| `purity` | 三位：全年龄 / 擦边 / 成人，`"111"` 全要（成人需先登录） |
+| `query` | 搜索关键词，使用 wallhaven 自己的语法；`""` = 不限关键词 |
+| `queries` | 多组关键词，每组各下一个目录；非空时覆盖 `query` |
+| `count` | 每组的目标下载张数 |
+| `purity` | 三位：全年龄 / 擦边 / NSFW，`"100"`、`"010"`、`"001"`、`"111"` 全要 |
 | `categories` | 三位：通用 / 动漫 / 人物，`"010"` 只要动漫 |
-| `atleast` | 最低分辨率，`""` 不限 |
-| `ratios` | `"16x9"` 等；`""` 不限 |
-| `sorting` | `toplist` / `favorites` / `views` / `date_added` / `random`（想每次都有新图用 `random`） |
-| `top_range` | 可选项：`toplist` / `favorites` / `views` 的榜单时间范围，`1d` / `3d` / `1w` / `1M` / `3M` / `6M` / `1y`（也认 `day` / `week` / `month` / `year`）。留空 `""` 或 `null` = 不传，按站点默认的最近一个月；这里默认 `1y` |
-| `empty_limit` | 连续几页「全是下过的」就自动切 `random`，默认 `15`；库大了往上调 |
-| `random_fallback` | `true`（默认）固定榜单翻到底或超 `empty_limit` 时自动切 `random`；`false` 只提示然后停 |
-| `proxy` | `"auto"` / `"http://127.0.0.1:7890"` / `""` |
-| `sleep` | 请求间隔秒，别低于 1.0（会被限流 429） |
-| `out_root` | 图片目录，相对 config.json |
-| `username` / `password` / `email` | 可选，只有登录脚本用；留空则打开网页手动登录 |
+| `atleast` | 最低分辨率，例如 `"1920x1080"`；`""` = 不限 |
+| `ratios` | 比例筛选，例如 `"16x9"`；`""` = 不限（支持的写法见下） |
+| `sorting` | `toplist`、`favorites`、`views`、`date_added`、`random`、`relevance` |
+| `top_range` | 榜单时间范围：`1d`、`3d`、`1w`、`1M`、`3M`、`6M`、`1y`，也认 `day/week/month/year`；`""` 或 `null` = 用站点默认的最近一个月 |
+| `empty_limit` | 连续多少页「全是已下载的」后自动切换策略，默认 `15` |
+| `random_fallback` | `true` = 固定榜单翻到底或连续空页后自动切 `random`；`false` = 提示后停止 |
+| `proxy` | `"auto"`、`""`（直连）或显式地址，如 `"http://127.0.0.1:7890"` |
+| `sleep` | 请求间隔基准秒数，建议不低于 1.0，避免 HTTP 429 |
+| `out_root` | 图片输出根目录，相对配置文件所在目录 |
+| `split_by_purity` | `"off"`（默认）不分级 / `"search"` 按搜索分级建目录 / `"image"` 按每张图自己的分级建目录；想要 `全年龄` 这一层就设成 `"image"` |
+| `ratio_merge` | 归档时合并视觉接近的比例；默认 `{"16x10": "16x9"}`，`{}` 表示全部分开 |
+| `purity_dir_names` | 各分级对应的目录名；默认中文（`全年龄`、`擦边`、`NSFW`、`未知`），可以在首次下载前映射成英文 |
 
-**关键词**（wallhaven 自带语法，不是模糊搜索）：
+### 进阶配置
 
-```
-"anime girl"              空格 = 必须都满足（AND）
-"anime OR scenery"        任一
-"anime -monochrome"       排除
-"@someone"                某个上传者
+| 键 | 说明 |
+|---|---|
+| `source` | `"wallhaven"`（官方 API，用 API Key）、`"wallhaven-web"`（网页登录态）、`"konachan"`、`"safebooru"`（仅 SFW） |
+| `exclude` / `colors` | 额外排除关键词；可选的十六进制颜色过滤，多个用逗号分隔 |
+| `allow_anonymous_fallback` | 找不到 API Key 时是否静默退回匿名访问（默认 `true`） |
+| `retries` | 单张图片下载失败的重试次数（默认 `3`） |
+| `split_by_ratio` / `split_by_resolution` | 按真实像素追加 `ratio_<比例>/` 和分辨率档目录（默认都开） |
+| `make_wall` / `make_index` | 下载结束后生成缩略图缓存并重建总索引（默认都开） |
+| `index_root` / `index_out` | 图库扫描根目录和输出 HTML 路径；改 `out_root` 时会自动跟随，除非显式写了这两项 |
+| `dedup` / `archive_file` | 跨关键词、跨运行按作品 ID 去重；记录文件默认 `.downloaded.txt` |
+| `log_file` / `log_level` | 日志文件和级别（默认 `INFO`） |
+| `username` / `password` / `email` | 可选，只给登录脚本用；明文保存在 `config.json`，不要把这份文件发给别人 |
+
+`ratios` 支持的写法：`16x9`、`16x10`、`21x9`、`32x9`、`4x3`、`5x4`、`3x2`、`2x1`、`9x16`、
+`10x16`、`3x4`、`2x3`、`1x1`。表外写法会被 wallhaven 服务端忽略。
+
+**关键词语法示例：**
+
+```text
+"anime girl"              空格 = AND，所有词都要满足
+"anime OR scenery"        任一命中
+"anime -monochrome"       排除某个词
+"!anime"                  精确标签，不展开别名
+"@someone"                指定上传者
 "id:ogwo8l"               指定作品
 "like:ogwo8l"             相似作品
-"type:png"                只要 png
-"ratio:16x9"              比例
-"resolution:>=1920x1080"  分辨率
+"type:png"                只要 PNG
+"ratio:16x9"              限定比例
+"resolution:>=1920x1080"  限定最低分辨率
 ```
 
-**代理**：`"auto"` 会先看系统代理，再试常见端口 `7890 / 7897 / 10809`；
-不知道自己端口就看代理软件的「HTTP 端口 / 混合端口」。
+**代理**：`"auto"` 会先检查系统代理，再试常见本地端口 `7890 / 7897 / 10809`。仍然超时的话，
+打开代理软件看「HTTP 端口 / 混合端口」，把地址明确填进 `proxy`。
 
-**token 存在哪**：`src/wallhaven/apikey.txt`（32 位字母数字，API 通道认证用）
-+ `src/wallhaven/auth.json`（网页通道登录态）。这两个文件等于账号，**不要提交、不要外传**，
-`.gitignore` 已排除。登录脚本抓完会自动在线校验，控制台出现
-`在线校验通过：purity=sfw,sketchy,nsfw` 才算成功。
+**输出目录**：把 `split_by_purity` 设成 `"image"` 后，路径是
+`<out_root>/<关键词>/<分级>/ratio_<比例>/<分辨率档>/<文件>`；`split_by_purity: "off"` 则没有分级这一层。
+比例和分辨率档都按实际像素计算，所以即使搜索时没有筛，磁盘上也会自动分好。
 
-**获取 token 的两种方式**（选一种）：
+### 获取 Token（只有 NSFW 需要）
+
 - **手动**：浏览器登录 wallhaven.cc → **Settings → Account**，复制 **API Key**，粘到
-  `src/wallhaven/apikey.txt`（文件不存在就新建，只写这一行）。
-- **脚本**：运行 `src/wallhaven/wallhaven_login.py` 登录一次，它会写 `apikey.txt`，
-  同时写 `auth.json`（只有 `"source": "wallhaven-web"` 网页通道才需要它）。
+  `src/wallhaven/apikey.txt`（不存在就新建，只写这一行）。
+- **脚本**：运行 `python src\wallhaven\wallhaven_login.py` 并登录一次，它会写入 `apikey.txt` 和
+  `auth.json` 并在线校验。也可以加 `--register` 打开注册页、`--key-only` 只刷新 API Key，
+  或 `--keep-open` 让 Chrome 保持打开。
+
+`apikey.txt` 和 `auth.json` 等于你的账号凭据，**不要提交、不要外传**（`.gitignore` 已排除）。
+下载脚本的控制台输出是中文。
+
+## 仓库里的其它工具
+
+| 脚本 | 用途 |
+|---|---|
+| `src/wallhaven/wallpaper.py` | 主下载器：搜索、下载、自动归档、补缩略图并触发索引重建 |
+| `src/wallhaven/wall_serve.py` | 本地图库、设壁纸、收藏 / 轮放 / 删除的本地服务 |
+| `src/wallhaven/build_index.py` | 手动重建图库页面；支持 `-o OUT` 和 `--each`（每个分类各生成一份） |
+| `src/wallhaven/reorganize.py` | 把已有图片按比例 / 分辨率重新归类：`--dry-run`、`--rebuild`、`--min-group N`；请传单个图片集合，别对整个 `wallpaper/` 根目录跑 |
+| `src/wallhaven/reclassify_purity.py` | 回查 wallhaven，把旧图移进分级目录；默认只打印计划，`--apply` 才真的移动，支持 `--limit`、`--workers`、`--refresh-unknown`、`--api-only` |
+| `src/wallhaven/wallhaven_login.py` | 基于 Chrome DevTools 的登录和 API Key 抓取脚本 |
+| `src/danbooru/fetch.py` | 独立的 Danbooru 批量下载器（需要 `gallery-dl`，国内通常还要代理） |
+| `src/bilibili/bili_comments.py` | B 站评论导出 CSV（在脚本顶部配置视频和参数） |
+
+## 打包、测试与发布（维护者）
+
+构建脚本放在 `tools/` 而不是 `src/`：`src/` 下的文件会被原样复制进发布包，`tools/` 和 `docs/`
+不会被打进最终用户的压缩包。
+
+```powershell
+uv sync
+uv run python tools\build_dist.py          # 说明书（中英）+ 轻量版 + 免安装版
+uv run python tools\build_manual.py        # 只生成中英文说明书（Chrome / Edge 打印 PDF）
+```
+
+- `tools/version.txt` 是版本号唯一来源，说明书、zip 文件名和 tag 都读它。
+- `tools/build_manual.py` 生成 `Manual-EN.*` / `Manual-ZH.*`（HTML → Chrome/Edge 打印 PDF）。
+- `tools/build_dist.py` 产出 `dist/wallhaven-gallery-<版本>.zip`（轻量版）和
+  `dist/wallhaven-gallery-<版本>-portable.zip`（内置运行时的免安装版）。
+- `tools/release.py` 可以用本机 git 凭据把已有 dist 包上传到 GitHub Release（本地补发用）。
+- `.github/workflows/build-release.yml` 在推送 `wallhaven-gallery-<版本>` tag（或手动触发）时，
+  自动在 `windows-latest` 上打两个包，并用 `docs/release-notes/<tag>.md` 作为正文发布 Release。
+- `tools/record_gif.py` 是手动录屏转 GIF 的小工具；仓库里的 README 演示 GIF 展示全年龄示例图库的
+  悬停放大、灯箱收藏/入库、收藏夹、轮放库和筛选树流程。
+
+便携运行时默认从 `.venv/pyvenv.cfg` 的 `home=` 推断，也可以用环境变量 `WDLD_RUNTIME` 指定。
 
 ## 目录结构
 
-```
-config.example.json            配置模板（带 # 注释；分发包里另有干净的 config.json）
-src/wallhaven/                 运行时代码：爬虫 / 本地服务 / 索引 / 登录
-src/wallhaven/common/jsonc.py  剥 JSON 注释的小模块（读配置 + 打包出干净版都用它）
-src/danbooru/                  danbooru 抓取
-src/bilibili/                  B 站评论抓取
-src/HANDOFF.md                 开发交接与踩坑记录
-tools/                         构建脚本，不进包：build_dist.py（打 zip）、build_manual.py（出说明书）
-docs/I18N.md                   国际化规则与「不可翻译」清单
-dist/                          打出来的分发包（不入库）
-wallpaper/                     下载结果（按 out_root，不入库）
-```
-
-## 打包分发（维护者）
-
-```powershell
-python tools\build_manual.py            # 生成 使用说明.md / _manual.html
-# 用 Chrome 打印 _manual.html -> 使用说明.pdf
-python tools\build_dist.py              # 一条命令：说明书 + 两个包
+```text
+config.example.json             带注释的配置模板
+src/wallhaven/                  运行时代码：下载、看图、索引、登录
+src/wallhaven/wallpaper/        默认图片输出目录（不入库）以及生成的 wall.html
+src/wallhaven/common/jsonc.py   容忍注释的 JSON 读取小模块
+src/wallhaven/app_state.json    收藏夹 / 轮放库 / 周期 / 端口（不入库）
+src/danbooru/                   Danbooru 下载器
+src/bilibili/                   B 站评论导出脚本
+src/HANDOFF.md                  开发交接与踩坑记录（中文）
+tools/                          打包、说明书、发布、录 GIF 脚本
+docs/demo.gif                   README 演示 GIF（仅全年龄示例图库）
+docs/social-preview.png         可直接上传的 1280×640 GitHub 社交预览图
+docs/release-notes/             GitHub Actions 发布用的各版本正文
+docs/I18N.md                    国际化规则与「不可翻译」清单
+docs/PROMO.md                   维护者推广文案
+dist/                           打出来的分发包（不入库）
 ```
 
-构建脚本放在 `tools/` 而不是 `src/`：`src/` 下的东西会被原样复制进发布包，
-`tools/` 只用来产出发布包。判据就一条 —— **这个文件会不会被复制进包**。
+## 说明与常见问题
 
-便携运行时从本机 `.venv/pyvenv.cfg` 的 `home=` 自动推断，也可以用环境变量 `WDLD_RUNTIME` 指定。
-
-## 说明
-
-- 只做本机看图 / 收藏，不提供任何站点内容；请遵守 wallhaven 的使用条款与图片版权。
-- 请求间隔默认 1 秒，被 429 了等 10~30 分钟再跑，已下载的不会重复下。
+- `src/` 下的内容才是会发给用户的；`docs/` 和 `tools/` 不进发布包。
+- 只做本机看图 / 收藏，不提供或分发站点内容；请遵守 wallhaven 的使用条款与图片版权。
+- **抓不到 NSFW：** 重新跑一次登录脚本；确认 wallhaven 账号已开启 NSFW。API Key 从 `apikey.txt`
+  读取，不写在 `config.json` 里。
+- **HTTP 429：** 触发限流了，等 10–30 分钟，并把 `sleep` 调大；已经下过的图会由去重档案跳过。
+- **第一页就 0 张新图：** 这个查询可能已经被翻完，试试 `sorting: "random"` 或换关键词。
+- **`.cmd` 一闪就消失：** 路径含中文或被杀软拦截，把目录挪到纯英文路径并加白名单。
+- **缩略图破图 / 图库空白：** 保持目录结构完整，重新双击 `run-serve.cmd`；它会重建过期索引并补缺失的 `_thumbs/`。
+- **杀软报毒：** 程序会调用 Chrome、写壁纸注册表项，给目录加白名单即可。
+- 卸载只需删除整个文件夹，不会永久写入注册表残留。
 
 ## Star
 
-有用就 star，一句话的事。
+有用就 star，一句话的事。这仓库没有服务端、不依赖我的任何东西；star 和 issue 是我判断它是否还值得
+继续维护的唯一信号。哪里用着别扭、哪个参数不顺手、说明书写得不清楚，开 issue 比 star 更有用。
 
-这仓库没有服务端、不依赖我的任何东西，star 和 issue 是我判断「还值不值得继续投入」的唯一信号 ——
-没人用的时候，它只会停在「我自己够用」那个状态，兼容性和文档都会跟着退化。
-用着哪里别扭、哪个参数名不顺手、说明书写得不清楚，开 issue 比 star 有用。
-
-顺手标一下能单独拿走的部分（`LICENSE.txt` 是「随便用、留个署名」那种，不是 GPL）：
+有些部分可以单独拿走复用（`LICENSE.txt` 是「随便用、留个署名」那种）：
 
 | 文件 | 能抄什么 |
 |---|---|
 | `src/wallhaven/common/jsonc.py` | 一百来行剥 JSON 注释（`#` / `//` / `/* */`），字符串里的符号不误伤，比引 json5 轻 |
-| `src/wallhaven/build_index.py` | 把目录树压成「分类 → 分级 → 比例 → 分辨率」四级菜单的建模方式；纯 CSS 多列瀑布流排版，不写 JS 算位置 |
-| `tools/build_dist.py` | 免安装分发包：内置 python-build-standalone 当运行时，不走 PyInstaller，没有打包器特征，42 MB 压到 16 MB |
-| `src/wallhaven/wall_serve.py` | 本地 `127.0.0.1` 服务 + Chrome `--app` 无边框窗口当客户端，窗口关掉进程就退，不用 Electron |
+| `src/wallhaven/build_index.py` | 把目录树压成「分类 → 分级 → 比例 → 分辨率」四级菜单的建模；CSS 多列瀑布流；不触发重排的纯绘制悬停放大；按视野窗口加载缩略图 |
+| `tools/build_dist.py` | 免安装分发包：内置 python-build-standalone 当运行时，不走 PyInstaller，没有打包器特征，约 40 MB 压到约 16 MB |
+| `src/wallhaven/wall_serve.py` | 本地 `127.0.0.1` 服务 + Chrome `--app` 无边框窗口当客户端；窗口关掉进程就退，不用 Electron |
