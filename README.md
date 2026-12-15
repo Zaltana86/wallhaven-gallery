@@ -16,8 +16,8 @@ Bulk-download wallpapers from [wallhaven.cc](https://wallhaven.cc) with your own
 every image lands in its own place — `anime_girl/全年龄/ratio_16_9/4K/` — sorted by
 **purity → aspect ratio → resolution** automatically instead of piling up in one folder.
 
-Then open the built-in gallery: facet menu, full-screen lightbox, favorites,
-one-click Windows slideshow, delete in place.
+Then open the built-in gallery: dark glass UI, hover zoom, facet menu, full-screen lightbox,
+favorites, one-click Windows slideshow, delete in place.
 
 | Why this one | |
 |---|---|

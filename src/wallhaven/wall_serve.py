@@ -113,6 +113,19 @@ def load_state() -> None:
     APP["running"] = bool(data.get("running"))
     if isinstance(data.get("port"), int):
         APP["port"] = data["port"]
+    # 旧版 watchThumbs 会卸载远处卡片的缩略图，thumbOf() 当时误读了 src，
+    # 把 1px data: 占位图写进了 favorites / slides。启动时按真实缩略图修回来。
+    repaired = False
+    for key in ("favorites", "slides"):
+        for it in APP[key]:
+            thumb = str(it.get("thumb") or "")
+            if not thumb or thumb.startswith("data:"):
+                fixed = _thumb_ref(it.get("href", ""))
+                if fixed:
+                    it["thumb"] = fixed
+                    repaired = True
+    if repaired:
+        save_state()
 
 
 def save_state() -> None:
@@ -144,8 +157,11 @@ def clean_favorites(items) -> list:
         if not href or href in seen or not valid_href(href):
             continue
         seen.add(href)
+        thumb = str(it.get("thumb") or "")
+        if not thumb or thumb.startswith("data:"):
+            thumb = _thumb_ref(href) or href
         out.append({"href": href,
-                    "thumb": str(it.get("thumb") or href),
+                    "thumb": thumb,
                     "cap": str(it.get("cap") or "")[:160]})
     return out
 
@@ -291,6 +307,17 @@ def thumb_of(img: Path):
         return None
 
 
+def _thumb_ref(href: str) -> str:
+    """给状态里的示例补一个页面能直接用的缩略图相对地址；补不上返回空串。"""
+    try:
+        thumb = thumb_of(safe_image(href))
+        if thumb is not None and thumb.is_file():
+            return thumb.relative_to(ROOT).as_posix()
+    except (ValueError, OSError):
+        pass
+    return ""
+
+
 def drop_from_slideshow(target: Path) -> int:
     """删掉 _slideshow 里指向这张图的硬链接副本（文件名是 `NNN_原名`）。"""
     n = 0
@@ -420,14 +447,18 @@ class Handler(SimpleHTTPRequestHandler):
                 print(f"[收藏] {len(items)} 张", flush=True)
                 return self._json({"ok": True, "favorites": items})
             if path == "/api/slides":
+                old_hrefs = [f["href"] for f in APP["slides"]]
                 items = clean_favorites(data.get("slides"))
+                new_hrefs = [f["href"] for f in items]
                 APP["slides"] = items
                 save_state()
                 # 轮放正在跑的时候，Windows 指向的是 _slideshow 里的硬链接副本。
                 # 这里只更新目录，**不重新 SetSlideshow** —— 正在看的那一轮不会跳回第一张，
                 # 新列表等下次「开始轮放」时才真正生效（前端会提示这一点）。
                 synced = 0
-                if APP["running"]:
+                # 仅修复 thumb 等元数据、图片顺序没变时不要重建 _slideshow：
+                # 否则启动时自动修缩略图也会动到正在播放的目录。
+                if APP["running"] and old_hrefs != new_hrefs:
                     synced = sync_slideshow([f["href"] for f in items])
                     if synced:
                         print(f"[Windows 轮放] 目录已更新为 {synced} 张（下次开始时生效）", flush=True)

@@ -213,263 +213,380 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 <title>wallhaven-gallery</title>
 <style>
  :root{
-   --bg:#0d0f12; --bar:rgba(15,17,21,.88); --line:#23262c; --ink:#e6e8eb;
-   --muted:#8b919b; --accent:#4a86d8; --accent-2:#5c9be8; --card:#15181d;
+   --bg:#070a10; --bg-soft:#0b1018; --panel:rgba(15,21,32,.82); --panel-strong:rgba(12,18,28,.95);
+   --card:#0f141e; --card-2:#141b27; --line:rgba(148,163,184,.13); --line-strong:rgba(148,163,184,.24);
+   --ink:#eef3fa; --ink-2:#cbd6e5; --muted:#8996a9; --muted-2:#aab7ca;
+   --accent:#5b9dff; --accent-2:#7cc8ff; --accent-deep:#2f6fe8; --violet:#8b7cf6; --cyan:#55d6e8;
+   --rose:#ff6f9c; --danger:#e34a62; --radius:16px;
+   --ease:cubic-bezier(.22,.61,.36,1); --ease-out:cubic-bezier(.16,1,.3,1);
  }
  *{box-sizing:border-box}
  /* body 不能给固定高度：它一旦是 100%（= 一屏），.bar 的 sticky 只在一屏内有效，
     往下滚就跟着跑了。height:auto + min-height:100% 才让 sticky 覆盖整页。 */
- html{height:100%}
- body{height:auto;min-height:100%}
- body{background:radial-gradient(1200px 600px at 15% -10%,#161b23 0%,var(--bg) 55%) fixed,
-      var(--bg);
-      color:var(--ink);margin:0;padding:0 22px 28px;
-      font:13.5px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
-      -webkit-font-smoothing:antialiased}
- ::-webkit-scrollbar{width:10px;height:10px}
- ::-webkit-scrollbar-thumb{background:#2b2f37;border-radius:6px}
- ::-webkit-scrollbar-thumb:hover{background:#3a4048}
+ html{height:100%;color-scheme:dark;scrollbar-gutter:stable}
+ html.modal-open{overflow:hidden}
+ body{height:auto;min-height:100%;margin:0;padding:0 20px 38px;color:var(--ink);
+       font:14px/1.55 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+       -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+       background:
+         radial-gradient(1100px 600px at 9% -12%,rgba(74,134,216,.23) 0%,rgba(74,134,216,0) 62%),
+         radial-gradient(900px 560px at 98% 2%,rgba(130,94,246,.16) 0%,rgba(130,94,246,0) 64%),
+         radial-gradient(1050px 720px at 50% 116%,rgba(44,176,194,.10) 0%,rgba(44,176,194,0) 68%),
+         linear-gradient(180deg,#080c14 0%,#070a10 54%,#06090e 100%);
+       background-attachment:fixed}
+ ::selection{background:rgba(91,157,255,.36);color:#fff}
+ button{font-family:inherit}
+ button,a,input{-webkit-tap-highlight-color:transparent}
+ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+ ::-webkit-scrollbar{width:12px;height:12px}
  ::-webkit-scrollbar-track{background:transparent}
+ ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#2d394d,#202a3a);border:3px solid transparent;
+   background-clip:content-box;border-radius:999px}
+ ::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#476488,#31486a);border:3px solid transparent;
+   background-clip:content-box}
 
- .bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;
-      padding:12px 0 13px;margin-bottom:4px;
-      background:var(--bar);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-      border-bottom:1px solid var(--line);
-      box-shadow:0 8px 18px -14px rgba(0,0,0,.9)}
- h1{font-size:15px;font-weight:600;letter-spacing:.02em;margin:0 10px 0 0;color:#f2f4f7}
- h1::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
-            background:var(--accent);margin-right:8px;vertical-align:1px}
- /* 张数显示：做成小胶囊，数字放大加亮 —— 筛选之后一眼能看到剩几张 */
- .hint{color:#9aa4b2;font-size:12.5px;margin-left:auto;white-space:nowrap;
-   padding:5px 12px;border:1px solid #2a3038;border-radius:999px;background:#161a20;
-   display:flex;align-items:center;gap:4px;transition:border-color .15s,background .15s}
- .hint b{color:#f2f5f9;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;
-   line-height:1;padding:0 1px}
- /* 正在筛选（显示数 ≠ 总数）时整块变蓝，和「全部」一眼区分 */
- .hint.filtered{border-color:#3d6d9e;background:#152232;color:#a8c6e4}
- .hint.filtered b{color:#8cc0f5}
+ /* ---- 顶栏：悬浮玻璃条 ---- */
+ .bar{position:sticky;top:12px;z-index:60;display:flex;align-items:center;gap:10px;
+       padding:10px 12px;margin:12px 0 6px;
+       background:linear-gradient(180deg,rgba(18,25,38,.88),rgba(11,16,25,.84));
+       backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35);
+       border:1px solid rgba(148,163,184,.16);border-radius:18px;
+       box-shadow:0 18px 48px -22px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.055)}
+ h1{display:flex;align-items:center;gap:9px;margin:0 8px 0 3px;color:#f6f9fd;
+    font-size:15px;font-weight:700;letter-spacing:.012em;white-space:nowrap}
+ h1::before{content:"";flex:0 0 auto;width:10px;height:10px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent-2),var(--violet));
+    box-shadow:0 0 0 4px rgba(91,157,255,.11),0 0 18px rgba(91,157,255,.85)}
+ .hint{color:var(--muted-2);font-size:12px;margin-left:auto;white-space:nowrap;
+    padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.035);
+    display:flex;align-items:center;gap:4px;transition:border-color .2s,background .2s,color .2s,box-shadow .2s}
+ .hint b{color:#f5f9ff;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;
+    line-height:1;padding:0 1px}
+ .hint.filtered{border-color:rgba(91,157,255,.45);background:rgba(91,157,255,.12);color:#b9d6ff;
+    box-shadow:0 0 20px -10px rgba(91,157,255,.65)}
+ .hint.filtered b{color:#d9ebff}
 
- /* ---- 向右弹出的菜单链 ---- */
- .pick{position:relative}
- .pick>button{background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;
-   padding:8px 32px 8px 13px;font:inherit;cursor:pointer;min-width:210px;text-align:left;
-   position:relative;max-width:min(520px,68vw);white-space:nowrap;overflow:hidden;
-   text-overflow:ellipsis;transition:border-color .15s,background .15s}
- .pick>button:hover{background:#1e222a;border-color:#3b4250}
- .pick>button::after{content:"▾";position:absolute;right:11px;opacity:.65}
+ /* ---- 筛选下拉 + 树形面板 ---- */
+ .pick{position:relative;min-width:0}
+ .pick>button{height:38px;background:rgba(255,255,255,.045);color:var(--ink);
+    border:1px solid var(--line);border-radius:12px;padding:0 34px 0 14px;
+    font-family:inherit;font-size:13px;font-weight:600;line-height:1;cursor:pointer;
+    min-width:220px;text-align:left;position:relative;max-width:min(520px,60vw);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    transition:border-color .2s,background .2s,box-shadow .2s,color .2s}
+ .pick>button:hover{background:rgba(91,157,255,.10);border-color:rgba(124,196,255,.38);
+    box-shadow:0 0 0 3px rgba(91,157,255,.06)}
+ .pick>button.open{background:rgba(91,157,255,.13);border-color:rgba(124,196,255,.55);
+    box-shadow:0 0 0 3px rgba(91,157,255,.10),0 10px 24px -16px rgba(91,157,255,.7);color:#fff}
+ .pick>button::after{content:"▾";position:absolute;right:13px;top:50%;opacity:.62;
+    font-size:11px;transform:translateY(-50%);transition:transform .22s var(--ease),opacity .2s}
+ .pick>button:hover::after,.pick>button.open::after{opacity:1}
+ .pick>button.open::after{transform:translateY(-50%) rotate(180deg)}
  .menu{position:absolute;min-width:236px;max-width:360px;max-height:64vh;overflow:auto;
-   background:#12151a;border:1px solid #2b3038;border-radius:10px;padding:6px;z-index:20;
-   box-shadow:0 18px 44px rgba(0,0,0,.6)}
- .row{padding:3px 3px 3px 11px;border-radius:7px;cursor:pointer;display:flex;
-   align-items:center;gap:6px;white-space:nowrap;min-height:42px}
- .row:hover{background:#1c2027}
- .row.on{background:#233a55;color:#fff}
- .row .lbl{overflow:hidden;text-overflow:ellipsis}
- .row .n{color:#777;margin-left:auto;font-size:11px;padding-right:2px}
- /* 展开热区：46×38 的方块，外加行尾整段（见 JS 里的 clientX 判断），别再缩小。
-    箭头也要「大 + 亮」：以前 19px / #9a9a9a，深色菜单里几乎看不见。 */
- .row .go{flex:0 0 46px;width:46px;height:38px;line-height:38px;text-align:center;
-   color:#c9d6e5;font-size:22px;font-weight:700;border-radius:7px;user-select:none;
-   text-shadow:0 0 7px rgba(140,190,250,.45);
-   transition:background .12s ease,color .12s ease}
- .row .go:hover{background:#3a5c80;color:#fff}
- .row.expanded .go{color:#fff;background:#33506e}
+    background:rgba(13,19,30,.965);backdrop-filter:blur(22px) saturate(1.3);
+    -webkit-backdrop-filter:blur(22px) saturate(1.3);
+    border:1px solid rgba(148,163,184,.19);border-radius:14px;padding:6px;z-index:20;
+    box-shadow:0 26px 70px -16px rgba(0,0,0,.78),0 0 0 1px rgba(0,0,0,.22),
+               inset 0 1px 0 rgba(255,255,255,.045)}
+ .menu.tree{min-width:288px;max-width:344px;padding:6px}
+ .tnode{display:flex;align-items:center;gap:5px;min-height:36px;padding:5px 9px 5px 0;
+    border-radius:9px;cursor:pointer;white-space:nowrap;user-select:none;
+    transition:background .14s,color .14s}
+ .tnode:hover{background:rgba(255,255,255,.055)}
+ .tnode.on{background:linear-gradient(90deg,rgba(91,157,255,.23),rgba(91,157,255,.085));color:#fff;
+    box-shadow:inset 0 0 0 1px rgba(124,196,255,.15)}
+ .tnode.part{background:rgba(91,157,255,.065)}
+ .tnode.part .tl{color:#cbdcef}
+ .tnode .tc{flex:0 0 auto;width:15px;height:15px;margin:0 3px 0 0;
+    accent-color:var(--accent);cursor:pointer}
+ .tnode .tw{flex:0 0 18px;width:18px;text-align:center;color:#7f8da3;font-size:10px;
+    line-height:1;user-select:none;cursor:pointer;border-radius:5px;padding:4px 0;
+    transition:background .14s,color .14s}
+ .tnode .tw:hover{color:#fff;background:rgba(255,255,255,.1)}
+ .tnode .tw.leaf{visibility:hidden;cursor:default}
+ .tnode .tl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+ .tnode .tn{flex:0 0 auto;color:#7a879a;font-size:11px;padding:1px 7px;border-radius:999px;
+    background:rgba(255,255,255,.04);font-variant-numeric:tabular-nums}
+ .tnode.on .tn{color:#cfe4ff;background:rgba(91,157,255,.17)}
 
-  /* ---- 树形菜单：分类 → 分级 → 比例 → 分辨率，一级一级缩进展开 ----
-     和原来「向右弹出多列」相比，好处是一眼能看见整条路径，不用横着扫。
-     节点只有几十个，每次展开整个重渲染，比维护增量 DOM 简单也不会出错。 */
-  .menu.tree{min-width:252px;max-width:336px;padding:4px 0}
-  .tnode{display:flex;align-items:center;gap:4px;padding:5px 10px 5px 0;
-    cursor:pointer;white-space:nowrap;user-select:none}
-  .tnode:hover{background:#1c2027}
-  .tnode.on{background:#233a55;color:#fff}
-  .tnode.part{background:#1b2431}
-  .tnode.part .tl{color:#c7d4e4}
-  .tnode .tc{flex:0 0 auto;width:14px;height:14px;margin:0 2px 0 0;
-    accent-color:#4a86d8;cursor:pointer}
-  .tnode .tw{flex:0 0 15px;width:15px;text-align:center;color:#8b919b;font-size:10px;
-    line-height:1;user-select:none;cursor:pointer;border-radius:3px}
-  .tnode .tw:hover{color:#fff;background:#2c3542}
-  .tnode .tw.leaf{visibility:hidden;cursor:default}
-  .tnode .tl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .tnode .tn{flex:0 0 auto;color:#6b7280;font-size:11px;padding-left:10px}
-  .tnode.on .tn{color:#a9c4e0}
-
-
- /* ---- 瀑布流：卡片按自身高度堆叠，矮图下面不留空白 ---- */
- .grid{columns:250px;column-gap:14px;margin-top:18px}
+ /* ---- 卡片墙：悬停时阴影浮起 + 缩略图在原框内放大 ---- */
+ .grid{columns:252px;column-gap:16px;margin-top:18px}
  figure{break-inside:avoid;page-break-inside:avoid;display:inline-block;width:100%;
-        margin:0 0 14px;background:var(--card);border:1px solid #1d2127;
-        border-radius:10px;overflow:hidden;position:relative;
-        transition:border-color .15s,transform .15s}
- figure:hover{border-color:#39414d;transform:translateY(-2px)}
- figure img{width:100%;display:block;background:#101317;object-fit:cover}
- figcaption{padding:7px 10px;font-size:11.5px;color:#9aa1ab;white-space:nowrap;
-            overflow:hidden;text-overflow:ellipsis;border-top:1px solid #191d23}
- /* 卡片右上角的收藏心：没收藏时鼠标移上去才出现，收藏过的常显 */
- figure .heart{position:absolute;top:8px;right:8px;z-index:3;width:32px;height:32px;padding:0;
-   border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(12,14,18,.66);
-   color:#ffd9e4;font:14px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:pointer;
-   display:flex;align-items:center;justify-content:center;opacity:0;
-   transition:opacity .15s,background .15s,transform .12s,color .15s}
- figure:hover .heart,figure .heart.on{opacity:1}
- figure .heart:hover{background:rgba(60,20,34,.92);transform:scale(1.08);color:#fff}
- figure .heart.on{color:#ff6f95;background:rgba(70,14,32,.86);border-color:#e8608a;
-   text-shadow:0 0 8px rgba(255,120,160,.7)}
+        margin:0 0 16px;background:linear-gradient(180deg,var(--card-2),var(--card));
+        border:1px solid rgba(255,255,255,.075);border-radius:var(--radius);
+        overflow:hidden;position:relative;box-shadow:0 10px 28px -22px rgba(0,0,0,.95);
+        transition:border-color .3s ease,box-shadow .38s var(--ease)}
+ /* 不用 translateY：多列瀑布流里移动卡片本身仍会让整页重排；用扩散的阴影和
+    亮度变化做出“浮起来”的层次，缩略图则用 background-size 做纯绘制层缩放。 */
+ figure.hov,figure:focus-within{border-color:rgba(124,196,255,.34);
+        box-shadow:0 24px 48px -22px rgba(0,0,0,.95),0 0 36px -22px rgba(91,157,255,.65)}
+ /* 卡片用 <button class="shot"> 而不是 <a href>：鼠标悬停时 Chrome 左下角
+    不再弹出又长又多余的目标地址预览。按钮本身也是原生可聚焦、可回车打开的。 */
+ figure .shot{display:block;position:relative;width:100%;margin:0;padding:0;border:0;
+        background:transparent;color:inherit;font:inherit;line-height:1;text-align:left;
+        cursor:pointer;overflow:hidden;appearance:none;-webkit-appearance:none}
+ figure .shot:focus-visible{outline:2px solid var(--accent-2);outline-offset:-3px}
+ figure .shot::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;opacity:0;
+        background:linear-gradient(180deg,rgba(5,9,15,.32) 0%,rgba(5,9,15,0) 27%,
+                   rgba(5,9,15,0) 70%,rgba(5,9,15,.32) 100%);
+        transition:opacity .35s ease}
+ figure.hov .shot::after,figure:focus-within .shot::after{opacity:1}
+ /* 缩略图是固定比例的 .thumb 块，真实图片放 background-image，由 JS 按视野
+    设置/清空。直接改 <img src> 会让浏览器把整张多列瀑布流重新布局一次
+    （实测 30~40ms），滚动加载时就会表现为鼠标偶尔发顿。 */
+ figure .thumb{width:100%;display:block;background-color:#0a0e15;
+        background-position:center;background-size:100% 100%;background-repeat:no-repeat;
+        transition:background-size .58s var(--ease-out)}
+ figure.hov .thumb,figure:focus-within .thumb{background-size:109% 109%}
+ figcaption{padding:10px 12px 11px;font-size:11.5px;line-height:1.5;color:var(--muted);
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+        border-top:1px solid rgba(255,255,255,.055);background:rgba(8,12,19,.35)}
+ figcaption .cap-main{color:#e2ebf6;font-weight:600;letter-spacing:.01em}
+ figcaption .cap-sub{color:#8290a4}
 
- /* ---- 看大图：左右翻页，按钮只在鼠标放上去时出现 ---- */
- #lb{position:fixed;inset:0;z-index:100;background:rgba(6,7,9,.96);
-     display:flex;align-items:center;justify-content:center;
-     padding:40px 0 64px;              /* 顶部 40px 留白给「双击放大」提示，底部给按钮栏 */
-     opacity:0;pointer-events:none;transition:opacity .15s ease;
-     user-select:none;-webkit-user-select:none}   /* 双击空白处别把图片/文字选中变蓝 */
+ /* 卡片右上角操作：玻璃质感圆角按钮，悬停统一淡入；已收藏/已入库常显 */
+ figure .heart,figure .libbtn,figure .kill{position:absolute;top:10px;z-index:4;width:36px;height:36px;
+    padding:0;border-radius:12px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(9,13,21,.76);color:#f4f7fb;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;opacity:0;
+    transform:translateY(-4px) scale(.96);
+    box-shadow:0 6px 16px -8px rgba(0,0,0,.75);
+    transition:opacity .22s ease,transform .22s var(--ease),background .2s,border-color .2s,color .2s,box-shadow .2s}
+ figure .heart{right:10px;font:17px/1 "Segoe UI Symbol","Segoe UI",sans-serif}
+ figure .libbtn{right:52px;font:15px/1 "Segoe UI Symbol","Segoe UI",sans-serif;color:#cfe3ff}
+ figure .kill{right:94px;font:14px/1 "Segoe UI",sans-serif;color:#ffd9e4}
+ figure.hov .heart,figure.hov .libbtn,figure.hov .kill,
+ figure:focus-within .heart,figure:focus-within .libbtn,figure:focus-within .kill,
+ figure .heart.on,figure .libbtn.on{opacity:1;transform:none}
+ figure .heart:hover{background:rgba(83,25,49,.96);border-color:rgba(255,130,170,.66);color:#fff;transform:scale(1.06)}
+ figure .heart.on{color:#ff9dbb;background:rgba(70,17,39,.92);border-color:rgba(255,111,156,.55);
+    box-shadow:0 7px 20px -8px rgba(255,111,156,.8)}
+ figure .heart.on:hover{background:rgba(96,27,54,.96);color:#fff;transform:scale(1.06)}
+ figure .libbtn:hover{background:rgba(25,62,114,.96);border-color:rgba(124,196,255,.6);color:#fff;transform:scale(1.06)}
+ figure .libbtn.on{color:#e3f2ff;background:linear-gradient(135deg,rgba(47,111,232,.96),rgba(65,153,255,.94));
+    border-color:rgba(160,215,255,.72);box-shadow:0 7px 20px -7px rgba(65,153,255,.9)}
+ figure .libbtn.on:hover{filter:brightness(1.08);color:#fff;transform:scale(1.06)}
+ figure .kill:hover{background:rgba(142,34,51,.96);border-color:rgba(255,110,125,.65);color:#fff;transform:scale(1.06)}
+
+ /* ---- 灯箱：全屏看图 + 底部悬浮控制条 ---- */
+ #lb{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+     padding:48px 0 112px;opacity:0;pointer-events:none;transition:opacity .2s ease;
+     user-select:none;-webkit-user-select:none;
+     background:radial-gradient(1000px 620px at 50% 38%,#172337 0%,#070b12 58%,#04060a 100%)}
  #lb.on{opacity:1;pointer-events:auto}
- #lb img{max-width:100vw;max-height:calc(100vh - 104px);width:auto;height:auto;
-         object-fit:contain;background:#0b0b0b;border-radius:0;box-shadow:none}
- #lb .cap{position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 18px;font-size:12px;
-          color:#a2a9b3;background:#0a0c0f;border-top:1px solid #20242b}
+ #lb img{max-width:100vw;max-height:calc(100vh - 164px);width:auto;height:auto;
+         object-fit:contain;background:#0b0b0b;border-radius:0;box-shadow:none;
+         cursor:zoom-in;transform-origin:center center;transition:transform .12s ease}
+ #lb .cap{position:absolute;left:18px;right:18px;bottom:16px;height:68px;padding:0 18px;
+          font-size:12px;color:#b6c4d6;border-radius:18px;
+          background:linear-gradient(180deg,rgba(16,23,35,.9),rgba(10,15,24,.9));
+          backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);
+          border:1px solid rgba(148,163,184,.18);
+          box-shadow:0 22px 54px -16px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.055)}
  /* 按钮组永远居中：左边那张图的编号/分辨率再长，也不带偏它 */
  #lb .cap .acts{position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);
-                display:flex;gap:10px;align-items:center}
- #lbIdx{position:absolute;left:18px;top:0;bottom:0;line-height:64px;max-width:calc(50% - 290px);
-        min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #lb .cap .act{background:var(--accent);color:#fff;border:1px solid #5c9be8;border-radius:999px;
-               padding:5px 14px;font:inherit;font-size:12px;cursor:pointer;
-               transition:background .15s,transform .1s}
- #lb .cap .act:hover{background:var(--accent-2)}
+                display:flex;gap:8px;align-items:center}
+ #lbIdx{position:absolute;left:20px;top:0;bottom:0;line-height:68px;max-width:calc(50% - 330px);
+        min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b9c7d8}
+ #lb .cap .act{height:36px;padding:0 15px;border-radius:11px;cursor:pointer;white-space:nowrap;
+                background:linear-gradient(135deg,var(--accent-deep),var(--accent));color:#fff;
+                border:1px solid rgba(124,196,255,.55);
+                font-family:inherit;font-size:12px;font-weight:600;line-height:1;
+                box-shadow:0 9px 22px -11px rgba(47,111,232,.9);
+                transition:background .18s,border-color .18s,color .18s,filter .18s,transform .15s,box-shadow .18s}
+ #lb .cap .act:hover{filter:brightness(1.08)}
  #lb .cap .act:active{transform:scale(.97)}
- #lb .cap .act.ghost{background:rgba(30,34,40,.9);border-color:#3a4048;color:#cfd5dd}
- #lb .cap .act.ghost:hover{background:#2b313a;color:#fff}
- #lb .cap .act.on{background:#8a2d49;border-color:#e8608a;color:#fff}
- #lb .cap .act.on:hover{background:#a33a58}
- #lb .cap .act.danger{background:#8a2430;border-color:#c2536f;color:#fff}
- #lb .cap .act.danger:hover{background:#a83244}
+ #lb .cap .act.ghost{background:rgba(255,255,255,.055);border-color:rgba(148,163,184,.17);
+                color:#cfd9e6;box-shadow:none}
+ #lb .cap .act.ghost:hover{background:rgba(255,255,255,.11);border-color:rgba(148,163,184,.3);color:#fff}
+ #lb .cap #lbFav.on{background:linear-gradient(135deg,#e84d7a,#c93668);border-color:rgba(255,155,185,.7);
+                color:#fff;box-shadow:0 9px 22px -10px rgba(232,77,122,.75)}
+ #lb .cap #lbLib.on{background:linear-gradient(135deg,#2f86f5,#43a8ff);border-color:rgba(160,220,255,.75);
+                color:#fff;box-shadow:0 9px 22px -10px rgba(47,134,245,.8)}
+ #lb .cap #lbFav.on:hover,#lb .cap #lbLib.on:hover{filter:brightness(1.08)}
+ #lb .cap .act.danger{background:linear-gradient(135deg,#c73b55,#9d2c43);border-color:rgba(255,130,150,.48);color:#fff;
+                box-shadow:0 9px 22px -12px rgba(199,59,85,.7)}
+ #lb .cap .act.danger:hover{filter:brightness(1.08)}
  #lb .cap .act[hidden]{display:none}
- #lb .cap .msg{position:absolute;right:18px;top:0;bottom:0;line-height:64px;
-              max-width:calc(50% - 290px);overflow:hidden;text-overflow:ellipsis;
-              white-space:nowrap;color:#7fb0ea;font-size:12px}
- #lb .nav,#lb .x{position:absolute;opacity:0;transition:opacity .16s ease;
-                 background:rgba(18,21,26,.86);border:1px solid #313742;color:#e6e8eb;
-                 cursor:pointer;user-select:none;display:flex;align-items:center;
-                 justify-content:center;font:inherit;z-index:2;border-radius:12px}
+ #lb .cap .msg{position:absolute;right:20px;top:0;bottom:0;line-height:68px;
+                max-width:calc(50% - 330px);overflow:hidden;text-overflow:ellipsis;
+                white-space:nowrap;color:#8cc4ff;font-size:12px}
+ #lb .nav,#lb .x{position:absolute;opacity:0;z-index:2;color:#eef4fb;cursor:pointer;
+                background:rgba(14,20,31,.74);border:1px solid rgba(148,163,184,.2);
+                backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+                box-shadow:0 14px 34px -14px rgba(0,0,0,.8);
+                display:flex;align-items:center;justify-content:center;font-family:inherit;line-height:1;
+                transition:opacity .2s ease,background .2s,border-color .2s,color .2s,box-shadow .2s}
  #lb:hover .nav,#lb:hover .x,#lb.navon .nav,#lb.navon .x{opacity:1}
- #lb .nav{top:50%;transform:translateY(-50%);width:70px;height:140px;font-size:26px}
- #lb .nav:hover{background:rgba(60,90,130,.95);border-color:#4a86d8;color:#fff}
- #lb .prev{left:16px}
- #lb .next{right:16px}
- #lb .x{top:14px;right:14px;width:44px;height:44px;font-size:22px;border-radius:50%}
+ #lb .nav{top:50%;transform:translateY(-50%);width:52px;height:92px;font-size:28px;border-radius:16px}
+ #lb .nav:hover{background:rgba(47,84,140,.94);border-color:rgba(124,196,255,.6);color:#fff;
+                box-shadow:0 14px 36px -12px rgba(47,111,232,.7)}
+ #lb .prev{left:20px}
+ #lb .next{right:20px}
+ #lb .x{top:18px;right:18px;width:42px;height:42px;font-size:22px;border-radius:14px}
+ #lb .x:hover{background:rgba(132,34,52,.92);border-color:rgba(255,110,130,.58);color:#fff}
  #lb .nav:disabled{opacity:0;pointer-events:none}
  /* 双击放大到原始像素：图片不再被 max-width/height 压着，用 transform 拖动 */
- #lb img{cursor:zoom-in;transform-origin:center center;transition:transform .12s ease}
  #lb.zoom img{cursor:grab;max-width:none;max-height:none;transition:none}
  #lb.zoom img.dragging{cursor:grabbing}
- #lb .zoomhint{position:absolute;top:14px;left:14px;font-size:12px;color:#8ab4f8;
-               opacity:0;transition:opacity .16s ease;pointer-events:none}
+ #lb .zoomhint{position:absolute;top:18px;left:18px;z-index:2;padding:7px 12px;border-radius:999px;
+                font-size:11.5px;color:#a9ccff;background:rgba(13,20,32,.7);
+                border:1px solid rgba(148,163,184,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+                opacity:0;transition:opacity .2s ease;pointer-events:none}
  #lb:hover .zoomhint,#lb.zoom .zoomhint{opacity:1}
- /* 右下角的小提示 */
- #toast{position:fixed;right:18px;bottom:18px;z-index:140;background:#1f3a5c;color:#fff;
-        border:1px solid #2b6cb0;border-radius:6px;padding:8px 12px;font-size:12px;
-        opacity:0;transform:translateY(8px);transition:opacity .16s,transform .16s;
+
+ /* toast / 确认框 */
+ #toast{position:fixed;right:22px;bottom:22px;z-index:140;max-width:min(420px,calc(100vw - 44px));
+        background:linear-gradient(180deg,rgba(23,38,62,.97),rgba(14,25,42,.97));color:#f2f7ff;
+        border:1px solid rgba(124,196,255,.34);border-radius:12px;padding:10px 15px;
+        font-size:12.5px;font-weight:500;line-height:1.5;
+        box-shadow:0 18px 44px -14px rgba(0,0,0,.8),0 0 26px -13px rgba(91,157,255,.55);
+        opacity:0;transform:translateY(10px) scale(.98);transition:opacity .2s,transform .2s;
         pointer-events:none}
  #toast.on{opacity:1;transform:none}
- /* 收藏夹：一整屏，不再是居中弹出的小窗 */
- #fav,#lib{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;
-      background:radial-gradient(1200px 600px at 15% -10%,#171c24 0%,#0b0d10 55%) fixed,#0b0d10}
- #fav.on,#lib.on{display:flex}
- #fav .head,#lib .head{padding:14px 22px;border-bottom:1px solid #23262c;display:flex;gap:12px;flex:0 0 auto;            align-items:center;font-size:13px;color:#ddd;background:rgba(15,17,21,.94);
-            backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
- #fav .head b,#lib .head b{font-size:15px;color:#fff} #fav .head .grow,#lib .head .grow{flex:1;color:#8b919b;font-size:12px} #fav .grid2,#lib .grid2{flex:1;padding:18px 22px 32px;overflow:auto;display:grid;align-content:start;             grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
- #fav .item,#lib .item{position:relative;background:#15181d;border:1px solid #232830;border-radius:10px;            overflow:hidden;transition:border-color .15s,transform .15s}
- #fav .item:hover,#lib .item:hover{border-color:#3d4552;transform:translateY(-2px)} #fav .item img,#lib .item img{width:100%;height:200px;object-fit:cover;display:block;cursor:zoom-in} #fav .item .del,#lib .item .del{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;                 background:rgba(20,20,20,.85);color:#fff;border:1px solid #444;cursor:pointer;
-                 font-size:12px;line-height:1;padding:0;display:flex;align-items:center;
-                 justify-content:center}
- #fav .item .del:hover,#lib .item .del:hover{background:#b03030;border-color:#d05050} #fav .item .no,#lib .item .no{position:absolute;left:6px;top:6px;background:rgba(20,20,20,.8);color:#aaa;                font-size:11px;padding:1px 6px;border-radius:4px}
- #fav .item.cur,#lib .item.cur{outline:2px solid #3b82c4;outline-offset:-2px} #fav .empty,#lib .empty{grid-column:1/-1;padding:60px 20px;color:#777;font-size:14px;text-align:center} #fav button,#lib button{background:#2a2a2a;color:#ddd;border:1px solid #444;border-radius:6px;
-             padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
- #fav button:hover,#lib button:hover{background:#3a3a3a;color:#fff}
- #fav button.primary,#lib button.primary{background:#2b6cb0;border-color:#3b82c4;color:#fff}
- #fav button.primary:hover,#lib button.primary:hover{background:#3b82c4}
- /* 警告色：停止轮放（运行中）和清空收藏夹共用一个红色渐变，
-    和顶栏 .tbtn.running 完全一致 —— 「这两下都会改变现状，想清楚再点」 */
- #fav button.running,#lib button.running,
- #fav button.danger,#lib button.danger{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
- #fav button.running:hover,#lib button.running:hover,
- #fav button.danger:hover,#lib button.danger:hover{background:linear-gradient(#6d2c3c,#52242f)}
- /* 「每 X 秒」：胶囊里放一个大号蓝色数字，一眼看到当前周期 */
- #fav .sec,#lib .sec{display:flex;align-items:center;gap:2px;color:#8b919b;font-size:12px;   padding:3px 11px;border:1px solid #2a3038;border-radius:999px;background:#161a20}
- #fav .sec input,#lib .sec input{width:54px;background:transparent;color:#8cc0f5;border:none;   font:inherit;font-size:15px;font-weight:700;text-align:center;padding:1px 0;
-   font-variant-numeric:tabular-nums;border-radius:4px}
- #fav .sec input:focus,#lib .sec input:focus{outline:none;color:#fff;background:#1d2836} /* 数字输入框的上下箭头在窄胶囊里很难看，去掉 */
- #fav .sec input::-webkit-outer-spin-button,#lib .sec input::-webkit-outer-spin-button, #fav .sec input::-webkit-inner-spin-button,#lib .sec input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0} /* 顶栏按钮：收藏夹 / 轮放库 / 开始停轮放 */
- .tbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;
-   background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;cursor:pointer;
-   font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
-   transition:background .15s,border-color .15s,color .15s}
- .tbtn:hover{background:#1e222a;border-color:#3b4250}
- .tbtn .cnt{color:#ff7fa2;font-weight:700;margin-left:1px}
- .tbtn.on{background:#3a1a26;border-color:#c2536f;color:#ffd7e2}
- .tbtn.running{background:linear-gradient(#5f2634,#47202a);border-color:#c96a80;color:#fff}
- .tbtn.running:hover{background:linear-gradient(#6d2c3c,#52242f)}
- /* 预览图右上角的「加入轮放库」按钮：摆在删除按钮左边 */
- figure .libbtn{position:absolute;top:8px;right:46px;z-index:3;width:32px;height:32px;padding:0;
-   border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(12,14,18,.66);
-   color:#cfe3ff;font:12px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:pointer;
-   display:flex;align-items:center;justify-content:center;opacity:0;
-   transition:opacity .15s,background .15s,transform .12s,color .15s}
- figure:hover .libbtn,figure .libbtn.on{opacity:1}
- figure .libbtn:hover{background:rgba(18,44,78,.92);transform:scale(1.08);color:#fff}
- figure .libbtn.on{color:#8cc0f5;background:rgba(14,34,60,.86);border-color:#3b82c4;
-   text-shadow:0 0 8px rgba(120,180,255,.7)}
- /* 预览图右上角的删除按钮，摆在收藏心/轮放库按钮左边 */
- figure .kill{position:absolute;top:8px;right:84px;z-index:3;width:32px;height:32px;padding:0;
-   border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(12,14,18,.66);
-   color:#ffd9e4;font:13px/1 "Segoe UI",sans-serif;cursor:pointer;display:flex;
-   align-items:center;justify-content:center;opacity:0;
-   transition:opacity .15s,background .15s,transform .12s,color .15s}
- figure:hover .kill{opacity:1}
- figure .kill:hover{background:#8a2430;border-color:#e0556a;color:#fff;transform:scale(1.08)}
- /* 删除确认 */
  #cf{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;
-     background:rgba(4,5,7,.72)}
+     padding:20px;background:rgba(3,6,10,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
  #cf.on{display:flex}
- #cf .box{width:min(470px,92vw);background:#171a1f;border:1px solid #333c48;border-radius:12px;
-          padding:18px 20px 16px;box-shadow:0 24px 60px rgba(0,0,0,.65)}
- #cf .msg{font-size:13.5px;line-height:1.65;color:#e6e8eb;margin-bottom:16px;word-break:break-all}
+ #cf .box{width:min(460px,92vw);padding:22px 22px 18px;border-radius:18px;
+          background:linear-gradient(180deg,rgba(22,30,44,.985),rgba(13,19,29,.985));
+          border:1px solid rgba(148,163,184,.2);
+          box-shadow:0 32px 84px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.055)}
+ #cf .msg{font-size:14px;line-height:1.7;color:#e7eef7;margin-bottom:20px;word-break:break-word}
  #cf .row{display:flex;gap:10px;justify-content:flex-end}
- #cf button{padding:7px 16px;border-radius:8px;border:1px solid #3a4048;background:#22262c;
-            color:#dfe3e8;font:inherit;font-size:13px;cursor:pointer}
- #cf button:hover{background:#2c313a}
- #cf button.danger{background:#9d2f3f;border-color:#c2536f;color:#fff}
- #cf button.danger:hover{background:#b53a4c}
- /* ---- 层级导航：◀ 上一层 / 面包屑 / 下一层 ▶ ----
-     早期是 34x29、#2a2a2a 底、灰掉时 opacity:.45 —— 深色背景上等于看不见。
-     现在 48x38、蓝底亮字 + 发光；灰掉也留 .62，还看得出是「暂时不能用」。 */
-  .lvlnav{display:flex;align-items:center;gap:5px;min-width:0;flex:0 0 auto}
-  .lvlnav .lvl{background:linear-gradient(#33547a,#22334a);color:#eaf3ff;
-    border:1px solid #6ea3dc;border-radius:9px;
-    width:48px;height:38px;line-height:1;font-size:23px;font-weight:700;cursor:pointer;
-    flex:0 0 48px;text-align:center;padding:0;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 10px rgba(0,0,0,.38);
-    text-shadow:0 0 9px rgba(150,200,255,.75)}
-  .lvlnav .lvl:hover:not(:disabled){background:linear-gradient(#4470a2,#2d5075);
-    border-color:#9ccbfa;color:#fff;text-shadow:0 0 11px rgba(200,230,255,.95)}
-  .lvlnav .lvl:active:not(:disabled){transform:translateY(1px)}
-  .lvlnav .lvl:disabled{opacity:.82;color:#c6d4e2;background:#2a3746;border-color:#4b6076;
-    text-shadow:none;box-shadow:none;cursor:default}
-  /* 面包屑现在是 .bar 的直接子项（在下拉框前面），渲染宽度不够时自己缩 */
-  /* 面包屑之间的 › 分隔符：放大、提亮 */
+ #cf button{height:36px;padding:0 18px;border-radius:10px;border:1px solid var(--line);
+            background:rgba(255,255,255,.055);color:#dce6f3;font-family:inherit;font-size:13px;
+            font-weight:600;cursor:pointer;transition:background .18s,border-color .18s,color .18s,filter .18s}
+ #cf button:hover{background:rgba(255,255,255,.1);color:#fff}
+ #cf button.danger{background:linear-gradient(135deg,#d9435d,#b42f49);border-color:rgba(255,130,150,.5);
+            color:#fff;box-shadow:0 10px 24px -12px rgba(217,67,93,.75)}
+ #cf button.danger:hover{filter:brightness(1.08)}
+
+ /* ---- 收藏夹 / 轮放库：整屏浮层 ---- */
+ #fav,#lib{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;padding:14px 18px 0;
+       background:
+         radial-gradient(1000px 600px at 12% -8%,rgba(74,134,216,.20) 0%,rgba(74,134,216,0) 62%),
+         radial-gradient(900px 560px at 96% 4%,rgba(130,94,246,.14) 0%,rgba(130,94,246,0) 64%),
+         linear-gradient(180deg,#0a0f18,#070a10)}
+ #fav.on,#lib.on{display:flex}
+ #fav .head,#lib .head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 16px;
+       font-size:13px;color:var(--ink-2);border:1px solid rgba(148,163,184,.16);border-radius:18px;
+       background:linear-gradient(180deg,rgba(18,25,38,.88),rgba(11,16,25,.84));
+       backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35);
+       box-shadow:0 18px 48px -24px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.05)}
+ #fav .head b,#lib .head b{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;
+       color:#f6f9fd;white-space:nowrap}
+ #fav .head b::before,#lib .head b::before{content:"";width:9px;height:9px;border-radius:50%;flex:0 0 auto;
+       background:linear-gradient(135deg,var(--accent-2),var(--violet));box-shadow:0 0 16px rgba(91,157,255,.8)}
+ #fav .head b::before{background:linear-gradient(135deg,#ffa0bd,#ff5c8a);box-shadow:0 0 16px rgba(255,111,156,.75)}
+ #fav .head .grow,#lib .head .grow{flex:1 1 auto;min-width:0;color:#8796ab;font-size:11.5px;line-height:1.45;
+       overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #fav .grid2,#lib .grid2{flex:1;min-height:0;padding:18px 2px 34px;overflow:auto;overscroll-behavior:contain;display:grid;align-content:start;
+       grid-template-columns:repeat(auto-fill,minmax(214px,1fr));gap:16px}
+ #fav .item,#lib .item{position:relative;background:linear-gradient(180deg,var(--card-2),var(--card));
+       border:1px solid rgba(255,255,255,.075);border-radius:14px;overflow:hidden;
+       box-shadow:0 10px 28px -22px rgba(0,0,0,.95);
+       transition:transform .35s var(--ease),border-color .28s,box-shadow .35s var(--ease)}
+ #fav .item:hover,#lib .item:hover{transform:translateY(-3px);border-color:rgba(124,196,255,.32);
+       box-shadow:0 22px 46px -22px rgba(0,0,0,.95),0 0 32px -20px rgba(91,157,255,.6)}
+ #fav .item img,#lib .item img{width:100%;height:196px;object-fit:cover;display:block;cursor:zoom-in;
+       transition:transform .55s var(--ease-out)}
+ #fav .item:hover img,#lib .item:hover img{transform:scale(1.055)}
+ #fav .item .del,#lib .item .del{position:absolute;top:8px;right:8px;width:28px;height:28px;padding:0;
+       border-radius:10px;background:rgba(9,13,21,.76);color:#fff;border:1px solid rgba(255,255,255,.16);
+       cursor:pointer;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;
+       box-shadow:0 6px 16px -8px rgba(0,0,0,.75);transition:background .18s,border-color .18s,transform .18s}
+ #fav .item .del:hover,#lib .item .del:hover{background:rgba(142,34,51,.96);border-color:rgba(255,110,125,.65);transform:scale(1.06)}
+ #fav .item .no,#lib .item .no{position:absolute;left:8px;top:8px;min-width:24px;text-align:center;
+       background:rgba(9,13,21,.76);color:#d3dfee;font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;
+       border:1px solid rgba(255,255,255,.12)}
+ #fav .item.cur,#lib .item.cur{outline:2px solid rgba(124,196,255,.85);outline-offset:-2px}
+ #fav .empty,#lib .empty{grid-column:1/-1;padding:72px 20px;color:#8d9bb0;font-size:14px;line-height:1.8;text-align:center;
+       border:1px dashed rgba(148,163,184,.2);border-radius:16px;background:rgba(255,255,255,.025)}
+ #fav button,#lib button{height:34px;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+       background:rgba(255,255,255,.055);color:#dce6f3;border:1px solid var(--line);border-radius:10px;
+       padding:0 13px;font-family:inherit;font-size:12px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;
+       transition:background .18s,border-color .18s,color .18s,filter .18s}
+ #fav button:hover,#lib button:hover{background:rgba(255,255,255,.1);border-color:var(--line-strong);color:#fff}
+ #fav button.primary,#lib button.primary{background:linear-gradient(135deg,var(--accent-deep),var(--accent));
+       border-color:rgba(124,196,255,.55);color:#fff;box-shadow:0 9px 22px -12px rgba(47,111,232,.9)}
+ #fav button.primary:hover,#lib button.primary:hover{filter:brightness(1.08)}
+ #fav button.running,#lib button.running,
+ #fav button.danger,#lib button.danger{background:linear-gradient(135deg,#c73b55,#9d2c43);
+       border-color:rgba(255,130,150,.48);color:#fff;box-shadow:0 9px 22px -12px rgba(199,59,85,.7)}
+ #fav button.running:hover,#lib button.running:hover,
+ #fav button.danger:hover,#lib button.danger:hover{filter:brightness(1.08)}
+ /* 「每 X 秒」胶囊 */
+ #fav .sec,#lib .sec{display:flex;align-items:center;gap:3px;height:34px;color:#93a1b6;font-size:12px;
+       padding:0 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.035);white-space:nowrap}
+ #fav .sec input,#lib .sec input{width:48px;height:26px;background:transparent;color:#9fd0ff;border:none;
+       font-family:inherit;font-size:14px;font-weight:700;text-align:center;padding:1px 0;
+       font-variant-numeric:tabular-nums;border-radius:6px}
+ #fav .sec input:focus,#lib .sec input:focus{outline:none;color:#fff;background:rgba(91,157,255,.14)}
+ #fav .sec input::-webkit-outer-spin-button,#lib .sec input::-webkit-outer-spin-button,
+ #fav .sec input::-webkit-inner-spin-button,#lib .sec input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+ /* 顶栏功能按钮 */
+ .tbtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;
+    background:rgba(255,255,255,.045);color:var(--ink);border:1px solid var(--line);border-radius:11px;cursor:pointer;
+    font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;
+    transition:background .18s,border-color .18s,color .18s,box-shadow .18s,transform .18s,filter .18s}
+ .tbtn:hover{background:rgba(91,157,255,.12);border-color:rgba(124,196,255,.38);color:#fff;
+    transform:translateY(-1px);box-shadow:0 8px 20px -14px rgba(91,157,255,.65)}
+ .tbtn:active{transform:translateY(0)}
+ .tbtn .cnt{min-width:22px;text-align:center;color:#ff9fbe;font-weight:700;font-size:11px;line-height:1.45;
+    margin-left:1px;padding:1px 7px;border-radius:999px;background:rgba(255,111,156,.13);border:1px solid rgba(255,111,156,.18)}
+ #libBtn .cnt{color:#9ecbff;background:rgba(91,157,255,.13);border-color:rgba(91,157,255,.2)}
+ #playBtn{background:linear-gradient(135deg,rgba(47,111,232,.94),rgba(70,153,255,.94));
+    border-color:rgba(124,196,255,.45);color:#fff;box-shadow:0 10px 24px -15px rgba(47,111,232,.9)}
+ #playBtn:hover{background:linear-gradient(135deg,rgba(57,125,247,.98),rgba(87,168,255,.98));
+    border-color:rgba(160,215,255,.65);filter:brightness(1.03)}
+ #playBtn.running{background:linear-gradient(135deg,#c73b55,#9d2c43);border-color:rgba(255,130,150,.5);
+    box-shadow:0 10px 24px -15px rgba(199,59,85,.8);filter:none}
+ #playBtn.running:hover{filter:brightness(1.08)}
 
  /* ---- 语言：两套文案都写在 HTML 里，靠 html[lang] 只显示其中一套 ----
     不用 JS 替换文本，页面首帧就是对的，也不会因为脚本报错导致界面缺字。 */
- html[lang="en"] .zh, html[lang="zh-CN"] .en { display: none !important; }
- .langbtn { background:#181b21;color:var(--ink);border:1px solid #2c313a;border-radius:8px;
-            padding:5px 10px;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap }
- .langbtn:hover { border-color:var(--accent);color:#fff }
+ html[lang="en"] .zh,html[lang="zh-CN"] .en{display:none!important}
+ .langbtn{flex:0 0 auto;height:34px;padding:0 10px;background:transparent;color:var(--muted-2);
+    border:1px solid var(--line);border-radius:10px;cursor:pointer;font-family:inherit;font-size:11.5px;
+    font-weight:600;white-space:nowrap;transition:background .18s,border-color .18s,color .18s}
+ .langbtn:hover{border-color:rgba(124,196,255,.42);background:rgba(91,157,255,.1);color:#fff}
+
+ /* 窄窗口：收起提示文案，保持顶栏一条；再窄就换行 */
+ @media (max-width:1240px){
+   h1{display:none}
+   .bar{gap:8px}
+   .pick>button{min-width:180px}
+   #favTip,#libTip{display:none}
+ }
+ @media (max-width:940px){
+   body{padding:0 12px 28px}
+   .bar{top:8px;flex-wrap:wrap;padding:9px 10px;gap:8px;border-radius:15px}
+   .pick{flex:1 1 190px}
+   .pick>button{width:100%;max-width:none}
+   .hint{margin-left:0}
+   #lb{padding:42px 0 96px}
+   #lb img{max-height:calc(100vh - 140px)}
+   #lb .cap{left:8px;right:8px;bottom:8px;height:62px;padding:0 12px;border-radius:15px}
+   #lbIdx,#lb .cap .msg{display:none}
+   #lb .cap .acts{left:0;right:0;transform:none;justify-content:center;gap:6px;overflow:auto;padding:0 6px}
+   #lb .cap .act{padding:0 11px}
+   #lb .zoomhint{display:none}
+   #fav,#lib{padding:10px 10px 0}
+   #fav .head,#lib .head{flex-wrap:wrap;padding:11px 13px;gap:8px}
+   #fav .grid2,#lib .grid2{padding:14px 2px 28px;gap:12px}
+ }
+ @media (hover:none){
+   figure .heart,figure .libbtn,figure .kill{opacity:1;transform:none}
+ }
+ @media (prefers-reduced-motion:reduce){
+   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}
+ }
 </style>
 <div class="bar">
   <h1>$title</h1>
   <div class="pick" id="pick">
-    <button id="pickBtn" type="button">All ($total)</button>
+    <button id="pickBtn" type="button" aria-haspopup="tree" aria-expanded="false">All ($total)</button>
     <div id="menus"></div>
   </div>
   <span class="hint" id="stat"></span>
@@ -595,7 +712,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       libRemoveAsk: 'Remove this image from the slideshow library? (the file and the favorite stay)',
       libOn: '▤ In library',
       libOff: '▤ Add to library',
-      libToggle: 'Add / remove from the slideshow library',
+      libToggle: 'Add to the slideshow library',
       libUnaddTitle: 'Remove from the slideshow library',
       libCleared: 'Slideshow library cleared',
       libClearAsk: 'Clear the slideshow library? The image files and your favorites are kept.',
@@ -662,9 +779,9 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       libAdded: '已加入轮放库（共 {0} 张）',
       libRemoved: '已从轮放库移出',
       libRemoveAsk: '把这张从轮放库移出？（本地文件和收藏都不会动）',
-      libOn: '▤ 已在轮放库',
+      libOn: '▤ 已在轮放库中',
       libOff: '▤ 加入轮放库',
-      libToggle: '加入 / 移出轮放库',
+      libToggle: '加入轮放库',
       libUnaddTitle: '从轮放库移出',
       libCleared: '轮放库已清空',
       libClearAsk: '清空轮放库？图片文件和收藏都不会动。',
@@ -722,34 +839,176 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   var figures = Array.prototype.slice.call(document.querySelectorAll('figure'));
   var ROOT_ITEMS = [{l: T('all'), v: '', n: DATA.total}].concat(DATA.nodes);
 
-  // ---- 缩略图内存：滚出很远的卡片把位图释放掉 ----
-  // 1952 张缩略图全部解码后 ≈ 500 MB（360×200×4 字节 × 1952），浏览器会一直留着，
-  // 笔记本就明显卡。只保留视野附近的图，其余换成 1px 透明占位。
-  // 两个观察者留出缓冲带：离视野 2400px 才卸、回到 800px 内才装 —— 同一个阈值
-  // 上「载入/卸载」来回切，快速滚动时图片就会闪；中间这一大段什么都不做。
-  // 卡片 img 带 aspect-ratio，换成占位图时高度不变，不会触发重排跳动。
-  (function watchThumbs() {
-    if (!('IntersectionObserver' in window)) return;
-    var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-    var imgs = Array.prototype.slice.call(document.querySelectorAll('figure img'));
-    imgs.forEach(function (img) {
-      if (!img.getAttribute('data-src')) img.setAttribute('data-src', img.getAttribute('src') || '');
-    });
-    function load(img) {
-      var real = img.getAttribute('data-src') || '';
-      if (real && img.getAttribute('src') !== real) img.setAttribute('src', real);
+  // ---- 缩略图内存：只保留视野附近的卡片，滚出很远的释放位图 ----
+  // 以前给每张图挂两个 IntersectionObserver（1952 张 = 3904 个观察目标）。
+  // 鼠标划过卡片触发样式/布局更新时，浏览器每帧都要重新求交这几千个目标，
+  // 实测一次移动会卡 60~90ms。这里改成缓存每张图的文档位置，滚动时只做
+  // 一次线性比较，并把加载/卸载分成小批写回 DOM，避免长任务阻塞鼠标事件。
+  // 真实缩略图放 .thumb 的 background-image 而不是 <img src>：后者每次改
+  // src 都会让整张多列瀑布流重新布局（~30ms），滚动时怎么分批都还是会顿。
+  // 两个缓冲阈值保留：离视野 2400px 才卸、回到 800px 内才装，中间什么都不做。
+  // 卡片 .thumb 带 aspect-ratio，换背景图时高度不变，不会触发重排跳动。
+  var refreshThumbs = (function watchThumbs() {
+    var LOAD_AHEAD = 800;      // 距视野 800px 内恢复缩略图
+    var KEEP_AHEAD = 2400;     // 离视野超过 2400px 才卸载（中间是缓冲带）
+    var LOAD_BUDGET = 24;      // 每帧最多恢复 24 张（只改背景，不触发布局）
+    var UNLOAD_BUDGET = 64;    // 每帧最多卸载 64 张
+    var entries = [];
+    var dirty = true;
+    var frame = 0;
+    var resizeTimer = 0;
+
+    function collect() {
+      entries = [];
+      var els = document.querySelectorAll('figure .thumb');
+      Array.prototype.forEach.call(els, function (el) {
+        var real = el.getAttribute('data-src') || '';
+        var fig = el.closest ? el.closest('figure') : el.parentNode.parentNode;
+        entries.push({el: el, fig: fig, real: real, top: 0, bottom: -1, visible: false});
+      });
+      measure();
     }
-    function unload(img) {
-      if (img.getAttribute('src') !== BLANK) img.setAttribute('src', BLANK);
+
+    function measure() {
+      var sy = window.pageYOffset || document.documentElement.scrollTop || 0;
+      entries.forEach(function (e) {
+        // 筛选隐藏的卡片不参与加载；之前已解码的位图交给 run() 分批释放。
+        if (!e.el.isConnected || !e.fig || e.fig.style.display === 'none') {
+          e.visible = false; e.top = 0; e.bottom = -1;
+          return;
+        }
+        var r = e.el.getBoundingClientRect();
+        if (!r.width && !r.height) {
+          e.visible = false; e.top = 0; e.bottom = -1;
+          return;
+        }
+        e.visible = true;
+        e.top = r.top + sy;
+        e.bottom = r.bottom + sy;
+      });
+      dirty = false;
     }
-    var near = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) load(en.target); });
-    }, {rootMargin: '800px 0px'});
-    var far = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (!en.isIntersecting) unload(en.target); });
-    }, {rootMargin: '2400px 0px'});
-    imgs.forEach(function (img) { near.observe(img); far.observe(img); });
+
+    function load(el, real) {
+      if (!real) return;
+      var url = encodeURI(real);     // 中文/空格转义成合法 CSS url，避免模板吃反斜杠
+      el.style.backgroundImage = 'url("' + url + '")';
+      el._thumbOn = true;
+    }
+    function unload(el) {
+      if (el._thumbOn) {
+        el.style.backgroundImage = 'none';
+        el._thumbOn = false;
+      }
+    }
+
+    function requestTick() {
+      if (frame) return;
+      frame = window.requestAnimationFrame
+        ? window.requestAnimationFrame(run)
+        : setTimeout(run, 60);
+    }
+
+    function run() {
+      frame = 0;
+      if (dirty) collect();
+      var sy = window.pageYOffset || document.documentElement.scrollTop || 0;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      var loadTop = sy - LOAD_AHEAD, loadBottom = sy + vh + LOAD_AHEAD;
+      var keepTop = sy - KEEP_AHEAD, keepBottom = sy + vh + KEEP_AHEAD;
+      var loads = [];
+      var unloaded = 0;
+      var more = false;
+
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        if (!e.el.isConnected) continue;
+        var loaded = !!e.real && !!e.el._thumbOn;
+        // 隐藏（被筛选掉）或离视野超过 2400px：有成批预算就释放位图。
+        if (!e.visible || e.bottom < keepTop || e.top > keepBottom) {
+          if (loaded) {
+            if (unloaded < UNLOAD_BUDGET) { unload(e.el); unloaded++; }
+            else more = true;
+          }
+          continue;
+        }
+        if (loaded) continue;
+        if (e.bottom >= loadTop && e.top <= loadBottom) {
+          // 恢复顺序：先补离视野最近的，滚动途中也不会先解码远处图片。
+          var dist = 0;
+          if (e.top > sy + vh) dist = e.top - (sy + vh);
+          else if (e.bottom < sy) dist = sy - e.bottom;
+          loads.push({e: e, dist: dist});
+        }
+      }
+
+      if (loads.length) {
+        loads.sort(function (a, b) { return a.dist - b.dist; });
+        var n = Math.min(loads.length, LOAD_BUDGET);
+        for (var k = 0; k < n; k++) load(loads[k].e.el, loads[k].e.real);
+        if (loads.length > n) more = true;
+      }
+      if (more) requestTick();
+    }
+
+    window.addEventListener('scroll', requestTick, {passive: true});
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { dirty = true; requestTick(); }, 120);
+    }, {passive: true});
+
+    collect();
+    requestTick();
+
+    // apply()（筛选）/ 删除图片后布局变了，位置缓存要重新量；平时滚动只读缓存。
+    return function (remeasure) {
+      if (remeasure) dirty = true;
+      requestTick();
+    };
   })();
+
+  // 悬停放大用 JS 给「当前指针下的那一张」加 .hov，而不是 CSS :hover：
+  // 滚轮滚动时卡片会从静止的指针下面快速划过，CSS :hover 会连续给几十张卡片
+  // 启动放大/阴影过渡，主线程和绘制层都吃不消。滚动时先摘掉 .hov，停稳后再
+  // 用一次 elementFromPoint 找回指针下的卡片；鼠标正常移动时实时跟随指针。
+  var scrollIdle = 0;
+  var scrolling = false;
+  var hoverFig = null;
+  var lastMouseX = -1, lastMouseY = -1;
+  function setHoverFig(f) {
+    if (hoverFig === f) return;
+    if (hoverFig) hoverFig.classList.remove('hov');
+    hoverFig = f;
+    if (hoverFig) hoverFig.classList.add('hov');
+  }
+  function hoverUnderPointer() {
+    if (lastMouseX < 0 || lastMouseY < 0 || !document.elementFromPoint) {
+      setHoverFig(null);
+      return;
+    }
+    var el = document.elementFromPoint(lastMouseX, lastMouseY);
+    setHoverFig(el && el.closest ? el.closest('.grid figure') : null);
+  }
+  window.addEventListener('scroll', function () {
+    scrolling = true;
+    clearTimeout(scrollIdle);
+    if (hoverFig) { hoverFig.classList.remove('hov'); hoverFig = null; }
+    scrollIdle = setTimeout(function () {
+      scrolling = false;
+      hoverUnderPointer();
+    }, 140);
+  }, {passive: true});
+  document.addEventListener('mousemove', function (e) {
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    if (scrolling) return;
+    var f = e.target && e.target.closest ? e.target.closest('.grid figure') : null;
+    setHoverFig(f);
+  }, {passive: true});
+  document.addEventListener('mouseleave', function () {
+    lastMouseX = lastMouseY = -1;
+    if (!scrolling) setHoverFig(null);
+  });
 
   var stack = [];   // 已打开的菜单元素（树形面板只有一层）
   var path = [];
@@ -1082,6 +1341,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     });
     stat.innerHTML = T('showing', ['<b>' + shown + '</b>', figures.length]);
     stat.classList.toggle('filtered', shown !== figures.length);
+    refreshThumbs(true);      // 筛选后卡片位置全变了，重新量一遍缓存
   }
 
   // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
@@ -1189,6 +1449,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     el.style.top = (btn.offsetHeight + 6) + 'px';
     el.style.visibility = 'visible';
     open = true;
+    btn.classList.add('open');
+    btn.setAttribute('aria-expanded', 'true');
   }
 
   function openPanel() { treeRender(); }
@@ -1201,6 +1463,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   function closeAll() {
     truncate(0);
     open = false;
+    btn.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
   }
 
   // ---- 历史 ----
@@ -1330,14 +1594,14 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   }
 
   function figureInfo(f) {
-    var a = f.querySelector('a');
-    var cap = f.querySelector('figcaption');
-    // figcaption 里用 <br> 分两行，转成「 · 」再取纯文本
-    var capTxt = cap
-      ? cap.innerHTML.replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, '')
-          .replace(/\s+/g, ' ').trim()
-      : '';
-    return {href: a ? a.getAttribute('href') : '', cap: capTxt};
+    var a = f.querySelector('.shot');
+    var main = f.querySelector('.cap-main');
+    var sub = f.querySelector('.cap-sub');
+    // innerText 会按当前语言跳过 hidden 的 .en / .zh，不再把两种语言拼在一起
+    var mainTxt = main ? (main.innerText || main.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    var subTxt = sub ? (sub.innerText || sub.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    var capTxt = mainTxt ? mainTxt + (subTxt ? ' · ' + subTxt : '') : subTxt;
+    return {href: a ? (a.getAttribute('data-href') || '') : '', cap: capTxt};
   }
 
   function currentList() {
@@ -1360,7 +1624,9 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     lbIdx.textContent = (lbAt + 1) + ' / ' + list.length + (info.cap ? ' · ' + info.cap : '');
     lb.classList.add('on');
     lb.setAttribute('aria-hidden', 'false');
+    syncBodyLock();
     syncFavBtn();
+    syncLibBtn();
     // 顺手预取前后各一张，翻页几乎瞬间
     [lbAt + 1, lbAt - 1].forEach(function (k) {
       var j = ((k % list.length) + list.length) % list.length;
@@ -1398,16 +1664,26 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     lb.setAttribute('aria-hidden', 'true');
     lbImg.removeAttribute('src');
     preload = {};          // 关灯箱就把预取的原图放过（4K 图解码一张几十 MB）
+    syncBodyLock();
   }
 
   figures.forEach(function (f) {
-    var a = f.querySelector('a');
+    var a = f.querySelector('.shot');
     if (!a) return;
     a.addEventListener('click', function (e) {
-      // Ctrl/Cmd/Shift/中键 仍然走浏览器默认（新标签打开原图）
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
+      // 用按钮代替链接，普通点击开灯箱；Ctrl/Cmd/Shift 点击仍然在新标签打开原图。
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        e.preventDefault();
+        window.open(figureInfo(f).href, '_blank', 'noopener');
+        return;
+      }
       e.preventDefault();
       openFigureLb(f);
+    });
+    a.addEventListener('auxclick', function (e) {
+      if (e.button !== 1) return;             // 鼠标中键：在新标签打开原图
+      e.preventDefault();
+      window.open(figureInfo(f).href, '_blank', 'noopener');
     });
 
     // 右上角的收藏心：不点开大图也能收藏
@@ -1428,7 +1704,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     var libAdd = document.createElement('button');
     libAdd.type = 'button';
     libAdd.className = 'libbtn';
-    libAdd.textContent = '▶';
+    libAdd.textContent = '\u25A4';
     libAdd.setAttribute('data-t', 'libToggle');
     libAdd.addEventListener('click', function (e) {
       e.preventDefault();
@@ -1490,6 +1766,15 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   var playBtn = document.getElementById('playBtn');
   var slideRunning = false;
 
+  // 灯箱 / 收藏夹 / 轮放库 / 确认框打开时锁住底层页面滚动，
+  // 避免滚轮滑到边界后把背后的卡片墙带着一起滚。
+  function syncBodyLock() {
+    var locked = lb.classList.contains('on') || favPanel.classList.contains('on') ||
+                 libPanel.classList.contains('on') ||
+                 document.getElementById('cf').classList.contains('on');
+    document.documentElement.classList.toggle('modal-open', locked);
+  }
+
   function api(path, body) {
     if (!SERVE) return Promise.reject(new Error('no-serve'));
     var opt = {headers: {'X-Token': SERVE.token}};
@@ -1512,12 +1797,15 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     favCount.textContent = FAV.length;
     // 卡片右上角的心
     figures.forEach(function (f) {
-      var a = f.querySelector('a');
+      var a = f.querySelector('.shot');
       var heart = f.querySelector('.heart');
       if (!a || !heart) return;
-      var on = isFav(a.getAttribute('href'));
+      var on = isFav(a.getAttribute('data-href'));
       heart.classList.toggle('on', on);
       heart.textContent = on ? '\u2665' : '\u2661';
+      heart.setAttribute('data-t', on ? 'unfavTitle' : 'favToggle');
+      heart.title = T(on ? 'unfavTitle' : 'favToggle');
+      heart.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     syncFavBtn();
     renderFavGrid();
@@ -1584,13 +1872,37 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   // 收藏夹面板用的缩略图：拿卡片里那张 _thumbs 的地址，别让面板去加载几张 10 MB 的原图
   function thumbOf(href) {
     for (var i = 0; i < figures.length; i++) {
-      var a = figures[i].querySelector('a');
-      if (a && a.getAttribute('href') === href) {
-        var im = figures[i].querySelector('img');
-        return im ? im.getAttribute('src') : href;
+      var a = figures[i].querySelector('.shot');
+      if (a && a.getAttribute('data-href') === href) {
+        var im = figures[i].querySelector('.thumb');
+        var ref = im ? (im.getAttribute('data-src') || '') : '';
+        if (ref) return ref;
+        return href;
       }
     }
     return href;
+  }
+
+  // 老版本存下来的缩略图地址可能是 1px 占位图（data:...）。读状态时顺手修好，
+  // 需要时再整份写回服务端，避免收藏夹 / 轮放库面板里出现透明空白缩略图。
+  function normalizeList(list) {
+    var changed = false;
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (it) {
+      if (!it || typeof it !== 'object') return;
+      var href = String(it.href || '');
+      if (!href) return;
+      var thumb = String(it.thumb || '');
+      if (!thumb || thumb.indexOf('data:') === 0) {
+        var real = thumbOf(href);
+        if (real && real !== href && real.indexOf('data:') !== 0) {
+          it.thumb = real;
+          changed = true;
+        }
+      }
+      out.push(it);
+    });
+    return {items: out, changed: changed};
   }
 
   function toggleFav(href, cap, thumb) {
@@ -1662,15 +1974,17 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
 
   function renderLib() {
     libCount.textContent = LIB.length;
-    // 卡片右上角的 ▤：在库里显示实心方块
+      // 卡片右上角的 ▤：已在库里换成对勾，和「开始轮放」的 ▶ 区分开
     figures.forEach(function (f) {
-      var a = f.querySelector('a');
+      var a = f.querySelector('.shot');
       var btn = f.querySelector('.libbtn');
       if (!a || !btn) return;
-      var on = isLib(a.getAttribute('href'));
+      var on = isLib(a.getAttribute('data-href'));
       btn.classList.toggle('on', on);
-      btn.textContent = on ? '\u25A0' : '\u25B6';
+      btn.textContent = on ? '\u2713' : '\u25A4';
       btn.setAttribute('data-t', on ? 'libUnaddTitle' : 'libToggle');
+      btn.title = T(on ? 'libUnaddTitle' : 'libToggle');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     syncLibBtn();
     renderLibGrid();
@@ -1762,11 +2076,13 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     renderLibGrid();
     libPanel.classList.add('on');
     libPanel.setAttribute('aria-hidden', 'false');
+    syncBodyLock();
   }
 
   function closeLibPanel() {
     libPanel.classList.remove('on');
     libPanel.setAttribute('aria-hidden', 'true');
+    syncBodyLock();
   }
 
   // 一键把收藏夹搬进轮放库（去重），省得一张张加
@@ -1791,11 +2107,13 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
     renderFavGrid();
     favPanel.classList.add('on');
     favPanel.setAttribute('aria-hidden', 'false');
+    syncBodyLock();
   }
 
   function closeFavPanel() {
     favPanel.classList.remove('on');
     favPanel.setAttribute('aria-hidden', 'true');
+    syncBodyLock();
   }
 
   // 轮放状态：现在只有一种实现 —— Windows 自带的桌面幻灯片放映
@@ -1848,6 +2166,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       if (!Array.isArray(FAV)) FAV = [];
       try { LIB = JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); } catch (e) { LIB = []; }
       if (!Array.isArray(LIB)) LIB = [];
+      FAV = normalizeList(FAV).items;
+      LIB = normalizeList(LIB).items;
       var sec0 = parseInt(localStorage.getItem(SEC_KEY) || '', 10);
       lastSec = (sec0 >= 1 && sec0 <= 86400) ? sec0 : 5;
       libSec.value = lastSec;
@@ -1856,8 +2176,10 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       return;
     }
     api('/api/state').then(function (j) {
-      FAV = (j && j.favorites) || [];
-      LIB = (j && j.slides) || [];
+      var nf = normalizeList((j && j.favorites) || []);
+      var nl = normalizeList((j && j.slides) || []);
+      FAV = nf.items;
+      LIB = nl.items;
       var sec = (j && j.interval) || 5;
       lastSec = (sec >= 1 && sec <= 86400) ? sec : 5;
       libSec.value = lastSec;
@@ -1867,15 +2189,20 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
         var old = [];
         try { old = JSON.parse(localStorage.getItem('wall_plan_v1') || '[]'); } catch (e) { old = []; }
         if (Array.isArray(old) && old.length) {
-          LIB = old.map(function (it) {
+          LIB = normalizeList(old.map(function (it) {
             return {href: it.href, thumb: it.thumb || it.href, cap: it.cap || ''};
-          });
+          })).items;
           saveLib();
+          nl.changed = false;      // saveLib 会把修好的整份列表写回
           toast(T('migrated'));
         }
       }
       renderFav();
       renderLib();
+      if (nf.changed) saveFav();
+      // 轮放运行中只在前端修好缩略图展示，不主动整份回写 slides：
+      // 老服务端收到 /api/slides 会重建 _slideshow 目录，可能打断正在播放那一张。
+      if (nl.changed && !slideRunning) saveLib();
     }).catch(function () {
       libSec.value = 5;
       renderFav();
@@ -1980,9 +2307,11 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   cfOk.querySelector('.zh').textContent = okText;
       cf.classList.add('on');
       cf.setAttribute('aria-hidden', 'false');
+      syncBodyLock();
       function finish(v) {
         cf.classList.remove('on');
         cf.setAttribute('aria-hidden', 'true');
+        syncBodyLock();
         cfOk.removeEventListener('click', yes);
         cfNo.removeEventListener('click', no);
         document.removeEventListener('keydown', onKey, true);
@@ -2002,8 +2331,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
   // 从 figures / DOM 里摘掉一张（不碰服务端）
   function dropFigure(href) {
     for (var i = 0; i < figures.length; i++) {
-      var a = figures[i].querySelector('a');
-      if (a && a.getAttribute('href') === href) {
+      var a = figures[i].querySelector('.shot');
+      if (a && a.getAttribute('data-href') === href) {
         figures[i].remove();
         figures.splice(i, 1);
         return true;
@@ -2224,14 +2553,17 @@ def render_page(entries, tree, title: str, base_dir: Path, keep_category: bool =
         size_mb = path.stat().st_size / 1024 / 1024
         dims = f"{width}x{height}" if width else "?"
         head = f"{_purity_span(purity)} · " if purity else ""
-        cap = f"{dims} · {size_mb:.1f} MB<br>{head}{_ratio_label(ratio)} / {res}"
+        cap = (f'<span class="cap-main">{dims} · {size_mb:.1f} MB</span>'
+               f'<br><span class="cap-sub">{head}{_ratio_label(ratio)} / {res}</span>')
         cards.append(
             f'<figure data-cat="{cat}" data-purity="{purity}" '
             f'data-ratio="{ratio}" data-res="{res}">'
-            f'<a href="{href}" target="_blank" rel="noopener">'
-            f'<img loading="lazy" decoding="async" src="{thumb_ref}" alt=""'
-            + (f' style="aspect-ratio:{width}/{height}"' if width and height else '')
-            + f'></a>'
+            f'<button type="button" class="shot" data-href="{href}" '
+            f'aria-label="查看大图 / View image">'
+            f'<span class="thumb" data-src="{thumb_ref}"'
+            + (f' style="aspect-ratio:{width}/{height}"' if width and height
+               else ' style="aspect-ratio:16/9"')
+            + f'</span></button>'
             f"<figcaption>{cap}</figcaption></figure>"
         )
 
