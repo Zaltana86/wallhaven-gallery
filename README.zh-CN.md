@@ -42,11 +42,13 @@
 3. *（可选，抓取 NSFW 必须）* 双击 `run-login.cmd` 登录一次 wallhaven，程序会把
    `apikey.txt` 和浏览器登录态保存在 `wallhaven/` 里。
 4. 双击 `run-wallhaven.cmd`，图片会下载、自动归档并重建图库索引。
-5. 双击 `run-serve.cmd`，本地图库会在无边框 Chrome 窗口中打开。关掉窗口就等于关掉看图程序；
-   已经启动的 Windows 幻灯片仍会继续换壁纸。
+5. 双击 `run-serve.exe`，它用 `pythonw.exe` 启动图库，全程没有黑窗口。本地图库会在无边框
+   Chrome 窗口中打开。关掉窗口就等于关掉看图程序；已经启动的 Windows 幻灯片仍会继续换壁纸。
+   （`run-serve.cmd` 文件名仍保留，作为兼容入口转调 `run-serve.exe`；双击 `.cmd` 会闪一下
+   它自己的黑框，所以优先用 `run-serve.exe`。）
 
 轻量版 `wallhaven-gallery-*.zip` 代码相同，但需要本机有 Python 3.10+：先运行一次 `setup.cmd`，
-之后同样双击 `run-*.cmd`。
+之后同样使用 `run-*.cmd` 与 `run-serve.exe`。
 
 ## 从源码运行
 
@@ -75,7 +77,7 @@ python src\wallhaven\wall_serve.py
 |---|---|
 | `--port PORT` | 指定本地端口（`0` = 复用上次端口或随机选一个） |
 | `--no-open` | 只启动 HTTP 服务，不自动开窗口；自己访问打印出来的地址 |
-| `--hide-console` | 开始轮放时隐藏黑窗口（`run-serve.cmd` 默认带上） |
+| `--hide-console` | 旧版 .cmd 的兼容选项：开始轮放时隐藏黑窗口。`run-serve.exe` 以 `pythonw.exe` 启动，本来就没有黑窗口，不需要它 |
 
 ## 图库使用指南
 
@@ -298,7 +300,7 @@ dist/                           打出来的分发包（不入库）
 - **HTTP 429：** 触发限流了，等 10–30 分钟，并把 `sleep` 调大；已经下过的图会由去重档案跳过。
 - **第一页就 0 张新图：** 这个查询可能已经被翻完，试试 `sorting: "random"` 或换关键词。
 - **`.cmd` 一闪就消失：** 路径含中文或被杀软拦截，把目录挪到纯英文路径并加白名单。
-- **缩略图破图 / 图库空白：** 保持目录结构完整，重新双击 `run-serve.cmd`；它会重建过期索引并补缺失的 `_thumbs/`。
+- **缩略图破图 / 图库空白：** 保持目录结构完整，重新双击 `run-serve.exe`；它会重建过期索引并补缺失的 `_thumbs/`。
 - **杀软报毒：** 程序会调用 Chrome、写壁纸注册表项，给目录加白名单即可。
 - 卸载只需删除整个文件夹，不会永久写入注册表残留。
 

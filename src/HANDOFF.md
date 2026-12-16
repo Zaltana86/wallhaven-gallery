@@ -474,7 +474,7 @@ anime_girl 288  ›
   **坑**：`osPath()` 里生成 Windows 反斜杠不能写 `'\\'` —— `build_index.py` 的 `Template("""…""")`
   会先吃掉一层转义，生成出来的 JS 变成 `'\'` 直接 SyntaxError（整个页面 JS 挂掉，表现为菜单/灯箱全没反应）。
   现在用 `String.fromCharCode(92)` 拼。
-- **设壁纸服务**：`wallhaven/wall_serve.py`（`run-serve.cmd`）—— 只监听 127.0.0.1，随机 token 注入页面，
+- **设壁纸服务**：`wallhaven/wall_serve.py`（打包版通过 `run-serve.exe` 以 pythonw 启动，无黑窗口）—— 只监听 127.0.0.1，随机 token 注入页面，
   `/api/wallpaper` 调 `SystemParametersInfoW`，`/api/reveal` 定位文件；路径必须落在图库目录内。
   其余接口：`GET /api/state`（收藏夹 + 轮放库 + 间隔 + 轮放状态）、`POST /api/fav` / `POST /api/slides`
   （整份列表写回，服务端会去重并丢掉不存在的路径）、`POST /api/interval`、`POST /api/reveal`、`POST /api/delete`（删本地文件 + 重建索引）、
@@ -637,8 +637,10 @@ uv run python src\wallhaven\reorganize.py "目录" --rebuild --min-group 5
   - 不带参数，两个包一起出（说明书只在开头生成一次，两个包共用）：
     - `dist/wallhaven-gallery-<ver>.zip`：0.7 MB，对方要自己装 Python
     - `dist/wallhaven-gallery-<ver>-portable.zip`：16 MB，**内置精简 CPython 3.10**，对方不用装 Python
-  - **包里只有 3 个 .cmd**：`run-login.cmd`（登录取 token）、`run-serve.cmd`（看图/设壁纸/收藏）、
-    `run-wallhaven.cmd`（下载）。轻量版另加 `setup.cmd` 装依赖。
+  - **包里的启动脚本**：`run-login.cmd`（登录取 token）、`run-wallhaven.cmd`（下载），
+    看图/设壁纸/收藏用 `run-serve.exe`（WinExe 启动器，内部用 pythonw.exe 跑 wall_serve.py，无黑窗口）。
+    旧文件名 `run-serve.cmd` 仍保留，只是转调 `run-serve.exe`（双击它时 cmd 会闪一下）。
+    轻量版另加 `setup.cmd` 装依赖；便携运行时必须保留 `pythonw.exe`。
     `run-index.cmd` 已删（下载结尾会自动重建索引，用户不用点）、`run-purity.cmd` 删、
     `run-danbooru.cmd` 连同 danbooru 代码一起删（要代理、要另配 tag，小白用不上）。
   - 依赖也砍到 `pillow / requests / websocket-client`（gallery-dl 只为 danbooru 存在，已移出）。

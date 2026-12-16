@@ -44,11 +44,14 @@ out of the box.
 3. *(Optional, required for NSFW)* Double-click `run-login.cmd` once and sign in. It saves
    `apikey.txt` and the browser session in `wallhaven/`.
 4. Double-click `run-wallhaven.cmd`. Images are downloaded, sorted, and indexed automatically.
-5. Double-click `run-serve.cmd`. The local gallery opens in a frameless Chrome window.
-   Close that window to stop the viewer; the Windows slideshow keeps running if you started it.
+5. Double-click `run-serve.exe`. This small launcher starts the viewer with `pythonw.exe`, so
+   **no console window appears**. The local gallery opens in a frameless Chrome window. Close
+   that window to stop the viewer; the Windows slideshow keeps running if you started it.
+   (`run-serve.cmd` is still shipped as a compatibility entry that forwards to `run-serve.exe`;
+   double-clicking a `.cmd` briefly flashes its own console window, so prefer the `.exe`.)
 
 The slim zip (`wallhaven-gallery-*.zip`) contains the same app but expects Python 3.10+ on
-your machine. Run `setup.cmd` once, then use the same `run-*.cmd` files.
+your machine. Run `setup.cmd` once, then use the same `run-*.cmd` files and `run-serve.exe`.
 
 ## Run from source
 
@@ -78,7 +81,7 @@ Useful `wall_serve.py` options:
 |---|---|
 | `--port PORT` | Listen on a specific local port (`0` = reuse the saved port or pick one) |
 | `--no-open` | Start the HTTP server only; open the printed URL yourself |
-| `--hide-console` | Hide the console when the slideshow starts (used by `run-serve.cmd`) |
+| `--hide-console` | Legacy option for old `.cmd` launchers: hide the console when the slideshow starts. Not needed with `run-serve.exe` — it runs on `pythonw.exe`, so there is no console at all |
 
 ## Gallery guide
 
@@ -325,7 +328,7 @@ dist/                           generated release zips (ignored)
   `sorting: "random"` or a new query.
 - **A `.cmd` window flashes and disappears:** non-ASCII path or antivirus block — move the folder
   to a plain ASCII path and add an exclusion.
-- **Broken thumbnails / blank gallery:** keep the folder intact and run `run-serve.cmd` again; it
+- **Broken thumbnails / blank gallery:** keep the folder intact and run `run-serve.exe` again; it
   rebuilds a stale index and regenerates missing `_thumbs/`.
 - **Antivirus flags the app:** it launches Chrome and writes the wallpaper registry key; add an
   exclusion for the folder.

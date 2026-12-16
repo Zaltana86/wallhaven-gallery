@@ -1,0 +1,9 @@
+﻿Launcher icon for run-serve.exe (tools/run_serve.ico)
+
+Avatar supplied by the project owner on 2026-12-16 (16x16 PNG attachment).
+No third-party source or license is recorded for this avatar. Redistributors should
+replace it if they do not have the rights to use it.
+
+The ICO contains 16, 24, 32, 48, 64, 128 and 256 px frames. Larger frames are
+nearest-neighbor upscales of the 16px source, which keeps the pixel edges crisp.
+The 256px preview is saved as tools/run_serve_icon_256.png.

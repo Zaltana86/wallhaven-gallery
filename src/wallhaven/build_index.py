@@ -684,7 +684,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       favRemove: 'Remove',
       slideStop: '■ Stop',
       slideStart: '▶ Slideshow',
-      slideNeedServe: 'The slideshow only works when the page is opened via run-serve.cmd',
+      slideNeedServe: 'The slideshow only works when the page is opened via run-serve.exe',
       slideNeedFav: 'Favorites are empty — favorite a few images first',
       slideNeedLib: 'The slideshow library is empty — add a few images to it first',
       slideStarted: 'Handed to the Windows slideshow (every {0}s). It keeps running after you close this program.',
@@ -695,7 +695,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       clearAsk: 'Clear all favorites? This only un-favorites them; the image files are kept.',
       clear: 'Clear',
       cleared: 'Favorites cleared',
-      deleteNeedServe: 'Deleting only works when the page is opened via run-serve.cmd',
+      deleteNeedServe: 'Deleting only works when the page is opened via run-serve.exe',
       deleteAsk: 'Delete this image from disk? This cannot be undone; the index will be rebuilt.',
       del: 'Delete',
       deleting: 'Deleting, rebuilding index…',
@@ -724,7 +724,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       wallpaperFail: 'Failed: ',
       wallpaperOk: 'Wallpaper updated ✔',
       wallpaperOkStop: 'Wallpaper updated ✔ (slideshow stopped)',
-      needServe: 'Only available when the page is opened via run-serve.cmd',
+      needServe: 'Only available when the page is opened via run-serve.exe',
       openFull: 'Open full screen (paging stays within these favorites)'
     },
     zh: {
@@ -754,7 +754,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       favRemove: '移除',
       slideStop: '■ 停止轮放',
       slideStart: '▶ 开始轮放',
-      slideNeedServe: '轮放要用 run-serve.cmd 打开页面才能用',
+      slideNeedServe: '轮放要用 run-serve.exe 打开页面才能用',
       slideNeedFav: '收藏夹是空的，先收藏几张',
       slideNeedLib: '轮放库是空的，先往里加几张图',
       slideStarted: '已交给 Windows 幻灯片放映（每 {0} 秒）：关掉本程序也会继续换',
@@ -765,7 +765,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       clearAsk: '清空收藏夹？只是取消收藏，图片不会被删除。',
       clear: '清空',
       cleared: '收藏夹已清空',
-      deleteNeedServe: '删除要用 run-serve.cmd 打开页面才能用',
+      deleteNeedServe: '删除要用 run-serve.exe 打开页面才能用',
       deleteAsk: '从本地删除这张图片？删掉之后不可恢复，索引会同时重建。',
       del: '删除',
       deleting: '正在删除，重建索引…',
@@ -793,7 +793,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8">
       wallpaperFail: '失败：',
       wallpaperOk: '壁纸已更新 ✔',
       wallpaperOkStop: '壁纸已更新 ✔（轮放已停止）',
-      needServe: '要用 run-serve.cmd 打开页面才能用',
+      needServe: '要用 run-serve.exe 打开页面才能用',
       openFull: '点开整屏看大图'
     }
   };

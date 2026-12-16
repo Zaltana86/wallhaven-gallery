@@ -10,13 +10,15 @@
     python wall_serve.py                # 起服务并自动开一个无边框窗口（Chrome --app）
     python wall_serve.py --no-open      # 只起服务，自己用浏览器开打印出来的地址
     python wall_serve.py --port 8765    # 指定端口
+    pythonw wall_serve.py               # 用 pythonw.exe 启动：没有控制台窗口（打包的 run-serve.exe 就是这样）
 
 关窗口 = 关程序
 ---------------
 窗口是 Chrome 的 `--app`，关掉它时：
   1. 页面 `beforeunload` 里 `sendBeacon("/api/quit?t=...")` —— 快路径；
   2. 服务端起 Chrome 时留了进程句柄，`proc.wait()` 返回就退出 —— 兜底。
-两条路都会让本进程结束；控制台窗口跟着消失，不留后台进程。
+两条路都会让本进程结束；直接运行 python.exe 时控制台窗口跟着消失，用 pythonw.exe（run-serve.exe）
+启动时本来就没有控制台窗口，都不留后台进程。
 按 F5 刷新不会退（quit 请求后 0.9 秒内如果又来了页面请求，就取消退出）。
 
 收藏夹 / 轮放列表存在哪
@@ -331,7 +333,7 @@ def drop_from_slideshow(target: Path) -> int:
     return n
 
 
-HIDE_CONSOLE = False        # 由 --hide-console 打开；打包的 run-serve.cmd 会带上
+HIDE_CONSOLE = False        # 旧版 --hide-console 兼容开关；打包的 run-serve.exe 用 pythonw.exe，没有控制台，不需要它
 
 def hide_console() -> None:
     """把黑窗口藏起来，看起来就像纯后台运行（再点一次后台轮放会重新显示）。"""
@@ -715,7 +717,7 @@ _CTRL_CB = None            # 保住引用：回调被 GC 掉后 ctypes 会崩
 
 
 def _hook_console_close(proc) -> None:
-    """关黑窗口（点 × 或按 Ctrl+C）时，把我们自己起的 Chrome 也关掉。
+    """旧版控制台启动方式：关黑窗口（点 × 或按 Ctrl+C）时，把我们自己起的 Chrome 也关掉。
 
     Windows 的关窗口事件不走 Python 的 finally，只能挂控制台回调；
     Ctrl+C 同样会进这个回调。返回 False = 继续走默认退出流程。
@@ -778,7 +780,7 @@ def main() -> None:
     ap.add_argument("--style", default="fill", choices=sorted(STYLES),
                     help="设为壁纸时的填充方式，默认 fill（填充）")
     ap.add_argument("--hide-console", action="store_true",
-                    help="点「开始轮放」时把黑窗口藏起来（打包的 run-serve.cmd 默认带这个）")
+                    help="旧版 .cmd 兼容选项：开始轮放时隐藏控制台（run-serve.exe 用 pythonw 启动，没有控制台，不需要它）")
     args = ap.parse_args()
 
     HIDE_CONSOLE = bool(args.hide_console)
@@ -786,7 +788,7 @@ def main() -> None:
 
     # 索引页：不存在、或者比图片旧，都重建一份。
     #
-    # 以前只在「文件不存在」时建。于是有个很常见的坑：用户先双击 run-serve
+    # 以前只在「文件不存在」时建。于是有个很常见的坑：用户先双击 run-serve.exe
     # （那时还没下过图），现场生成一个空索引；接着去跑 run-wallhaven 下了一批，
     # 再回来点 serve —— 索引还是那个空页面，看起来就是「有图但看不到」。
     #

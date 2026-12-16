@@ -29,7 +29,7 @@ wallhaven-gallery-0.3.1-portable/
   wallhaven/  danbooru/  代码
   config.json            生效配置：纯 JSON、无注释（用户改这个）
   config.example.json    带 # 注释的参考版（看懂字段用）
-  run-wallhaven.cmd  run-danbooru.cmd  run-index.cmd  run-login.cmd
+  run-wallhaven.cmd  run-login.cmd  run-serve.exe  run-serve.cmd
   Manual-EN.pdf / Manual-ZH.pdf   ← 英文 / 中文用户手册（带截图）
   Manual-EN.md  / Manual-ZH.md    ← 同内容纯文字版（记事本/浏览器可读）
   LICENSE.txt  requirements.txt
@@ -50,8 +50,9 @@ wallhaven-gallery-0.3.1-portable/
 
 精简（59.6 MB → 42.2 MB，zip 得 17.0 MB）：删 `include/ libs/ tcl/ Scripts/ share/`、
 `Lib\tkinter idlelib ensurepip venv distutils lib2to3 test turtledemo turtle.py`、
-`site-packages` 里的 `pip setuptools _distutils_hack pkg_resources`、`DLLs\_tkinter.pyd tcl86t.dll tk86t.dll`、
-`pythonw.exe`，以及所有 `__pycache__`。**别删** `DLLs\libcrypto-1_1-x64.dll / libssl-1_1-x64.dll`
+`site-packages` 里的 `pip setuptools _distutils_hack pkg_resources`、`DLLs\_tkinter.pyd tcl86t.dll tk86t.dll`，
+以及所有 `__pycache__`。**别删** `pythonw.exe`（`run-serve.exe` 靠它无窗口启动图库；旧版曾删掉它，
+改用 `python.exe --hide-console`，会先闪一下黑框）、`DLLs\libcrypto-1_1-x64.dll / libssl-1_1-x64.dll`
 （`ssl` 靠它）和 `DLLs\sqlite3.dll`。
 
 踩过的两个坑（脚本里已处理）：
@@ -78,6 +79,15 @@ venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` �
 换机器或换版本用环境变量 `WDLD_RUNTIME` 指过去；没有就 `uv python install 3.10`。
 
 仍然需要对方机器具备的：**Chrome**（`run-login.cmd` 要真实浏览器过 Cloudflare，内置 Python 帮不了这一层）。
+
+**看图主启动器是 `run-serve.exe`**（源码 `tools/run_serve_launcher.cs`，打包时用 .NET Framework
+`csc.exe /target:winexe` 现编译的 WinExe）：它优先用内置 `python\pythonw.exe`（免安装版）
+或 `.venv\Scripts\pythonw.exe`（轻量版）启动 `wallhaven\wall_serve.py`，不创建控制台窗口，
+因此双击看图没有黑窗口（连一闪而过的黑框也没有），参数原样转发。
+`run-serve.cmd` 保留原文件名作为兼容入口，内部只转调 `run-serve.exe`；双击 `.cmd` 时 cmd
+自己的窗口仍会闪一下，所以说明书推荐用 `run-serve.exe`。
+`wall_serve.py` 的 `--hide-console` 只保留给更老的 `.cmd` 兼容；精简运行时必须保留 `pythonw.exe`
+（见上面的精简列表）。
 只支持 **Windows x86_64**；要 macOS/Linux 就用对应平台的 python-build-standalone 重打一份。
 
 ## 方案 A：便携源码包（轻量版的形态，留着做小分发包）
@@ -91,9 +101,8 @@ wallhaven-gallery-0.3.1/
   requirements.txt
   setup.cmd                     建 .venv + pip install -r requirements.txt
   run-wallhaven.cmd             下载
-  run-danbooru.cmd              下载（需要代理）
-  run-index.cmd                 只重建索引页
   run-login.cmd                 开真实 Chrome 登录，抓 auth.json / apikey.txt
+  run-serve.exe                 无黑窗口打开本地图库（pythonw.exe + wall_serve.py）
   wallhaven/                    wallpaper.py build_index.py reorganize.py wallhaven_login.py common/
   wallhaven/config.example.json
   danbooru/fetch.py

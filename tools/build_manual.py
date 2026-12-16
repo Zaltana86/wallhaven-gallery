@@ -84,333 +84,325 @@ HEAD = """<!doctype html>
 #                        英文正文
 # ============================================================
 
-BODY_EN = """
-<h1>wallhaven wallpaper downloader</h1>
-<div class="sub">User manual · v{VER} · Windows 10 / 11 (64-bit)</div>
+BODY_EN = r"""<h1>wallhaven-gallery User Guide</h1>
+<div class="sub">Version {VER} · Windows 10 / 11 (64-bit)</div>
 
 <div class="lead">
-Extract → double-click <b>run-login.cmd</b> once → double-click <b>run-wallhaven.cmd</b> to download
-→ double-click <b>run-serve.cmd</b> to browse.<br>
-No Python to install, nothing to compile; NSFW content needs the one-time sign-in from section 2.
+Extract the zip, optionally sign in once to get an API key, download a batch of images,
+then open the local gallery with <b>run-serve.exe</b>.
 </div>
 
-<h2>1. Three steps</h2>
+<h2>1. Getting started</h2>
 <ol>
-  <li><b>Extract</b> to a path with no spaces or non-ASCII characters, e.g. <code>D:\\wallhaven</code>.
-      Avoid the Desktop and <code>Program Files</code> (no write permission there).</li>
-  <li><b>Double-click <code>run-login.cmd</code></b> and sign in once — see section 2.</li>
-  <li><b>Double-click <code>run-wallhaven.cmd</code></b> to fetch a batch (the first run takes a few
-      minutes; leave the window open, press any key when it finishes), then double-click
-      <code>run-serve.cmd</code> to browse.</li>
+  <li>Extract the zip to a simple local folder, for example <code>D:\wallhaven</code>.
+      Avoid spaces, non-ASCII characters, the Desktop and <code>Program Files</code>;
+      the app needs write access to its own folder.</li>
+  <li>Double-click <code>run-login.cmd</code> and sign in to wallhaven in the Chrome window.
+      Sign-in is only required for NSFW content. It also saves your API key for later steps
+      (see section 2).</li>
+  <li>Double-click <code>run-wallhaven.cmd</code> to download a batch of images. The first run
+      can take several minutes. Leave the window open while it works and press any key when
+      it finishes.</li>
+  <li>Double-click <code>run-serve.exe</code> to open the gallery. A Chrome window without
+      browser controls appears. Close that window to stop the viewer.</li>
 </ol>
+<p class="small">The folder also contains <code>run-serve.cmd</code>. It is kept for old shortcuts
+and simply forwards to <code>run-serve.exe</code>. Starting from <code>run-serve.exe</code>
+directly avoids the brief console window that any <code>.cmd</code> file shows.</p>
+<p class="small">Slim package only: install Python 3.10 or newer, double-click
+<code>setup.cmd</code> once, then use the same steps.</p>
 
-<img src="{SHOT_UI}" alt="gallery">
-<div class="cap">The gallery: facet menu, level controls and paging on top, thumbnails below.
-Click any image for a full-screen view.</div>
+<img src="{SHOT_UI}" alt="Gallery window">
+<div class="cap">The gallery: filter controls at the top, thumbnails below. Click any image to view it full screen.</div>
 
-<h2>2. Get an API token — two ways, pick one</h2>
-<p>wallhaven only serves NSFW images to <b>signed-in users</b>. You need a token once; the program
-stores it on your machine and every later download and gallery session reuses it.</p>
+<h2>2. Getting an API key</h2>
+<p>wallhaven requires a signed-in account for NSFW content. The downloader uses an API key,
+which the program stores in <code>wallhaven\apikey.txt</code> so you only need to provide it
+once. There are two ways to get it.</p>
 
-<p><b>Way A — paste the API key yourself (no browser automation):</b></p>
+<h3>Option A: copy the API key from the website</h3>
 <ol>
-  <li>Sign in at <b>wallhaven.cc</b> in your browser and open <b>Settings → Account</b>.</li>
+  <li>Sign in at <b>wallhaven.cc</b> and open <b>Settings → Account</b>.</li>
   <li>Copy the <b>API Key</b> (32 letters and digits).</li>
-  <li>In the extracted folder, create a plain text file named <b><code>apikey.txt</code></b>
-      inside the <b><code>wallhaven\\</code></b> folder (next to <code>wallpaper.py</code>) and
-      paste the key as the only line — no quotes, no extra text.</li>
-  <li>Save. The next <code>run-wallhaven.cmd</code> reads it automatically.</li>
+  <li>In the extracted folder, open <code>wallhaven\</code> (the folder containing
+      <code>wallpaper.py</code>). Create a plain text file named <code>apikey.txt</code>
+      and paste the key as its only line. Do not add quotes or other text.</li>
+  <li>Save the file. The next run of <code>run-wallhaven.cmd</code> reads it automatically.</li>
 </ol>
 
-<p><b>Way B — let <code>run-login.cmd</code> fetch it (also stores the browser session):</b></p>
+<h3>Option B: let run-login.cmd get it</h3>
 <ol>
-  <li>Double-click <b><code>run-login.cmd</code></b>. A Chrome window and a console window appear.</li>
-  <li><b>Sign in</b> in Chrome (click Register if you have no account). If a "verify you are human"
-      challenge appears, <b>click the checkbox</b> — the script waits for it to clear.</li>
-  <li>Once you are signed in, <b>do nothing</b>: the script opens the settings page, reads the token,
-      saves it to <code>wallhaven\\apikey.txt</code>, and closes the browser.</li>
-  <li>These three lines in the console mean success:
-      <div class="mono">API Key: xxxxxxxx...xxxx<br>已保存: ...\\apikey.txt<br>在线校验通过：purity=sfw,sketchy,nsfw</div>
-      Press any key to close the window.</li>
+  <li>Double-click <code>run-login.cmd</code>. A Chrome window and a Command Prompt window open.</li>
+  <li>Sign in to wallhaven in Chrome. Complete the human verification if asked. Register first
+      if you do not have an account.</li>
+  <li>After signing in, leave the browser alone. The script saves the API key to
+      <code>wallhaven\apikey.txt</code>, saves the browser session to
+      <code>wallhaven\auth.json</code>, and closes Chrome.</li>
+  <li>These three lines in the Command Prompt window mean it worked:</li>
 </ol>
+<div class="mono">API Key: xxxxxxxx...xxxx<br>已保存: ...\apikey.txt<br>在线校验通过：purity=sfw,sketchy,nsfw</div>
 
-<div class="note">
-<b>Where the token lives:</b> <code>wallhaven\\apikey.txt</code> (32 alphanumerics, used by the API
-channel) and — only when you use Way B — the browser session in <code>wallhaven\\auth.json</code>
-(used by the web channel). Those files <b>are your account</b> — never share them. Way A is enough
-for normal use; Way B additionally gives you <code>auth.json</code>, which the
-<code>"source": "wallhaven-web"</code> channel needs.
-</div>
+<p class="note"><code>apikey.txt</code> is used by the API channel. <code>auth.json</code> contains
+the browser session, is created only by Option B, and is needed for the web channel
+(<code>"source": "wallhaven-web"</code>). Treat both files as account credentials and do not
+share them.</p>
+
+<p>The program prints status messages in Chinese. The quoted messages above are shown as they
+appear in the window.</p>
 
 <table>
-<tr><th>Symptom</th><th>What to do</th></tr>
-<tr><td>Console keeps showing <code>Cloudflare 校验中</code></td>
-    <td>Click the human-verification checkbox in Chrome; the script continues on its own.</td></tr>
-<tr><td>It prints <code>现在没有登录。</code> and stops</td>
-    <td>Sign in manually in Chrome and it will resume; or run <code>run-login.cmd</code> again
-        after signing in.</td></tr>
-<tr><td><code>在线校验没过</code> / 401</td>
-    <td>Go to wallhaven.cc → Settings → Account, click <b>Regenerate</b>, then run
-        <code>run-login.cmd</code> again — or paste the new key into
-        <code>wallhaven\\apikey.txt</code> (Way A).</td></tr>
-<tr><td>NSFW used to download, now it does not</td>
-    <td>The token expired. Run <code>run-login.cmd</code> once more.</td></tr>
+<tr><th>Problem</th><th>What to do</th></tr>
+<tr><td>Stuck at <code>Cloudflare 校验中</code></td>
+    <td>Complete the human verification in the Chrome window.</td></tr>
+<tr><td>Stops after <code>现在没有登录。</code></td>
+    <td>Sign in manually in Chrome and the script continues. If it still stops, sign in first
+        and run <code>run-login.cmd</code> again.</td></tr>
+<tr><td><code>在线校验没过</code> or HTTP 401</td>
+    <td>Open Settings → Account, regenerate the API key, and run <code>run-login.cmd</code>
+        again. Alternatively, update <code>wallhaven\apikey.txt</code> by hand.</td></tr>
+<tr><td>NSFW downloads used to work but stopped</td>
+    <td>The key or browser session has expired. Run <code>run-login.cmd</code> again.</td></tr>
 </table>
-<p class="small">Console output is in Chinese; the strings above are quoted verbatim from the program
-so you can match them against what you see.</p>
 
-<h2>3. Configure config.json (query / proxy / account)</h2>
-<p>Everything you may want to change lives in <b><code>config.json</code></b>, next to the
-<code>run-*.cmd</code> files. <b>Open it in Notepad → edit what is inside the quotes → save</b>;
-the next <code>run-wallhaven.cmd</code> picks it up. Keep the quotes and the commas.</p>
-<p>To see what each field does, open <b><code>config.example.json</code></b> in the same folder —
-every line is documented there (lines starting with <code>#</code> are comments; the program skips
-them). Read the two side by side.</p>
-<p class="small">Why <code>config.json</code> has no comments: JSON as a format does not allow them,
-and editors underline any file that contains <code>#</code>. If you want comments anyway, rename the
-file to <code>config.jsonc</code> — the program accepts it and VS Code / IDEA stay quiet.</p>
+<h2>3. Settings in config.json</h2>
+<p>Download settings are stored in <code>config.json</code> in the extracted folder. Open it in
+Notepad, change the values inside the quotes and save. The next run of
+<code>run-wallhaven.cmd</code> uses the new values. Keep the quotes and commas intact.</p>
+<p><code>config.example.json</code> is a commented reference: every field is explained there.
+Lines beginning with <code>#</code> are comments. <code>config.json</code> itself must be valid
+JSON without comments. If you want to keep comments in your own file, rename it to
+<code>config.jsonc</code>; the program accepts it too.</p>
 
-<h3>Query syntax</h3>
+<h3>Query</h3>
+<p>A space between words means both words must appear; it is not a fuzzy search.</p>
 <table>
 <tr><th>You want</th><th>Write</th></tr>
-<tr><td>all of these words</td><td><code>"anime girl"</code> — a space means AND, this is not fuzzy search</td></tr>
+<tr><td>both words</td><td><code>"anime girl"</code></td></tr>
 <tr><td>either word</td><td><code>"anime OR scenery"</code></td></tr>
-<tr><td>anything but this</td><td><code>"anime -monochrome"</code></td></tr>
-<tr><td>one uploader's work</td><td><code>"@someone"</code></td></tr>
-<tr><td>similar to an image</td><td><code>"like:ogwo8l"</code></td></tr>
-<tr><td>png only / fixed ratio</td><td><code>"type:png"</code> / <code>"ratio:16x9"</code></td></tr>
+<tr><td>exclude a word</td><td><code>"anime -monochrome"</code></td></tr>
+<tr><td>images from one uploader</td><td><code>"@someone"</code></td></tr>
+<tr><td>images similar to one wallpaper</td><td><code>"like:ogwo8l"</code></td></tr>
+<tr><td>PNG only / fixed aspect ratio</td><td><code>"type:png"</code> / <code>"ratio:16x9"</code></td></tr>
 </table>
-<p class="small">Terms are ANDed: the more you add, the fewer results. A too-narrow query returns
-nothing — start with a single word.</p>
 
 <h3>Proxy</h3>
-<p>Connecting to wallhaven.cc directly usually times out, so set a proxy first — otherwise every
-download fails:</p>
 <table>
 <tr><th>Value</th><th>Meaning</th></tr>
-<tr><td><code>"proxy": "auto"</code></td><td>auto-detect: system proxy → common ports 7890 / 7897 / 10809</td></tr>
-<tr><td><code>"proxy": "http://127.0.0.1:7890"</code></td><td>explicit (Clash is usually 7890 or 7897, v2rayN usually 10809)</td></tr>
-<tr><td><code>"proxy": ""</code></td><td>direct — only if you can already reach the site</td></tr>
+<tr><td><code>"proxy": "auto"</code></td>
+    <td>Detect the Windows proxy automatically, then try ports 7890, 7897 and 10809.</td></tr>
+<tr><td><code>"proxy": "http://127.0.0.1:7890"</code></td>
+    <td>Use this proxy explicitly. Clash commonly uses 7890 or 7897; v2rayN commonly uses 10809.</td></tr>
+<tr><td><code>"proxy": ""</code></td>
+    <td>No proxy. Only works if wallhaven.cc is directly reachable.</td></tr>
 </table>
-<p class="small">Don't know your port? Open your proxy client and look for "HTTP port" or
-"mixed port". Still timing out after setting it → wrong port, or the proxy isn't running.</p>
+<p>Your proxy application usually calls this the HTTP port or mixed port. If downloads still
+time out, check the port number and make sure the proxy is running.</p>
 
 <h3>Account (optional)</h3>
-<p><code>run-login.cmd</code> reads <code>username</code> / <code>password</code> from the same
-config.json: fill them in and you won't have to type anything in the browser. <b>Leaving them empty
-is safer</b> — the script opens the sign-in page and you do it yourself. Filled-in credentials are
-stored in plain text on this machine, so <b>never send config.json to anyone</b>.</p>
+<p><code>run-login.cmd</code> also reads <code>username</code> and <code>password</code> from
+<code>config.json</code>. Leaving them empty is safer: the script opens the sign-in page and
+you type them there. If filled in, they are stored as plain text, so do not share
+<code>config.json</code>.</p>
 
-<h2>4. Browsing / favorites / slideshow</h2>
-<ul>
-  <li><b>Browse:</b> double-click <code>run-serve.cmd</code>, click a thumbnail for full screen,
-      <code>←</code> <code>→</code> to move, <code>Esc</code> to close.</li>
-  <li><b>Favorite:</b> click the <b>♡</b> in the top-right corner of an image. The
-      <b>♥ favorites</b> button in the toolbar shows them full screen; <b>×</b> removes one
-      (it asks first).</li>
-  <li><b>Slideshow library:</b> click the <b>▤</b> on an image (or “add to library” in the
-      large view) to put it in the slideshow library; the <b>▤ Library</b> button in the toolbar
-      shows that list full screen, with the interval and the <b>▶ start</b> / <b>■ stop</b> button.
-      That list — not your favorites — is what the Windows slideshow plays, and it <b>keeps running
-      after you close the program</b>.</li>
-  <li><b>Delete:</b> <b>✕</b> on a thumbnail, or "delete" under the large image — confirm and it is
-      removed from disk (not recoverable).</li>
-  <li><b>Set as wallpaper:</b> the button under the large image.</li>
-  <li><b>Closing the window quits the program</b> — nothing is left running in the background.</li>
-</ul>
+<h2>4. Using the gallery</h2>
+<p>Double-click <code>run-serve.exe</code> to open the gallery. Click a thumbnail to view it full
+screen; use <code>←</code> and <code>→</code> to move between images and <code>Esc</code> to
+close the full-screen view.</p>
+<p>To save an image to your favorites, click <b>♡</b> on its thumbnail or in the full-screen
+view. The <b>♥ Favorites</b> button in the top bar opens the list, and <b>×</b> removes an image
+from it.</p>
+<p>The slideshow uses a separate library. Click <b>▤</b> on a thumbnail, or “Add to library” in
+the full-screen view, to add an image. Open <b>▤ Library</b> in the top bar to set the interval
+and start or stop playback. Windows plays the images in this library, not your favorites, and
+the slideshow keeps running after you close the gallery window.</p>
+<p>Click <b>✕</b> on a thumbnail, or “Delete” below the full-screen image, to remove an image.
+After you confirm, the file is deleted from disk and cannot be recovered.</p>
+<p>The button below the full-screen image sets the current image as your desktop wallpaper.
+Closing the gallery window exits the viewer started by <code>run-serve.exe</code>.</p>
 
-<h2>5. Fetching another batch</h2>
+<h2>5. Downloading more images</h2>
 <ol>
-  <li>Double-click <b><code>run-wallhaven.cmd</code></b>, leave the window open, press any key when done.</li>
-  <li>To change the query or the count: open <code>config.json</code> in Notepad and edit
-      <code>"query"</code> and <code>"count"</code>. Not sure what a field means? Open
-      <code>config.example.json</code> next to it and compare.</li>
-  <li>"第一页就 0 张" on the first page means you already have all of them. Change
-      <code>"sorting"</code> to <code>"random"</code> and run again — you will get new images each time.</li>
+  <li>Change <code>query</code> or <code>count</code> in <code>config.json</code>, save the file,
+      and double-click <code>run-wallhaven.cmd</code>. Leave its window open while it runs and
+      press any key to close it when it finishes.</li>
+  <li>To see a different selection, change <code>sorting</code> to <code>"random"</code> and run
+      the downloader again.</li>
+  <li>If it says <code>第一页就 0 张</code>, you have probably already downloaded everything for
+      that query. Try different keywords, another sorting mode, or a larger count.</li>
 </ol>
 
 <h2>6. Troubleshooting</h2>
 <table>
-<tr><th>Symptom</th><th>What to do</th></tr>
-<tr><td>A .cmd window flashes and disappears</td>
-    <td>The path contains non-ASCII characters or spaces — move it to <code>D:\\wallhaven</code>.
-        If your antivirus blocked it, add an exclusion.</td></tr>
-<tr><td>No NSFW images</td><td>Run <code>run-login.cmd</code> again (section 2).</td></tr>
-<tr><td>HTTP 429</td><td>Rate limited. Wait 10–30 minutes; already-downloaded images are never re-fetched.</td></tr>
-<tr><td>Broken thumbnails / blank gallery</td>
-    <td>Keep the folder intact — <code>wall.html</code> must sit next to the images. Run
-        <code>run-serve.cmd</code> again.</td></tr>
-<tr><td>Antivirus flags it</td>
-    <td>It launches Chrome and writes the wallpaper registry key; add an exclusion.</td></tr>
+<tr><th>Problem</th><th>What to do</th></tr>
+<tr><td>A .cmd window flashes and closes immediately</td>
+    <td>The path may contain non-ASCII characters or spaces, or security software blocked it.
+        Move the whole folder to a plain path such as <code>D:\wallhaven</code> and add it to
+        your antivirus exclusions.</td></tr>
+<tr><td>No NSFW images</td>
+    <td>Check that NSFW is enabled for your account and run <code>run-login.cmd</code> again,
+        or check <code>apikey.txt</code> by hand.</td></tr>
+<tr><td>HTTP 429</td>
+    <td>You are being rate-limited. Wait 10–30 minutes and increase <code>sleep</code> in
+        <code>config.json</code>. Already-downloaded images are not fetched again.</td></tr>
+<tr><td>Broken thumbnails or an empty gallery</td>
+    <td>Keep the folder structure intact and double-click <code>run-serve.exe</code> again.
+        It rebuilds the index and any missing thumbnails.</td></tr>
+<tr><td>Antivirus warning</td>
+    <td>The program launches Chrome and changes the desktop wallpaper through Windows.
+        Add the whole folder to your antivirus exclusions.</td></tr>
 </table>
 
-<h2>7. Uninstall</h2>
-<p>Delete the whole folder. Nothing is written to the registry (the current wallpaper is a system
-setting, unrelated to this program).</p>
-
-<p class="small">
-Provided "as is". Respect wallhaven's terms of service, keep the request rate sane, and mind image
-copyright. The bundled Python is CPython 3.10 (python-build-standalone); its license is in
-<code>python\\LICENSE.txt</code>.
-</p>
-
-</body></html>
+<h2>7. Uninstalling</h2>
+<p>Delete the whole folder. The program does not create an uninstall entry or install a service.</p>
 """
 
 # ============================================================
 #                        中文正文
 # ============================================================
 
-BODY_ZH = """
-<h1>wallhaven 壁纸下载器</h1>
-<div class="sub">使用说明 · v{VER} · Windows 10 / 11（64 位）</div>
+BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
+<div class="sub">版本 {VER} · Windows 10 / 11（64 位）</div>
 
 <div class="lead">
-解压 → 双击 <b>run-login.cmd</b> 登录一次 → 双击 <b>run-wallhaven.cmd</b> 下载 → 双击 <b>run-serve.cmd</b> 看图。<br>
-不用装 Python，也不用改配置；成人内容要有登录才算数（第二节）。
+把压缩包解压后，登录一次取得 API Key，运行下载脚本；下载完成后双击 <b>run-serve.exe</b> 打开本地图库。
 </div>
 
-<h2>一、三步开始</h2>
+<h2>一、开始使用</h2>
 <ol>
-  <li><b>解压</b>到纯英文路径，例如 <code>D:\\wallhaven</code>。
-      别放桌面（路径含中文）和 <code>Program Files</code>（没有写权限）。</li>
-  <li><b>双击 <code>run-login.cmd</code></b>，在弹出的浏览器里登录一次 —— 见第二节。</li>
-  <li><b>先双击 <code>run-wallhaven.cmd</code> 下载一批图</b>（第一次要等几分钟，窗口别关；
-      下完按任意键关掉），再双击 <code>run-serve.cmd</code> 就能看图了。</li>
+  <li>把压缩包解压到一个简单的本地路径，例如 <code>D:\wallhaven</code>。路径中尽量不要有中文和空格，
+      也不要放在桌面或 <code>Program Files</code> 下，程序需要写入自己所在的文件夹。</li>
+  <li>双击 <code>run-login.cmd</code>，在弹出的 Chrome 窗口中登录 wallhaven。只有下载 NSFW 内容时
+      才必须登录；这一步同时会保存 API Key，供后面的步骤使用（见第二节）。</li>
+  <li>双击 <code>run-wallhaven.cmd</code> 下载一批图片。首次运行可能需要几分钟，期间不要关闭窗口；
+      结束后按任意键关闭即可。</li>
+  <li>双击 <code>run-serve.exe</code> 打开图库。程序会打开一个没有浏览器工具栏的 Chrome 窗口，
+      关闭这个窗口就会退出看图程序。</li>
+</ol>
+<p class="small">目录中的 <code>run-serve.cmd</code> 是为旧快捷方式保留的兼容入口，它只是转去调用
+<code>run-serve.exe</code>。直接双击 <code>run-serve.exe</code> 不会出现 <code>.cmd</code> 文件启动时
+短暂闪现的控制台窗口。</p>
+<p class="small">轻量版不包含 Python 运行时：请先安装 Python 3.10 或更高版本，双击一次
+<code>setup.cmd</code>，然后按上面的步骤使用。</p>
+
+<img src="{SHOT_UI}" alt="图库窗口">
+<div class="cap">图库界面：上方是筛选和翻页控件，下方是缩略图。点击缩略图可以全屏查看。</div>
+
+<h2>二、取得 API Key</h2>
+<p>wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key，程序会把它保存在
+<code>wallhaven\apikey.txt</code>，所以只需要提供一次。可以用下面任意一种方法。</p>
+
+<h3>方法一：从网页复制 API Key</h3>
+<ol>
+  <li>用浏览器打开 <b>wallhaven.cc</b> 并登录，进入 <b>Settings → Account</b>。</li>
+  <li>复制页面中的 <b>API Key</b>（32 位字母和数字）。</li>
+  <li>在解压目录中打开 <code>wallhaven\</code> 文件夹（和 <code>wallpaper.py</code> 在同一层），
+      新建纯文本文件 <code>apikey.txt</code>，把 Key 粘贴进去。文件里只写这一行，不要加引号或其他文字。</li>
+  <li>保存文件。下次运行 <code>run-wallhaven.cmd</code> 时会自动读取。</li>
 </ol>
 
-<img src="{SHOT_UI}" alt="图库">
-<div class="cap">图库：最上面是筛选、层级、翻页，下面是图片墙；点图整屏看</div>
-
-<h2>二、获取 Token —— 两种方式，选一种</h2>
-<p>wallhaven 的成人内容只给<b>登录用户</b>。只需要一个 token，程序会把它存在本机，
-之后下载、看图都自动复用。</p>
-
-<p><b>方式 A：自己填 API Key（不打开浏览器自动化）</b></p>
+<h3>方法二：运行 run-login.cmd 自动获取</h3>
 <ol>
-  <li>用浏览器登录 <b>wallhaven.cc</b>，打开 <b>Settings → Account</b>。</li>
-  <li>复制页面上的 <b>API Key</b>（32 位字母数字）。</li>
-  <li>解压目录里找到 <b><code>wallhaven\\</code></b> 文件夹（和 <code>wallpaper.py</code> 同级），
-      新建一个纯文本文件 <b><code>apikey.txt</code></b>，把 key 粘进去（只写这一行，不要引号、不要多余文字）。</li>
-  <li>保存即可，下次双击 <code>run-wallhaven.cmd</code> 自动读取。</li>
+  <li>双击 <code>run-login.cmd</code>，会打开一个 Chrome 窗口和一个命令提示符窗口。</li>
+  <li>在 Chrome 中登录 wallhaven。如果出现人机验证，按页面提示完成。没有账号时先注册。</li>
+  <li>登录成功后不用操作浏览器。脚本会读取 API Key，保存到 <code>wallhaven\apikey.txt</code>，
+      同时把浏览器登录状态保存到 <code>wallhaven\auth.json</code>，然后关闭 Chrome。</li>
+  <li>命令提示符窗口中出现以下三行，说明操作成功：</li>
 </ol>
+<div class="mono">API Key: xxxxxxxx...xxxx<br>已保存: ...\apikey.txt<br>在线校验通过：purity=sfw,sketchy,nsfw</div>
 
-<p><b>方式 B：双击 <code>run-login.cmd</code> 自动取（同时保存浏览器登录态）</b></p>
-<ol>
-  <li>双击 <b><code>run-login.cmd</code></b>：会弹出一个 Chrome 窗口和一个小黑窗口。</li>
-  <li>在 Chrome 里<b>登录</b>（没账号就点 Register 注册）。
-      出现「验证你是人类」就<b>点一下勾选框</b>，脚本会自己等它过去。</li>
-  <li>登录成功后<b>什么都不用做</b>：脚本自己进设置页取 token、存成
-      <code>wallhaven\\apikey.txt</code>，然后关掉浏览器。</li>
-  <li>黑窗口最后出现这三行 = 成功：
-      <div class="mono">API Key: xxxxxxxx...xxxx<br>已保存: ...\\apikey.txt<br>在线校验通过：purity=sfw,sketchy,nsfw</div>
-      看到就按任意键关掉窗口。</li>
-</ol>
+<p class="note"><code>apikey.txt</code> 供 API 通道使用；<code>auth.json</code> 保存浏览器登录状态，
+只有使用方法二时才会生成，网页通道（<code>"source": "wallhaven-web"</code>）需要它。
+这两个文件都相当于账号凭据，请不要发给别人。</p>
 
-<div class="note">
-<b>token 存在哪：</b><code>wallhaven\\apikey.txt</code>（32 位字母数字，API 通道用）+
-仅方式 B 会有的登录态 <code>wallhaven\\auth.json</code>（网页通道用）。
-这两个文件<b>等于你的账号</b>，别发给别人。方式 A 对正常使用已经够用；要用
-<code>"source": "wallhaven-web"</code> 网页通道，才需要方式 B 的 <code>auth.json</code>。
-</div>
+<p>程序的状态信息是中文的，上面引用的是窗口中实际显示的文字。</p>
 
 <table>
-<tr><th>遇到的情况</th><th>怎么办</th></tr>
-<tr><td>黑窗口一直显示 <code>Cloudflare 校验中</code></td>
-    <td>在 Chrome 里点一下人机验证的勾选框，脚本会自己继续。</td></tr>
-<tr><td>提示「现在没有登录」后停住</td>
-    <td>在 Chrome 里手动登录，成功后脚本自动往下走；也可以登录完再双击一次
+<tr><th>遇到的情况</th><th>处理方法</th></tr>
+<tr><td>一直停在 <code>Cloudflare 校验中</code></td>
+    <td>在 Chrome 窗口中完成人机验证。</td></tr>
+<tr><td>提示 <code>现在没有登录。</code> 后停止</td>
+    <td>在 Chrome 中手动登录后脚本会继续。如果仍然停止，可以先登录好，再运行一次
         <code>run-login.cmd</code>。</td></tr>
-<tr><td>提示 <code>在线校验没过</code> / 401</td>
-    <td>到 wallhaven.cc → Settings → Account 点 <b>Regenerate</b>，再双击一次
-        <code>run-login.cmd</code>；或者把新 key 填进 <code>wallhaven\\apikey.txt</code>（方式 A）。</td></tr>
-<tr><td>以前能下，现在下不到成人内容</td>
-    <td>凭证过期了，双击 <code>run-login.cmd</code> 重登一次。</td></tr>
+<tr><td><code>在线校验没过</code> 或 HTTP 401</td>
+    <td>进入 Settings → Account，重新生成 API Key，再运行 <code>run-login.cmd</code>；
+        也可以手动把新的 Key 写入 <code>wallhaven\apikey.txt</code>。</td></tr>
+<tr><td>以前能下载 NSFW，现在不行</td>
+    <td>Key 或浏览器登录状态已过期，重新运行 <code>run-login.cmd</code>。</td></tr>
 </table>
 
-<h2>三、配置 config.json（关键词 / 代理 / 账号）</h2>
-<p>要改的都在 <b><code>config.json</code></b>（和 <code>run-*.cmd</code> 放在同一个文件夹）。
-<b>用记事本打开 → 改引号里的内容 → 保存</b>，下次双击 <code>run-wallhaven.cmd</code> 就生效。
-改的时候<b>别删引号</b>，也别落下逗号。</p>
-<p>想看每个字段是干什么的：打开同文件夹的 <b><code>config.example.json</code></b>，
-里面每一行都写了说明（<code>#</code> 开头的是注释行，程序不读）。两份对照着改最省事。</p>
-<p class="small">为什么 config.json 里没有注释：标准 JSON 格式本来就不允许注释，
-带 <code>#</code> 的文件用编辑器或在线校验工具打开会报错标红。真想留注释也有办法 ——
-把文件名改成 <code>config.jsonc</code>，程序照样读，编辑器（VS Code / IDEA）也不会标红。</p>
+<h2>三、config.json 设置</h2>
+<p>下载相关的设置都在解压目录的 <code>config.json</code> 中。用记事本打开，修改引号内的值并保存，
+下次运行 <code>run-wallhaven.cmd</code> 时就会生效。请不要删除引号和逗号。</p>
+<p><code>config.example.json</code> 是带说明的参考文件，每个字段都有解释，以 <code>#</code> 开头的行是注释。
+<code>config.json</code> 本身必须是有效的 JSON，不能包含注释。如果想在自己的配置里保留注释，可以把文件改名为
+<code>config.jsonc</code>，程序也能读取。</p>
 
-<h3>关键词 query 怎么写</h3>
+<h3>关键词 query</h3>
+<p>两个词之间用空格分隔，表示两个词都必须出现，不是模糊搜索。</p>
 <table>
-<tr><th>你想要的</th><th>怎么写</th></tr>
-<tr><td>同时包含两个词</td><td><code>"anime girl"</code> —— 空格表示必须都满足，不是模糊搜索</td></tr>
-<tr><td>两个词有任一个</td><td><code>"anime OR scenery"</code></td></tr>
-<tr><td>不要黑白的</td><td><code>"anime -monochrome"</code></td></tr>
-<tr><td>某个上传者的</td><td><code>"@someone"</code></td></tr>
-<tr><td>和某张类似的</td><td><code>"like:ogwo8l"</code></td></tr>
-<tr><td>只要 png / 限定比例</td><td><code>"type:png"</code>、<code>"ratio:16x9"</code></td></tr>
+<tr><th>需要的效果</th><th>写法</th></tr>
+<tr><td>同时包含两个词</td><td><code>"anime girl"</code></td></tr>
+<tr><td>包含任意一个词</td><td><code>"anime OR scenery"</code></td></tr>
+<tr><td>排除某个词</td><td><code>"anime -monochrome"</code></td></tr>
+<tr><td>只显示某位上传者的图片</td><td><code>"@someone"</code></td></tr>
+<tr><td>与某张壁纸相似</td><td><code>"like:ogwo8l"</code></td></tr>
+<tr><td>只要 PNG / 限定宽高比</td><td><code>"type:png"</code> / <code>"ratio:16x9"</code></td></tr>
 </table>
-<p class="small">两个词是「且」关系，词越多结果越少；写太窄会一张都搜不到，先拿一个词试。</p>
 
-<h3>代理（大陆基本必须）</h3>
-<p>直连 wallhaven.cc 通常超时，先把代理填上，否则下载会一直失败：</p>
+<h3>代理 proxy</h3>
 <table>
-<tr><th>填什么</th><th>含义</th></tr>
-<tr><td><code>"proxy": "auto"</code></td><td>自动找：系统代理 → 常见端口 7890 / 7897 / 10809</td></tr>
-<tr><td><code>"proxy": "http://127.0.0.1:7890"</code></td><td>自己指定（Clash 常见 7890 或 7897，v2rayN 常见 10809）</td></tr>
-<tr><td><code>"proxy": ""</code></td><td>直连 —— 只有本来就能访问外网才这么填</td></tr>
+<tr><th>填写内容</th><th>含义</th></tr>
+<tr><td><code>"proxy": "auto"</code></td>
+    <td>自动检测 Windows 系统代理，然后依次尝试 7890、7897、10809 端口。</td></tr>
+<tr><td><code>"proxy": "http://127.0.0.1:7890"</code></td>
+    <td>明确使用这个代理。Clash 常用 7890 或 7897，v2rayN 常用 10809。</td></tr>
+<tr><td><code>"proxy": ""</code></td>
+    <td>不使用代理。只有能直接访问 wallhaven.cc 时才这样填写。</td></tr>
 </table>
-<p class="small">不知道自己端口：打开代理软件看「HTTP 端口」或「混合端口」那一项。
-填完还是超时 → 端口写错，或者代理软件根本没开。</p>
+<p>代理软件通常把端口标为“HTTP 端口”或“混合端口”。如果填写后仍然超时，请检查端口是否正确，
+以及代理软件是否已经开启。</p>
 
 <h3>账号密码（可选）</h3>
-<p><code>run-login.cmd</code> 会从同一个 config.json 读 <code>username</code> / <code>password</code>：
-填了就不用在浏览器里手输；<b>留空更安全</b>，脚本会打开登录页让你自己登。
-填了就是明文存在本机，<b>别把 config.json 发给别人</b>。</p>
+<p><code>run-login.cmd</code> 也会读取 <code>config.json</code> 中的 <code>username</code> 和
+<code>password</code>。建议留空，让脚本打开登录页后手动输入。如果填写，它们会以明文保存在本机，
+请不要把 <code>config.json</code> 发给别人。</p>
 
-<h2>四、看图 / 收藏 / 轮放</h2>
-<ul>
-  <li><b>看图：</b>双击 <code>run-serve.cmd</code>，点缩略图整屏看，<code>←</code> <code>→</code> 翻页，<code>Esc</code> 退出。</li>
-  <li><b>收藏：</b>图片右上角 <b>♡</b> 点一下就收藏；顶栏 <b>「♥ 收藏夹」</b> 整屏看收藏，
-      <b>×</b> 取消收藏（会先问一次）。</li>
-  <li><b>轮放库：</b>图片右上角 <b>▤</b>（或大图底部「加入轮放库」）把图加进轮放库；顶栏
-      <b>「▤ 轮放库」</b> 整屏看这个列表，里面有「每 __ 秒」和
-      <b>「▶ 开始轮放 / ■ 停止轮放」</b>。Windows 幻灯片轮放的就是<b>这个列表</b>（不是收藏夹），
-      <b>关掉程序也继续换</b>。</li>
-  <li><b>删图：</b>缩略图右上角 <b>✕</b> 或大图底部「删除」，确认后从本机删掉（不可恢复）。</li>
-  <li><b>设壁纸：</b>大图底部「设为壁纸」。</li>
-  <li><b>关窗口 = 关程序</b>，不会留后台进程。</li>
-</ul>
+<h2>四、看图、收藏与轮放</h2>
+<p>双击 <code>run-serve.exe</code> 打开图库。点击缩略图可以全屏查看；全屏时按 <code>←</code>、<code>→</code> 翻页，按 <code>Esc</code> 关闭全屏。</p>
+<p>在缩略图或全屏界面中点击 <b>♡</b> 可以收藏图片。顶栏的 <b>♥ 收藏夹</b> 会显示收藏列表，<b>×</b> 用来取消收藏。</p>
+<p>轮放使用单独的轮放库。点击缩略图上的 <b>▤</b>，或全屏界面中的“加入轮放库”，把图片加入轮放库。打开顶栏的 <b>▤ 轮放库</b> 可以设置间隔时间，并用“开始轮放 / 停止轮放”控制。Windows 幻灯片轮放的是轮放库里的图片，不是收藏夹；关闭图库窗口后轮放仍会继续。</p>
+<p>点击缩略图上的 <b>✕</b>，或全屏界面下方的“删除”，可以把图片从硬盘删除。确认后无法恢复。</p>
+<p>全屏界面下方的按钮可以把当前图片设为桌面壁纸。关闭图库窗口会结束 <code>run-serve.exe</code> 启动的看图程序。</p>
 
-<h2>五、想再抓一批新图</h2>
+<h2>五、再下载一批图片</h2>
 <ol>
-  <li>双击 <b><code>run-wallhaven.cmd</code></b>，窗口别关；跑完按任意键关掉。</li>
-  <li>想换关键词 / 张数：记事本打开 <code>config.json</code>，改 <code>"query"</code>（关键词）
-      和 <code>"count"</code>（张数）两行。不知道某个字段什么意思，就开旁边的
-      <code>config.example.json</code> 对照。</li>
-  <li>提示「第一页就 0 张」= 这些图已经下过了。把 <code>config.json</code> 里的
-      <code>"sorting"</code> 改成 <code>"random"</code> 再跑，每次都会补新的。</li>
+  <li>在 <code>config.json</code> 中修改 <code>query</code> 或 <code>count</code>，保存后双击
+      <code>run-wallhaven.cmd</code>。运行期间不要关闭窗口，结束后按任意键关闭。</li>
+  <li>想换一批图片，可以把 <code>sorting</code> 改成 <code>"random"</code> 再运行一次。</li>
+  <li>如果提示 <code>第一页就 0 张</code>，通常说明这个搜索条件下的图片都已经下载过了。可以换关键词、
+      换排序方式，或把 <code>count</code> 调大后再试。</li>
 </ol>
 
 <h2>六、常见问题</h2>
 <table>
-<tr><th>现象</th><th>处理</th></tr>
-<tr><td>双击 .cmd 一闪就没</td>
-    <td>路径含中文或空格 —— 挪到 <code>D:\\wallhaven</code> 这种纯英文路径；被杀软拦了就加白名单。</td></tr>
-<tr><td>下不到成人内容</td><td>重跑 <code>run-login.cmd</code>（第二节）。</td></tr>
-<tr><td>提示 429</td><td>被限流，等 10～30 分钟再跑；已下载的不会重复下。</td></tr>
-<tr><td>图库是破图 / 空白</td>
-    <td>整个文件夹别拆开，<code>wall.html</code> 要和图片放在一起；重新双击 <code>run-serve.cmd</code>。</td></tr>
-<tr><td>杀毒软件报毒</td><td>程序会调用 Chrome、写注册表换壁纸，加白名单即可。</td></tr>
+<tr><th>现象</th><th>处理方法</th></tr>
+<tr><td>双击 .cmd 后窗口一闪就消失</td>
+    <td>路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到纯英文、无空格的路径
+        （如 <code>D:\wallhaven</code>），并把该目录加入安全软件的白名单。</td></tr>
+<tr><td>下载不到 NSFW 图片</td>
+    <td>确认账号已开启 NSFW，并重新运行 <code>run-login.cmd</code>；也可以手动检查
+        <code>apikey.txt</code>。</td></tr>
+<tr><td>提示 HTTP 429</td>
+    <td>请求过于频繁，请等待 10–30 分钟，并把 <code>config.json</code> 中的 <code>sleep</code> 调大。
+        已经下载过的文件不会重复下载。</td></tr>
+<tr><td>缩略图无法显示或图库空白</td>
+    <td>保持文件夹结构完整，重新双击 <code>run-serve.exe</code>。程序会重建索引并补齐缺失的缩略图。</td></tr>
+<tr><td>杀毒软件提示风险</td>
+    <td>程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。</td></tr>
 </table>
 
 <h2>七、卸载</h2>
-<p>删掉整个文件夹就行，不写注册表残留（壁纸是系统状态，跟程序无关）。</p>
-
-<p class="small">
-本程序按「现状」提供。请遵守 wallhaven 的使用条款、控制请求频率，注意图片版权。
-内置 Python 为 CPython 3.10（python-build-standalone），许可见 <code>python\\LICENSE.txt</code>。
-</p>
-
-</body></html>
+<p>直接删除整个文件夹。程序不会写入卸载项，也不会安装服务。</p>
 """
 
 
@@ -418,243 +410,269 @@ BODY_ZH = """
 #                        Markdown 版本
 # ============================================================
 
-MD_EN = """# wallhaven wallpaper downloader — user manual
+MD_EN = r"""# wallhaven-gallery User Guide
 
-> v{VER} · Windows 10/11 64-bit · extract → sign in once → browse
+> Version {VER} · Windows 10 / 11 (64-bit)
 
-## 1. Three steps
+Extract the zip, optionally sign in once to get an API key, download a batch of images,
+then open the local gallery with `run-serve.exe`.
 
-1. **Extract** to a path with no spaces or non-ASCII characters (e.g. `D:\\wallhaven`).
-   Avoid the Desktop and `Program Files`.
-2. Double-click **`run-login.cmd`** and sign in once (section 2).
-3. Double-click **`run-wallhaven.cmd`** to fetch a batch (the first run takes a few minutes),
-   then **`run-serve.cmd`** to browse.
+## 1. Getting started
 
-## 2. Get an API token — two ways, pick one
+1. Extract the zip to a simple local folder, for example `D:\wallhaven`. Avoid spaces,
+   non-ASCII characters, the Desktop and `Program Files`; the app needs write access to its
+   own folder.
+2. Double-click `run-login.cmd` and sign in to wallhaven in the Chrome window. Sign-in is
+   only required for NSFW content. It also saves your API key for later steps (see section 2).
+3. Double-click `run-wallhaven.cmd` to download a batch of images. The first run can take
+   several minutes. Leave the window open while it works and press any key when it finishes.
+4. Double-click `run-serve.exe` to open the gallery. A Chrome window without browser controls
+   appears. Close that window to stop the viewer.
 
-wallhaven only serves NSFW to signed-in users. You need a token once, the program stores it
-locally, and every later download and gallery session reuses it.
+The folder also contains `run-serve.cmd`. It is kept for old shortcuts and simply forwards to
+`run-serve.exe`. Starting from `run-serve.exe` directly avoids the brief console window that
+any `.cmd` file shows.
 
-**Way A — paste the API key yourself (no browser automation):**
+Slim package only: install Python 3.10 or newer, double-click `setup.cmd` once, then use the
+same steps.
 
-1. Sign in at **wallhaven.cc** in your browser and open **Settings → Account**.
+## 2. Getting an API key
+
+wallhaven requires a signed-in account for NSFW content. The downloader uses an API key, which
+the program stores in `wallhaven\apikey.txt` so you only need to provide it once. There are two
+ways to get it.
+
+### Option A: copy the API key from the website
+
+1. Sign in at **wallhaven.cc** and open **Settings → Account**.
 2. Copy the **API Key** (32 letters and digits).
-3. In the extracted folder, create a plain text file named **`apikey.txt`** inside the
-   **`wallhaven\\`** folder (next to `wallpaper.py`) and paste the key as the only line —
-   no quotes, no extra text.
-4. Save. The next `run-wallhaven.cmd` reads it automatically.
+3. In the extracted folder, open `wallhaven\` (the folder containing `wallpaper.py`). Create a
+   plain text file named `apikey.txt` and paste the key as its only line. Do not add quotes or
+   other text.
+4. Save the file. The next run of `run-wallhaven.cmd` reads it automatically.
 
-**Way B — let `run-login.cmd` fetch it (also stores the browser session):**
+### Option B: let run-login.cmd get it
 
-1. Double-click **`run-login.cmd`**; a Chrome window and a console window appear.
-2. Sign in in Chrome (Register if you have no account); if a "verify you are human" challenge
-   appears, click the checkbox.
-3. After signing in, do nothing: the script reads the token, saves it to `wallhaven\\apikey.txt`,
-   and closes the browser.
-4. These three lines mean success:
+1. Double-click `run-login.cmd`. A Chrome window and a Command Prompt window open.
+2. Sign in to wallhaven in Chrome. Complete the human verification if asked. Register first
+   if you do not have an account.
+3. After signing in, leave the browser alone. The script saves the API key to
+   `wallhaven\apikey.txt`, saves the browser session to `wallhaven\auth.json`, and closes
+   Chrome.
+4. These three lines in the Command Prompt window mean it worked:
 
    ```
    API Key: xxxxxxxx...xxxx
-   已保存: ...\\apikey.txt
+   已保存: ...\apikey.txt
    在线校验通过：purity=sfw,sketchy,nsfw
    ```
 
-> The token is in `wallhaven\\apikey.txt` (API channel); the browser session in
-> `wallhaven\\auth.json` exists only when you use Way B (web channel). Those files are your
-> account — never share them. Way A is enough for normal use; Way B additionally gives you
-> `auth.json`, which `"source": "wallhaven-web"` needs.
+`apikey.txt` is used by the API channel. `auth.json` contains the browser session, is created
+only by Option B, and is needed for the web channel (`"source": "wallhaven-web"`). Treat both
+files as account credentials and do not share them.
 
-| Symptom | What to do |
+The program prints status messages in Chinese. The quoted messages above are shown as they
+appear in the window.
+
+| Problem | What to do |
 |---|---|
-| Console keeps showing `Cloudflare 校验中` | Click the human-verification checkbox in Chrome |
-| Says `现在没有登录。` then stops | Sign in manually in Chrome, it resumes; or run `run-login.cmd` again |
-| `在线校验没过` / 401 | Settings → Account → Regenerate, then run `run-login.cmd` again — or paste the new key into `wallhaven\\apikey.txt` (Way A) |
-| NSFW worked before, not now | Token expired, run `run-login.cmd` again |
+| Stuck at `Cloudflare 校验中` | Complete the human verification in the Chrome window. |
+| Stops after `现在没有登录。` | Sign in manually in Chrome and the script continues. If it still stops, sign in first and run `run-login.cmd` again. |
+| `在线校验没过` or HTTP 401 | Open Settings → Account, regenerate the API key, and run `run-login.cmd` again. Alternatively, update `wallhaven\apikey.txt` by hand. |
+| NSFW downloads used to work but stopped | The key or browser session has expired. Run `run-login.cmd` again. |
 
-> Console output is in Chinese; the strings above are quoted verbatim from the program.
+## 3. Settings in config.json
 
-## 3. Configure config.json (query / proxy / account)
+Download settings are stored in `config.json` in the extracted folder. Open it in Notepad,
+change the values inside the quotes and save. The next run of `run-wallhaven.cmd` uses the new
+values. Keep the quotes and commas intact.
 
-Everything is in `config.json` (same folder as `run-*.cmd`): **open in Notepad → edit inside the
-quotes → save**; the next run picks it up. Keep the quotes and the commas.
+`config.example.json` is a commented reference: every field is explained there. Lines beginning
+with `#` are comments. `config.json` itself must be valid JSON without comments. If you want to
+keep comments in your own file, rename it to `config.jsonc`; the program accepts it too.
 
-To learn what each field does, open `config.example.json` next to it — every line is documented
-there (`#` starts a comment, the program skips it).
+### Query
 
-> Why no comments in `config.json`: JSON does not allow them, and editors underline any file with
-> `#`. Want comments anyway? Rename to `config.jsonc` — accepted, and editors stay quiet.
-
-**Query** (a space means AND, not fuzzy search):
+A space between words means both words must appear; it is not a fuzzy search.
 
 | You want | Write |
 |---|---|
-| all of these words | `"anime girl"` |
+| both words | `"anime girl"` |
 | either word | `"anime OR scenery"` |
-| anything but this | `"anime -monochrome"` |
-| one uploader | `"@someone"` |
-| similar to an image | `"like:ogwo8l"` |
-| png only / fixed ratio | `"type:png"` / `"ratio:16x9"` |
+| exclude a word | `"anime -monochrome"` |
+| images from one uploader | `"@someone"` |
+| images similar to one wallpaper | `"like:ogwo8l"` |
+| PNG only / fixed aspect ratio | `"type:png"` / `"ratio:16x9"` |
 
-**Proxy** (usually required):
+### Proxy
 
 | Value | Meaning |
 |---|---|
-| `"proxy": "auto"` | auto-detect system proxy, then 7890 / 7897 / 10809 |
-| `"proxy": "http://127.0.0.1:7890"` | explicit (Clash 7890/7897, v2rayN 10809) |
-| `"proxy": ""` | direct, only if you can already reach the site |
+| `"proxy": "auto"` | Detect the Windows proxy automatically, then try ports 7890, 7897 and 10809. |
+| `"proxy": "http://127.0.0.1:7890"` | Use this proxy explicitly. Clash commonly uses 7890 or 7897; v2rayN commonly uses 10809. |
+| `"proxy": ""` | No proxy. Only works if wallhaven.cc is directly reachable. |
 
-Don't know your port? Look for "HTTP port / mixed port" in your proxy client. Still timing out means
-the port is wrong or the proxy is not running.
+Your proxy application usually calls this the HTTP port or mixed port. If downloads still time
+out, check the port number and make sure the proxy is running.
 
-**Account (optional)**: `run-login.cmd` reads `username` / `password` from the same config.json.
-Leaving them empty is safer (the script opens the sign-in page). Credentials are stored in plain
-text — do not share config.json.
+### Account (optional)
 
-## 4. Browsing / favorites / slideshow
+`run-login.cmd` also reads `username` and `password` from `config.json`. Leaving them empty is
+safer: the script opens the sign-in page and you type them there. If filled in, they are stored
+as plain text, so do not share `config.json`.
 
-- Browse: `run-serve.cmd` → click a thumbnail for full screen, `←` `→` to move, `Esc` to close
-- Favorite: the **♡** on a thumbnail; the **♥ favorites** button shows them full screen, **×** removes
-  one (it asks first)
-- Slideshow library: add images with the **▤** button, then the **▤ Library** panel has the
-  interval and **▶ start** / **■ stop**; that list (not favorites) is what Windows plays, and it
-  keeps running after you close the program
+## 4. Using the gallery
 
-- Delete: **✕** on a thumbnail or "delete" under the large image (not recoverable)
-- Set as wallpaper: the button under the large image
-- Closing the window quits the program
+Double-click `run-serve.exe` to open the gallery. Click a thumbnail to view it full screen; use `←` and `→` to move between images and `Esc` to close the full-screen view.
 
-## 5. Fetching another batch
+To save an image to your favorites, click **♡** on its thumbnail or in the full-screen view. The **♥ Favorites** button in the top bar opens the list, and **×** removes an image from it.
 
-1. Double-click **`run-wallhaven.cmd`**, leave the window open, press any key when done.
-2. To change the query or count: edit `query` and `count` in `config.json`.
-3. "第一页就 0 张" means you already have them all: set `sorting` to `"random"` and run again.
+The slideshow uses a separate library. Click **▤** on a thumbnail, or “Add to library” in the full-screen view, to add an image. Open **▤ Library** in the top bar to set the interval and start or stop playback. Windows plays the images in this library, not your favorites, and the slideshow keeps running after you close the gallery window.
+
+Click **✕** on a thumbnail, or “Delete” below the full-screen image, to remove an image. After you confirm, the file is deleted from disk and cannot be recovered.
+
+The button below the full-screen image sets the current image as your desktop wallpaper. Closing the gallery window exits the viewer started by `run-serve.exe`.
+
+## 5. Downloading more images
+
+1. Change `query` or `count` in `config.json`, save the file, and double-click
+   `run-wallhaven.cmd`. Leave its window open while it runs and press any key to close it when
+   it finishes.
+2. To see a different selection, change `sorting` to `"random"` and run the downloader again.
+3. If it says `第一页就 0 张`, you have probably already downloaded everything for that query.
+   Try different keywords, another sorting mode, or a larger count.
 
 ## 6. Troubleshooting
 
-| Symptom | What to do |
+| Problem | What to do |
 |---|---|
-| A .cmd window flashes and disappears | Non-ASCII path or antivirus block: move to a plain ASCII path, add an exclusion |
-| No NSFW images | Run `run-login.cmd` again |
-| HTTP 429 | Wait 10–30 minutes; downloaded images are never re-fetched |
-| Broken thumbnails / blank gallery | Keep the folder intact and run `run-serve.cmd` again |
-| Antivirus flags it | It launches Chrome and writes the wallpaper registry key; add an exclusion |
+| A .cmd window flashes and closes immediately | The path may contain non-ASCII characters or spaces, or security software blocked it. Move the whole folder to a plain path such as `D:\wallhaven` and add it to your antivirus exclusions. |
+| No NSFW images | Check that NSFW is enabled for your account and run `run-login.cmd` again, or check `apikey.txt` by hand. |
+| HTTP 429 | You are being rate-limited. Wait 10–30 minutes and increase `sleep` in `config.json`. Already-downloaded images are not fetched again. |
+| Broken thumbnails or an empty gallery | Keep the folder structure intact and double-click `run-serve.exe` again. It rebuilds the index and any missing thumbnails. |
+| Antivirus warning | The program launches Chrome and changes the desktop wallpaper through Windows. Add the whole folder to your antivirus exclusions. |
 
-## 7. Uninstall
+## 7. Uninstalling
 
-Delete the whole folder. Nothing is written to the registry.
+Delete the whole folder. The program does not create an uninstall entry or install a service.
 """
 
-MD_ZH = """# wallhaven 壁纸下载器 —— 使用说明
+MD_ZH = r"""# wallhaven-gallery 使用说明
 
-> v{VER} · Windows 10/11 64 位 · 解压 → 登录一次 → 看图
+> 版本 {VER} · Windows 10 / 11（64 位）
 
-## 一、三步开始
+把压缩包解压后，登录一次取得 API Key，运行下载脚本；下载完成后双击 `run-serve.exe` 打开本地图库。
 
-1. **解压**到纯英文路径（如 `D:\\wallhaven`），别放桌面 / `Program Files`。
-2. 双击 **`run-login.cmd`** 登录一次（第二节）。
-3. 双击 **`run-wallhaven.cmd`** 下载一批图（第一次要等几分钟），再双击 **`run-serve.cmd`** 看图。
+## 一、开始使用
 
-## 二、获取 Token —— 两种方式，选一种
+1. 把压缩包解压到一个简单的本地路径，例如 `D:\wallhaven`。路径中尽量不要有中文和空格，也不要放在桌面或 `Program Files` 下，程序需要写入自己所在的文件夹。
+2. 双击 `run-login.cmd`，在弹出的 Chrome 窗口中登录 wallhaven。只有下载 NSFW 内容时才必须登录；这一步同时会保存 API Key，供后面的步骤使用（见第二节）。
+3. 双击 `run-wallhaven.cmd` 下载一批图片。首次运行可能需要几分钟，期间不要关闭窗口；结束后按任意键关闭即可。
+4. 双击 `run-serve.exe` 打开图库。程序会打开一个没有浏览器工具栏的 Chrome 窗口，关闭这个窗口就会退出看图程序。
 
-wallhaven 的成人内容只给登录用户。只要一个 token，程序存在本机，之后下载、看图自动复用。
-下面引用的是控制台里实际会出现的原文。
+目录中的 `run-serve.cmd` 是为旧快捷方式保留的兼容入口，它只是转去调用 `run-serve.exe`。直接双击 `run-serve.exe` 不会出现 `.cmd` 文件启动时短暂闪现的控制台窗口。
 
-**方式 A：自己填 API Key（不打开浏览器自动化）**
+轻量版不包含 Python 运行时：请先安装 Python 3.10 或更高版本，双击一次 `setup.cmd`，然后按上面的步骤使用。
 
-1. 用浏览器登录 **wallhaven.cc**，打开 **Settings → Account**。
-2. 复制页面上的 **API Key**（32 位字母数字）。
-3. 解压目录里找到 **`wallhaven\\`** 文件夹（和 `wallpaper.py` 同级），新建纯文本文件
-   **`apikey.txt`**，把 key 粘进去（只写这一行，不要引号、不要多余文字）。
-4. 保存即可，下次双击 `run-wallhaven.cmd` 自动读取。
+## 二、取得 API Key
 
-**方式 B：双击 `run-login.cmd` 自动取（同时保存浏览器登录态）**
+wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key，程序会把它保存在 `wallhaven\apikey.txt`，所以只需要提供一次。可以用下面任意一种方法。
 
-1. 双击 **`run-login.cmd`**，会弹出 Chrome 和小黑窗口。
-2. 在 Chrome 里登录（没账号点 Register）；出现「验证你是人类」就点一下勾选框。
-3. 登录成功后什么都不用做：脚本自动取 token 存进 `wallhaven\\apikey.txt`，然后关浏览器。
-4. 黑窗口出现下面三行 = 成功：
+### 方法一：从网页复制 API Key
+
+1. 用浏览器打开 **wallhaven.cc** 并登录，进入 **Settings → Account**。
+2. 复制页面中的 **API Key**（32 位字母和数字）。
+3. 在解压目录中打开 `wallhaven\` 文件夹（和 `wallpaper.py` 在同一层），新建纯文本文件 `apikey.txt`，把 Key 粘贴进去。文件里只写这一行，不要加引号或其他文字。
+4. 保存文件。下次运行 `run-wallhaven.cmd` 时会自动读取。
+
+### 方法二：运行 run-login.cmd 自动获取
+
+1. 双击 `run-login.cmd`，会打开一个 Chrome 窗口和一个命令提示符窗口。
+2. 在 Chrome 中登录 wallhaven。如果出现人机验证，按页面提示完成。没有账号时先注册。
+3. 登录成功后不用操作浏览器。脚本会读取 API Key，保存到 `wallhaven\apikey.txt`，同时把浏览器登录状态保存到 `wallhaven\auth.json`，然后关闭 Chrome。
+4. 命令提示符窗口中出现以下三行，说明操作成功：
 
    ```
    API Key: xxxxxxxx...xxxx
-   已保存: ...\\apikey.txt
+   已保存: ...\apikey.txt
    在线校验通过：purity=sfw,sketchy,nsfw
    ```
 
-> token 在 `wallhaven\\apikey.txt`（API 通道）；登录态 `wallhaven\\auth.json` 只有方式 B 才有
-> （网页通道）。这两个文件等于你的账号，别外传。方式 A 对正常使用已经够用；要用
-> `"source": "wallhaven-web"` 网页通道，才需要方式 B 的 `auth.json`。
+`apikey.txt` 供 API 通道使用；`auth.json` 保存浏览器登录状态，只有使用方法二时才会生成，网页通道（`"source": "wallhaven-web"`）需要它。这两个文件都相当于账号凭据，请不要发给别人。
 
-| 遇到的情况 | 怎么办 |
+程序的状态信息是中文的，上面引用的是窗口中实际显示的文字。
+
+| 遇到的情况 | 处理方法 |
 |---|---|
-| 一直显示 `Cloudflare 校验中` | 在 Chrome 里点一下人机验证勾选框 |
-| 提示「现在没有登录」后停住 | 在 Chrome 里手动登录，脚本会自动继续；或登录完再跑一次 `run-login.cmd` |
-| 提示 `在线校验没过` / 401 | Settings → Account 点 Regenerate，再跑一次 `run-login.cmd`；或者把新 key 填进 `wallhaven\\apikey.txt`（方式 A） |
-| 以前能下、现在下不到 | 凭证过期，重跑 `run-login.cmd` |
+| 一直停在 `Cloudflare 校验中` | 在 Chrome 窗口中完成人机验证。 |
+| 提示 `现在没有登录。` 后停止 | 在 Chrome 中手动登录后脚本会继续。如果仍然停止，可以先登录好，再运行一次 `run-login.cmd`。 |
+| `在线校验没过` 或 HTTP 401 | 进入 Settings → Account，重新生成 API Key，再运行 `run-login.cmd`；也可以手动把新的 Key 写入 `wallhaven\apikey.txt`。 |
+| 以前能下载 NSFW，现在不行 | Key 或浏览器登录状态已过期，重新运行 `run-login.cmd`。 |
 
-## 三、配置 config.json（关键词 / 代理 / 账号）
+## 三、config.json 设置
 
-要改的都在 `config.json`（和 `run-*.cmd` 同一个文件夹）：**记事本打开 → 改引号里的内容 → 保存**，
-下次跑就生效。别删引号，也别落下逗号。
+下载相关的设置都在解压目录的 `config.json` 中。用记事本打开，修改引号内的值并保存，下次运行 `run-wallhaven.cmd` 时就会生效。请不要删除引号和逗号。
 
-想看每个字段什么意思：打开同文件夹的 `config.example.json`，里面每行都写了说明
-（`#` 开头是注释行，程序不读），两份对照着改。
+`config.example.json` 是带说明的参考文件，每个字段都有解释，以 `#` 开头的行是注释。`config.json` 本身必须是有效的 JSON，不能包含注释。如果想在自己的配置里保留注释，可以把文件改名为 `config.jsonc`，程序也能读取。
 
-> 为什么 config.json 里没有注释：标准 JSON 不允许注释，带 `#` 的文件用编辑器或在线校验
-> 会报错标红。真想留注释：把文件名改成 `config.jsonc`，程序照样读，编辑器也不标红。
+### 关键词 query
 
-**关键词 query**（空格 = 必须都满足，不是模糊搜索）：
+两个词之间用空格分隔，表示两个词都必须出现，不是模糊搜索。
 
-| 想要 | 写法 |
+| 需要的效果 | 写法 |
 |---|---|
-| 同时含两个词 | `"anime girl"` |
-| 任一即可 | `"anime OR scenery"` |
-| 排除某词 | `"anime -monochrome"` |
-| 某上传者 | `"@someone"` |
-| 和某张类似 | `"like:ogwo8l"` |
-| 只要 png / 限定比例 | `"type:png"` / `"ratio:16x9"` |
+| 同时包含两个词 | `"anime girl"` |
+| 包含任意一个词 | `"anime OR scenery"` |
+| 排除某个词 | `"anime -monochrome"` |
+| 只显示某位上传者的图片 | `"@someone"` |
+| 与某张壁纸相似 | `"like:ogwo8l"` |
+| 只要 PNG / 限定宽高比 | `"type:png"` / `"ratio:16x9"` |
 
-**代理（大陆基本必须）**：
+### 代理 proxy
 
-| 填什么 | 含义 |
+| 填写内容 | 含义 |
 |---|---|
-| `"proxy": "auto"` | 自动找系统代理，再试 7890 / 7897 / 10809 |
-| `"proxy": "http://127.0.0.1:7890"` | 自己指定（Clash 7890/7897，v2rayN 10809） |
-| `"proxy": ""` | 直连，只有本来能上外网才这么填 |
+| `"proxy": "auto"` | 自动检测 Windows 系统代理，然后依次尝试 7890、7897、10809 端口。 |
+| `"proxy": "http://127.0.0.1:7890"` | 明确使用这个代理。Clash 常用 7890 或 7897，v2rayN 常用 10809。 |
+| `"proxy": ""` | 不使用代理。只有能直接访问 wallhaven.cc 时才这样填写。 |
 
-不知道自己端口：看代理软件的「HTTP 端口 / 混合端口」。填了还超时 = 端口错或代理没开。
+代理软件通常把端口标为“HTTP 端口”或“混合端口”。如果填写后仍然超时，请检查端口是否正确，以及代理软件是否已经开启。
 
-**账号密码（可选）**：`run-login.cmd` 会读同一个 config.json 的 `username` / `password`；
-留空更安全（脚本会打开登录页让你自己登）。填了就是明文存本机，别把 config.json 外传。
+### 账号密码（可选）
 
-## 四、看图 / 收藏 / 轮放
+`run-login.cmd` 也会读取 `config.json` 中的 `username` 和 `password`。建议留空，让脚本打开登录页后手动输入。如果填写，它们会以明文保存在本机，请不要把 `config.json` 发给别人。
 
-- 看图：`run-serve.cmd` → 点缩略图整屏看，`←` `→` 翻页，`Esc` 退出
-- 收藏：图片右上角 **♡**；顶栏 **「♥ 收藏夹」** 整屏看，**×** 取消（会先确认）
-- 轮放库：图片右上角 **▤** 加图，顶栏 **「▤ 轮放库」** 里有「每 __ 秒」和「▶ 开始轮放 / ■ 停止轮放」；
-  轮放的是这个列表（不是收藏夹），关掉程序也继续
-- 删图：缩略图右上角 **✕** 或大图底部「删除」（不可恢复）
-- 设壁纸：大图底部「设为壁纸」
-- 关窗口就是关程序
+## 四、看图、收藏与轮放
 
-## 五、再抓一批新图
+双击 `run-serve.exe` 打开图库。点击缩略图可以全屏查看；全屏时按 `←`、`→` 翻页，按 `Esc` 关闭全屏。
 
-1. 双击 **`run-wallhaven.cmd`**，窗口别关；跑完按任意键关掉。
-2. 换关键词 / 张数：记事本打开 `config.json`，改 `query` 和 `count`。
-3. 提示「第一页就 0 张」= 已经下过：把 `sorting` 改成 `"random"` 再跑。
+在缩略图或全屏界面中点击 **♡** 可以收藏图片。顶栏的 **♥ 收藏夹** 会显示收藏列表，**×** 用来取消收藏。
+
+轮放使用单独的轮放库。点击缩略图上的 **▤**，或全屏界面中的“加入轮放库”，把图片加入轮放库。打开顶栏的 **▤ 轮放库** 可以设置间隔时间，并用“开始轮放 / 停止轮放”控制。Windows 幻灯片轮放的是轮放库里的图片，不是收藏夹；关闭图库窗口后轮放仍会继续。
+
+点击缩略图上的 **✕**，或全屏界面下方的“删除”，可以把图片从硬盘删除。确认后无法恢复。
+
+全屏界面下方的按钮可以把当前图片设为桌面壁纸。关闭图库窗口会结束 `run-serve.exe` 启动的看图程序。
+
+## 五、再下载一批图片
+
+1. 在 `config.json` 中修改 `query` 或 `count`，保存后双击 `run-wallhaven.cmd`。运行期间不要关闭窗口，结束后按任意键关闭。
+2. 想换一批图片，可以把 `sorting` 改成 `"random"` 再运行一次。
+3. 如果提示 `第一页就 0 张`，通常说明这个搜索条件下的图片都已经下载过了。可以换关键词、换排序方式，或把 `count` 调大后再试。
 
 ## 六、常见问题
 
-| 现象 | 处理 |
+| 现象 | 处理方法 |
 |---|---|
-| .cmd 一闪就没 | 路径含中文/被杀软拦：挪到纯英文路径 + 加白名单 |
-| 下不到成人内容 | 重跑 `run-login.cmd` |
-| 提示 429 | 等 10～30 分钟；已下的不会重复下 |
-| 图库破图 / 空白 | 文件夹别拆开，重新双击 `run-serve.cmd` |
-| 杀软报毒 | 会调 Chrome、写注册表，加白名单 |
+| 双击 .cmd 后窗口一闪就消失 | 路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到纯英文、无空格的路径（如 `D:\wallhaven`），并把该目录加入安全软件的白名单。 |
+| 下载不到 NSFW 图片 | 确认账号已开启 NSFW，并重新运行 `run-login.cmd`；也可以手动检查 `apikey.txt`。 |
+| 提示 HTTP 429 | 请求过于频繁，请等待 10–30 分钟，并把 `config.json` 中的 `sleep` 调大。已经下载过的文件不会重复下载。 |
+| 缩略图无法显示或图库空白 | 保持文件夹结构完整，重新双击 `run-serve.exe`。程序会重建索引并补齐缺失的缩略图。 |
+| 杀毒软件提示风险 | 程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。 |
 
 ## 七、卸载
 
-删掉整个文件夹即可，不写注册表残留。
+直接删除整个文件夹。程序不会写入卸载项，也不会安装服务。
 """
 
 

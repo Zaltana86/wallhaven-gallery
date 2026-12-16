@@ -86,6 +86,7 @@ def _default_runtime() -> Path:
 RUNTIME = Path(os.environ.get("WDLD_RUNTIME") or _default_runtime())
 
 # 精简运行时：删掉跟「跑脚本 + 下载 + 画缩略图」无关的部分
+# 注意：不要删 pythonw.exe —— 打包后的 run-serve.exe（以及兼容的 run-serve.cmd）用它无窗口启动图库。
 # （开发头文件、Tcl/Tk、测试套件、pip/setuptools，还有一堆 pyc）
 RUNTIME_TRIM_DIRS = [
     "include", "libs", "tcl", "Scripts", "share",
@@ -96,7 +97,7 @@ RUNTIME_TRIM_DIRS = [
 ]
 RUNTIME_TRIM_FILES = [
     r"DLLs\_tkinter.pyd", r"DLLs\tcl86t.dll", r"DLLs\tk86t.dll",
-    r"pythonw.exe", r"Lib\turtle.py", r"Lib\EXTERNALLY-MANAGED",
+    r"Lib\turtle.py", r"Lib\EXTERNALLY-MANAGED",
 ]
 RUNTIME_TRIM_GLOBS = [
     r"Lib\site-packages\pip-*.dist-info", r"Lib\site-packages\setuptools-*.dist-info",
@@ -171,7 +172,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo [ok] 装好了，双击 run-wallhaven.cmd 开始。
+echo [ok] 装好了：双击 run-wallhaven.cmd 下载，双击 run-serve.exe 看图（无黑窗口）。
 pause
 """
 
@@ -203,6 +204,60 @@ if not exist "{py}" (
 echo.
 pause
 """
+
+# 看图启动器：run-serve.exe（.NET WinExe，无控制台）内部调用 pythonw.exe 跑 wall_serve.py。
+# 源码在 tools/run_serve_launcher.cs，打包时用 Windows 自带的 .NET Framework csc.exe 现编译；
+# 两个包都直接带一个可双击的 exe，不依赖 VBScript / Windows Script Host。
+LAUNCHER_SRC = Path(__file__).resolve().with_name("run_serve_launcher.cs")
+LAUNCHER_ICON = Path(__file__).resolve().with_name("run_serve.ico")
+
+# 保留旧文件名 run-serve.cmd 做兼容入口：只负责转调 run-serve.exe。
+# 双击 cmd 时 cmd 自己的控制台仍会闪一下；真正零黑窗口的入口是 run-serve.exe。
+RUN_SERVE_CMD_COMPAT = """\
+@echo off
+if not exist "%~dp0run-serve.exe" (
+  echo run-serve.exe not found. Please extract the whole package again.
+  pause
+  exit /b 1
+)
+start "" "%~dp0run-serve.exe" %*
+"""
+
+
+def find_csc() -> str:
+    """找 .NET Framework 4.x 的 csc.exe（Windows 10/11 和 GitHub windows runner 自带）。"""
+    windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows"
+    candidates = [
+        Path(windir) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe",
+        Path(windir) / "Microsoft.NET" / "Framework" / "v4.0.30319" / "csc.exe",
+    ]
+    for p in candidates:
+        if p.is_file():
+            return str(p)
+    finder = shutil.which("csc")
+    if finder:
+        return finder
+    raise SystemExit("找不到 csc.exe（.NET Framework 4.x），无法编译 run-serve.exe 启动器")
+
+
+def build_launcher(out: Path) -> Path:
+    """编译 tools/run_serve_launcher.cs -> 包根 run-serve.exe（WinExe，无控制台）。"""
+    if not LAUNCHER_SRC.is_file():
+        raise SystemExit("缺少启动器源码：%s" % LAUNCHER_SRC)
+    if not LAUNCHER_ICON.is_file():
+        raise SystemExit("缺少启动器图标：%s" % LAUNCHER_ICON)
+    dest = out / "run-serve.exe"
+    cmd = [
+        find_csc(), "/nologo", "/target:winexe", "/optimize+",
+        "/r:System.Windows.Forms.dll",
+        "/win32icon:" + str(LAUNCHER_ICON),
+        "/out:" + str(dest), str(LAUNCHER_SRC),
+    ]
+    print("编译启动器:", " ".join(cmd))
+    subprocess.run(cmd, check=True)
+    if not dest.is_file():
+        raise SystemExit("启动器编译失败：%s 不存在" % dest)
+    return dest
 
 
 def cmd_lint(text: str) -> list:
@@ -400,7 +455,7 @@ def build(portable: bool = False) -> Path:
     #      config.json          生效文件 —— 纯合法 JSON、零注释，用户拿记事本直接改；
     #                           任何编辑器/校验器（VS Code、在线 JSON 校验）都不会标红。
     #      config.example.json  参考文件 —— 带 # 注释的完整模板，想看懂每个字段就开这份。
-    #    两份都放包根（和 run-*.cmd 同层）。用户升级时只覆盖 wallhaven/ 和 cmd，
+    #    两份都放包根（和 run-*.cmd / run-serve.exe 同层）。用户升级时只覆盖 wallhaven/ 和启动脚本，
     #    自己的 config.json 原样留着，配置不会丢。
     example = ROOT / "config.example.json"
     example_text = example.read_text(encoding="utf-8-sig")
@@ -415,23 +470,26 @@ def build(portable: bool = False) -> Path:
     write(out / "LICENSE.txt", LICENSE_TXT)
 
     # 4) 运行时 + 一键脚本
+    # 看图：主入口是 run-serve.exe（WinExe，内部用 pythonw.exe 启动 wall_serve.py，全程无控制台）。
+    # run-serve.cmd 保留旧文件名，仅作兼容入口转调 run-serve.exe（双击它时 cmd 会闪一下）。
+    build_launcher(out)
+    write_cmd(out / "run-serve.cmd", RUN_SERVE_CMD_COMPAT)
     if portable:
         bundle_runtime(out)
+        if not (out / "python" / "pythonw.exe").is_file():
+            raise SystemExit("内置运行时缺少 pythonw.exe，无法支持 run-serve.exe 的无窗口启动")
         py_expr = r"python\python.exe"
-        # 只给三个：登录拿 token → 看图 → 下载。
-        # 重建索引 run-index.cmd 已经去掉：下载脚本结尾会自动重建，用户不用点。
+        # 只给两个 .cmd：登录拿 token、下载。看图走 run-serve.exe（run-serve.cmd 为兼容入口）。
         for name, script in [
             ("run-login.cmd", r"wallhaven\wallhaven_login.py"),
-            ("run-serve.cmd", r"wallhaven\wall_serve.py --hide-console"),
             ("run-wallhaven.cmd", r"wallhaven\wallpaper.py"),
         ]:
             write_cmd(out / name, RUN_PORTABLE.format(py=py_expr, script=script))
     else:
         write_cmd(out / "setup.cmd", SETUP)
-        # 同上：只留三个
+        # 同上：两个 .cmd + run-serve.exe（兼容入口 run-serve.cmd）
         for name, script in [
             ("run-login.cmd", r"wallhaven\wallhaven_login.py"),
-            ("run-serve.cmd", r"wallhaven\wall_serve.py --hide-console"),
             ("run-wallhaven.cmd", r"wallhaven\wallpaper.py"),
         ]:
             write_cmd(out / name, RUN_TMPL.format(script=script))
