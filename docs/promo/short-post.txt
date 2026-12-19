@@ -1,0 +1,7 @@
+自荐一个 Windows 壁纸工具 wallhaven-gallery 0.7.0（MIT 开源）：
+- 按分级/比例/分辨率自动归档，目录在资源管理器里直接能看
+- 自带本地图库：瀑布流、多级筛选、全屏灯箱、收藏夹、Windows 原生轮放、删图进回收站
+- 可以添加任意本地壁纸文件夹；大文件夹多线程生成缩略图，状态栏看进度
+- 免安装包 16MB 解压即用，不需要 Python；无遥测，只监听 127.0.0.1
+仓库：https://github.com/Zaltana86/wallhaven-gallery
+下载：https://github.com/Zaltana86/wallhaven-gallery/releases/latest

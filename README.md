@@ -412,6 +412,9 @@ If this saved you some time, a star is a one-click thank-you. There is no backen
 depends on me, so stars and issues are the only signal that the project still gets maintained.
 Bug reports and awkward-configuration notes are more useful than a star alone.
 
+Questions, ideas, or want to show your setup? Use
+[GitHub Discussions](https://github.com/Zaltana86/wallhaven-gallery/discussions).
+
 Stand-alone pieces worth lifting (MIT — free to use, keep the attribution):
 
 | File | What you can lift |

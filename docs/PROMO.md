@@ -188,17 +188,18 @@ python tools\record_gif.py --crop 200,120,1520,1070   # 只录一块区域，体
 
 ---
 
-## 3. 发帖文案
+## 3. 发帖文案（0.7.0，可直接复制）
+
+所有文案里的版本、大小与功能都按当前 0.7.0 写过；发新版本时记得同步更新版本号和「这版更新」。
 
 ### 3.1 r/DataHoarder（英文，最可能火的）
 
-这个 sub 的人在乎的是**整理**，不是下载。所以正文从"文件夹失控"讲起。
+这个 sub 的人在乎的是**整理**，不是下载。从“文件夹失控”讲起，不要一上来贴功能表。
 
 **标题**
 
 ```
-I got tired of 4000 wallpapers in one flat folder, so the downloader now sorts them
-by purity → aspect ratio → resolution, and ships a local gallery to browse them
+I got tired of thousands of wallpapers in one flat folder, so the downloader now sorts them by purity, real aspect ratio and resolution — and ships a local gallery to browse them
 ```
 
 **正文**
@@ -210,176 +211,229 @@ one folder, thousands of files, impossible to find anything or pick a wallpaper.
 So I rebuilt the downloader around folder structure instead of around a database:
 
     anime_girl/全年龄/ratio_16_9/4K/wh_xxxx_3840x2160.jpg
-    anime_girl/擦边/ratio_0_70/1440p/wh_yyyy_2569x1500.jpg
+    anime_girl/全年龄/ratio_0_70/1440p/wh_yyyy_2569x1500.jpg
 
 Three levels, all real directories:
 - **purity** — SFW / sketchy / NSFW, straight from the API
-- **aspect ratio** — the wallhaven presets (16x9, 21x9, 9x16 …) plus buckets for the
-  ratios wallhaven doesn't recognise. A lot of doujin canvases are 0.70 (A4) or 1.40,
-  so those get their own `ratio_0_70` / `ratio_1_40` folder, rounded to 0.05. You can
-  browse them in Explorer without opening the app at all.
+- **aspect ratio** — wallhaven presets (16x9, 21x9, 9x16 …) plus buckets for ratios
+  wallhaven doesn't recognise, rounded to 0.05 (`ratio_0_70` for A4-ish canvases,
+  `ratio_1_40`, etc.) instead of dumping everything into `ratio_other`
 - **resolution** — sub_1080p / 1080p / 1440p / 4K / 4K_plus
 
-Then there's a small local gallery (binds 127.0.0.1 only) that reads those folders and
-gives you a facet menu (category → purity → ratio → resolution), full-screen lightbox,
-favorites, and hands your favorites to the Windows built-in slideshow as a wallpaper
-rotation.
+Then there's a local gallery that reads those folders (and any other image folders you add):
 
-Windows x64, and the portable zip bundles a trimmed CPython — 16 MB, unzip, double-click,
-no Python install. The slim zip is 0.7 MB if you already have Python.
+- **Local libraries**: point it at an existing wallpaper folder — even 1,800 files / 59 GB — and
+  it generates its own thumbnails and index. Favorites and the Windows slideshow library are
+  shared across all libraries. Files stay exactly where they are.
+- **Built for big folders**: thumbnails are generated in parallel (up to 12 threads, with a
+  memory cap so a few 16K PNGs don't eat all RAM) and the status bar shows live progress.
+  After the first scan, cached rescans take seconds.
+- Facet filters (category → purity → ratio → resolution), full-screen lightbox, hover zoom,
+  filename in the lightbox dock, and **Delete sends the image to the Windows Recycle Bin** so
+  it can be restored if you misclick.
+- **Slideshow library** is separate from favorites and feeds Windows' native desktop slideshow.
+  It keeps rotating after you close the app.
+
+Everything is local: the viewer binds `127.0.0.1`, uses a per-launch API token, and has no
+telemetry. Windows x64 portable zip bundles a trimmed CPython (~16 MB); unzip, double-click, no
+Python install. Slim zip is ~0.8 MB for people who already have Python 3.10+.
+
+New in 0.7.0: local libraries, folder picker, parallel thumbnail scans with progress, recycle-bin
+delete, smoother masonry (zero long tasks on a 1,951-image test page), and MIT license.
 
 Repo: https://github.com/Zaltana86/wallhaven-gallery
 Releases: https://github.com/Zaltana86/wallhaven-gallery/releases/latest
 
-Happy to answer questions about the bucketing logic — the 0.05 rounding and the
-16x10→16x9 merge were the two decisions I went back and forth on the most.
+Happy to answer questions about the bucketing logic or the thumbnail memory cap — those were the
+two decisions I went back and forth on the most.
 ```
 
-> 最后那句"愿意聊分桶逻辑"是故意的：DataHoarder 的人喜欢讨论具体取舍，一句这样的
-> 提问能把评论区带起来。
+> 最后一句故意留了讨论入口：DataHoarder 的人喜欢聊具体取舍，能带起评论区。不要只贴链接。
 
 ### 3.2 Show HN（英文）
 
 **标题**
 
 ```
-Show HN: Wallhaven downloader with a local gallery (Windows, no Python needed)
+Show HN: Wallhaven downloader with local libraries and a fast local gallery (Windows, MIT)
 ```
 
-**正文**（HN 讨厌营销腔，讲实现和坑）
+**正文**（HN 讨厌营销腔，讲实现、取舍和踩过的坑）
 
 ```markdown
 This started as a scraper and turned into "why is my wallpaper folder unusable".
 
-The downloader part is unremarkable: wallhaven has a clean JSON API, you paginate until
-you have enough, you skip what you already have. The part I actually spent time on:
+The download side is not very exciting: wallhaven has a clean JSON API, you paginate, skip what
+you already have, and save into a real folder tree: query / purity / ratio_x / resolution.
+Ratios wallhaven doesn't recognise get rounded to 0.05 buckets (`ratio_0_70` etc.) so
+`ratio_other` doesn't swallow half the library. No SQLite, no sidecar JSON; Explorer and any
+image viewer can browse the result.
 
-1. **Folder layout as the index.** `query/purity/ratio_x/resolution/file.jpg`. No sqlite,
-   no sidecar JSON. Ratio buckets use wallhaven's presets where they exist and round the
-   rest to 0.05 (`ratio_0_70` for A4-ish canvases), because otherwise `ratio_other` swallows
-   half the library.
+The part I actually spent time on is the gallery:
 
-2. **The gallery is a static HTML page.** `build_index.py` walks the tree and inlines the
-   whole menu structure as JSON into the page (`window.__TREE__`); filtering is `display:none`
-   on `<figure>` elements, no server round-trips. A local server only handles the three
-   things a static page can't: set wallpaper, reveal in Explorer, delete + rebuild index.
+- It is still a static HTML page generated from the folder tree. The menu structure is inlined as
+  JSON; the grid is a JavaScript masonry layout where each card is absolutely positioned in the
+  shortest column. Cards are revealed in small batches after the first paint, and the
+  favorite/library/delete controls are created only near the viewport or under the pointer.
+  On a 1,951-card test page this removed the startup stutter completely (from three long tasks
+  totaling ~300 ms to zero; Firefox/Chrome's CSS multi-column balancing was the old bottleneck).
+- A tiny localhost-only Python server handles what a static page cannot: setting the Windows
+  wallpaper, opening Explorer, moving a file to the Recycle Bin, and managing state/libraries.
+  It uses a per-launch token and never talks to a remote server.
+- I added local libraries: any existing folder of images can be registered without moving it.
+  Thumbnails go into each folder's `_thumbs`. A worker pool generates them in parallel (up to 12
+  threads) under a memory budget based on available RAM, because a folder of 16K lossless PNGs
+  can otherwise take half an hour single-threaded or exhaust RAM if you just spawn N workers.
+  Status polling shows "Generating thumbnails… x / y" while it runs; cache writes are atomic.
+- Packaging: instead of PyInstaller I bundle python-build-standalone and trim it to ~40 MB.
+  The portable zip is ~16 MB; no Python needed. The launcher runs through pythonw.exe so there
+  is no console window.
 
-3. **Shipping it to people who don't have Python.** Instead of PyInstaller I bundle
-   python-build-standalone and pre-install the four deps into it — no `pyvenv.cfg`, so the
-   directory can be renamed or moved anywhere. 59 MB trimmed to 42, zips to 16. The `.cmd`
-   launchers are plain text, so a user can read exactly what runs.
+Two Windows-specific things that cost the most time:
 
-Two bugs worth mentioning because they cost me the most time:
+1. Pillow's `Image.draft` helps JPEGs, but huge PNGs still decode at full resolution. Threads
+   alone weren't enough with 32 GB RAM and 4 GB free, so the memory gate ended up being more
+   important than simply adding workers.
+2. The folder picker uses the native `IFileOpenDialog` through ctypes/COM (`FOS_PICKFOLDERS`),
+   not tkinter — the bundled runtime deliberately removes Tcl/Tk, and adding it back just for a
+   dialog felt wrong.
 
-- Putting a bare `)` inside a `if not exist (...)` block in a `.cmd` file. cmd ends the block
-  at the first `)`, so all three launchers died with `. was unexpected at this time.` There's
-  now a lint step in the build script that refuses to package a `.cmd` with unescaped
-  parentheses inside a block.
-- `os.path.relpath` raises `ValueError` across Windows drive letters, which killed the index
-  builder whenever someone pointed `-o` at another drive.
-
-Console output is in Chinese (the primary audience); the manual ships in both languages and
-the gallery UI switches at runtime.
+MIT licensed, Windows x64. The README has a 1152×648 demo GIF and both English and Chinese
+manuals. Feedback on the downloader/gallery split or the folder layout is welcome.
 
 https://github.com/Zaltana86/wallhaven-gallery
 ```
 
-### 3.3 V2EX `分享创造`（中文）
+### 3.3 V2EX `分享创造`（中文，约 400 字）
 
 **标题**
 
 ```
-[分享创造] wallhaven 壁纸工具：批量下载 + 按比例分辨率自动归档 + 本地图库（免安装 16MB）
+[分享创造] wallhaven 壁纸工具 0.7.0：批量下载 + 自动归档 + 本地图库（Windows 免安装，MIT 开源）
 ```
 
-**正文**（控制在 300 字内，V2EX 的人没耐心）
+**正文**
 
 ```markdown
-之前一直用各种脚本爬 wallhaven，最后都变成一个塞满几千张图的文件夹，找图全靠翻。
+之前用各种脚本爬 wallhaven，最后都变成一个塞满几千张图的文件夹，找图全靠翻。
 
-所以这次做的时候先定死了目录结构：
+所以这次先把目录结构定死：
 
     anime_girl/全年龄/ratio_16_9/4K/wh_xxxx_3840x2160.jpg
 
-分级 → 比例 → 分辨率，三层都是真目录，资源管理器 / Everything / 任何看图软件直接能用。
-wallhaven 不认的比例（比如 A4 那种 0.70、7:5 的 1.40）会按 0.05 粒度单独开一个
-`ratio_0_70` 目录，而不是全塞进 ratio_other。
+分级 → 真实比例 → 分辨率，三层都是真目录，资源管理器 / Everything / 任何看图软件直接能用；A4 那种
+0.70、1.40 的比例也会单独开 ratio_0_70 目录，而不是全塞进 ratio_other。
 
-下完自带一个本地图库（只监听 127.0.0.1）：按分类/分级/比例/分辨率筛选、全屏灯箱、
-收藏夹、一键交给 Windows 幻灯片轮放、页面上直接删图。
+下载完自带本地图库（只监听 127.0.0.1，无遥测）：
+- 瀑布流 + 悬停放大 + 分类/分级/比例/分辨率多选筛选 + 全屏灯箱（底部显示文件名）
+- 收藏夹与轮放库分开，轮放库交给 Windows 自带桌面幻灯片，关掉窗口仍继续换
+- 删除改为移入 Windows 回收站，可还原
+- **0.7.0 新增本地图库**：可以添加任意已有图片文件夹，路径输入框旁的文件夹图标可以弹系统选择框；
+  原图不搬家。大文件夹首次扫描用多线程并行生成缩略图（内存限流），状态栏有进度，缓存后会直接复用
+- 收藏夹/轮放库/轮放间隔在默认库和所有本地库之间共用
 
-Windows x64，免安装包 16MB（里面带精简 Python），解压双击就行；有 Python 环境的话
-用 0.7MB 的轻量版。
+Windows x64：免安装包约 16MB（内置精简 Python），解压双击 run-serve.exe；已有 Python 可用约 0.8MB 的轻量版。
+MIT 开源，源码和下载都在这里：
+https://github.com/Zaltana86/wallhaven-gallery
+https://github.com/Zaltana86/wallhaven-gallery/releases/latest
 
-- 仓库：https://github.com/Zaltana86/wallhaven-gallery
-- 下载：https://github.com/Zaltana86/wallhaven-gallery/releases/latest
-
-成人内容需要在脚本里登录一次拿 token，说明书里写了步骤。
+欢迎提 issue 或说说你希望增加什么整理/筛选方式。
 ```
 
-> ⚠️ 上面第二个链接有个笔误（`wallhaven` 少个 e），发之前记得核对成
-> `wallhaven-gallery`。
+> 检查两个链接的拼写：仓库是 `wallhaven-gallery`，不要写成 `wallhaven` 少一个 e。
 
-### 3.4 小众软件（appinn）投稿
+### 3.4 小众软件（appinn）发现频道
 
-邮件标题：
+按官网「联系我们」当前说明，自己开发的软件走**发现频道自助提交**：
+<https://meta.appinn.net/c/faxian/10>（`contact@appinn.com` 是网站问题/建议邮箱，不是主要投稿入口）。
+
+**标题**
 
 ```
-投稿：wallhaven 壁纸批量下载 + 本地图库（Windows 免安装 16MB）
+[开源自荐] wallhaven 壁纸批量下载 + 自动归档 + 本地图库（Windows 免安装，MIT 开源）
 ```
 
-正文用 3.3 那份，加两段：
+正文直接用 3.3，再补两段：
 
-- 说明它是**开源**的（MIT 级别许可，随便用）
-- 附 3 张截图：目录树、图库筛选菜单、灯箱
+- 明确说明项目是 **MIT 开源**，源码在 GitHub，可自由使用/修改（保留版权声明），第三方组件许可见仓库 `THIRD_PARTY_NOTICES.md`。
+- 写清平台（Windows x64）、收费方式（完全免费开源）、数据是否上传（无遥测，只监听 127.0.0.1），以及当前限制（Windows only、当前不支持 macOS/Linux）。
+- 附 3 张截图（或 GIF）：① 资源管理器里的自动归档目录树；② 本地图库面板 + 扫描进度/瀑布流界面；③ 灯箱底部显示文件名和收藏/轮放按钮。
+- 演示素材在仓库 `docs/demo.gif`（1152×648，全年龄示例图，不含个人路径）。
 
-小众软件喜欢"解决具体痛点 + 有截图"的东西，这篇的结构正合适。
+小众软件喜欢“解决具体痛点 + 有截图”的东西，这篇的结构正合适；发帖前先看发现频道的提交规则，别重复刷帖。
 
 ### 3.5 B站（视频）
 
 **标题**
 
 ```
-3 分钟自动攒 300 张 4K 壁纸：wallhaven 批量下载 + 本地图库
+3 分钟搭一个 4K 壁纸库：wallhaven 批量下载 + 自动归档 + 本地图库（Windows 免费开源）
 ```
 
-内容就是 GIF 的加长版，加旁白讲"为什么按比例分目录"。简介里放仓库地址。
+视频内容直接用 `docs/demo.gif` 的流程扩展成 2–3 分钟：
+
+- 0:00–0:15 痛点：几千张壁纸在一个文件夹，找图靠翻
+- 0:15–0:45 自动归档目录树 + 配置文件改 query/proxy 后批量下载
+- 0:45–1:15 本地图库：添加文件夹、系统文件夹选择、并行生成缩略图进度
+- 1:15–1:55 瀑布流/悬停/筛选/灯箱文件名；删除进回收站
+- 1:55–2:25 收藏夹 + Windows 原生轮放；本地库与默认库共用列表
+- 2:25–2:45 免安装 16MB、MIT 开源、GitHub 地址
+
+简介放仓库和 Release 链接，示例画面只用全年龄图片，不展示本机路径、账号或 API Key。
+
+### 3.6 通用短文案（QQ/微信群、动态、豆瓣/知乎想法）
+
+```
+自荐一个 Windows 壁纸工具 wallhaven-gallery 0.7.0（MIT 开源）：
+- 按分级/比例/分辨率自动归档，目录在资源管理器里直接能看
+- 自带本地图库：瀑布流、多级筛选、全屏灯箱、收藏夹、Windows 原生轮放、删图进回收站
+- 可以添加任意本地壁纸文件夹；大文件夹多线程生成缩略图，状态栏看进度
+- 免安装包 16MB 解压即用，不需要 Python；无遥测，只监听 127.0.0.1
+仓库：https://github.com/Zaltana86/wallhaven-gallery
+下载：https://github.com/Zaltana86/wallhaven-gallery/releases/latest
+```
 
 ---
 
 ## 4. 发布顺序（重要）
 
 ```
-① 改 topics / description / homepage / release notes     ← 30 分钟，先做
-② 录 GIF，覆盖 docs/demo.gif                             ← 1 小时
-③ 发 V2EX + 小众软件投稿                                 ← 中文，反馈快，压力小
-④ 一周后，有几十个 star 打底，再发 Reddit / Show HN
+① 改 topics / description / homepage / release notes   ✅ 已完成（12 个 topics + 中英描述 + Homepage）
+② 更新 README 演示 GIF（1152×648）+ SOCIAL PREVIEW        ✅ 已完成（GIF 已提交，Social preview 已由维护者上传）
+③ 许可证整理为 MIT                                         ✅ 已完成（LICENSE.txt + THIRD_PARTY_NOTICES.md + 打包脚本同步）
+④ 发 V2EX「分享创造」+ 小众软件发现频道自助提交            ← 现在做：中文，反馈快，压力小
+⑤ 隔一两天再发 Reddit r/DataHoarder（英文）                ← 发之前确认有演示 GIF 和可下载 Release
+⑥ 下一步发 Show HN（英文）                                 ← 美东工作日早上，正文用 3.2，少讲功能多讲实现
+⑦ 有反馈后更新 README 常见问题/Release，再考虑 B站视频      ← 录屏保持 SFW，不放个人路径
 ```
 
-**为什么不先发 Reddit**：0 star、README 没图的仓库发出去，第一条评论通常是
-"show me the code"，然后帖子沉了。等门面做扎实，同样的内容效果差好几倍。
+**为什么按这个顺序**：先在中文社区拿真实反馈和几十个 star 打底，再发 Reddit / HN；0 star、README 没图的仓库发到 HN 很容易第一条评论就沉。一个账号一天内不要同时发三四个社区，会被判定为 spam。
 
 ### 每个社区的红线
 
 | 社区 | 注意 |
 |---|---|
 | r/wallpapers、r/wallhaven | 多数要求 **9:1**（9 条正常互动 : 1 条自荐），新号直推会被删 |
-| r/DataHoarder | 可以推，但正文必须讲**整理思路**，不能只贴链接 |
+| r/DataHoarder | 可以推，但正文必须讲**整理思路**，不能只贴链接；先用 3.1 |
 | Show HN | 标题别带 "revolutionary" 之类；正文多讲实现和坑，少讲功能 |
-| V2EX | 标题必须带 `[分享创造]`；正文超 300 字没人看 |
-| 小众软件 | 走邮件投稿，附截图，别在评论区硬推 |
+| V2EX | 标题必须带 `[分享创造]`；正文超 400 字没人看 |
+| 小众软件 | 官网当前要求去发现频道 `meta.appinn.net/c/faxian/10` 自助提交；标题带「开源自荐」，附截图，别群发邮件 |
+| B站 | 封面和演示只用全年龄图片，不放本机路径/账号；简介放 GitHub 链接 |
 
 ### 别做的事
 
-- 别去 r/wallpapers 硬推工具帖（那个 sub 主要发图，工具帖会被删）
-- 别在 Release 里写长篇营销（Release 是给已经决定用的人看的）
-- 别同时发三个社区（同一个账号一天内多处自荐会被判定为 spam）
+- 别去 r/wallpapers / r/wallhaven 硬推工具帖（那里主要发图，工具帖会被删）。
+- 别买 star、互 star 或刷下载量：转化不会跟着涨，还可能被平台判定滥用。
+- 别在 Release 正文写长篇营销（Release 给已经决定用的人看）。
+- 别宣传成人内容：工具默认配置和演示保持全年龄；NSFW 需要用户自己的 wallhaven 账号，不随包分发任何图片或凭据。
+- 别把带壁纸图片、API Key、auth.json、app_state.json 的测试目录打进发布包；打包前检查 zip 清单。
 
 ---
 
 ## 5. 发出去之后
 
-- 有人提 issue 就**当天回**，前 10 个 issue 的回复速度决定别人敢不敢提第 11 个
-- 每次发版都更新 release notes（搜索引擎和 RSS 会抓）
-- 收到第一条"能不能支持 macOS / Linux"时，别急着答应 —— 只有 Windows 的实现
-  （`winreg` 换壁纸、`SendMessage` 关窗口）移植成本比看起来高
+- **当天回帖**：V2EX/Reddit/HN 的每条评论尽量当天回，前 10 个 issue 的回复速度决定别人敢不敢提第 11 个。
+- **看 GitHub Insights → Traffic**：记录每个渠道带来的 Views / Clones / Referrers / 下载量；两周后只保留有转化的渠道继续发。
+- **每次发版更新 release notes 和 GIF**（搜索引擎和 RSS 会抓）。
+- **收到功能请求先记 issue**：尤其“支持 macOS/Linux”——当前实现依赖 Windows 注册表/资源管理器/回收站，移植成本高，先确认需求规模再承诺。
+- **收费服务思路**：开源仓库是免费的信任入口；如果以后在闲鱼接单，卖“远程安装/整理现有壁纸库/定制规则”的服务，而不是卖这份可自由下载的源码或安装包。

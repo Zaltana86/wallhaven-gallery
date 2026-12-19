@@ -355,6 +355,9 @@ dist/                           打出来的分发包（不入库）
 有用就 star，一句话的事。这仓库没有服务端、不依赖我的任何东西；star 和 issue 是我判断它是否还值得
 继续维护的唯一信号。哪里用着别扭、哪个参数不顺手、说明书写得不清楚，开 issue 比 star 更有用。
 
+有问题、想法或者想晒自己的壁纸库，可以到
+[GitHub Discussions](https://github.com/Zaltana86/wallhaven-gallery/discussions) 交流。
+
 有些部分可以单独拿走复用（MIT 许可，保留署名即可）：
 
 | 文件 | 能抄什么 |
