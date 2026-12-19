@@ -119,23 +119,6 @@ requests>=2.34.2
 websocket-client>=1.9.2
 """
 
-LICENSE_TXT = """\
-Personal Use License
-
-1. You may freely copy, modify and redistribute this program and its source code.
-2. This program is provided "as is", without warranty of any kind, express or implied.
-3. You are responsible for how you use it, including but not limited to your account,
-   your bandwidth, and the target site's terms of service.
-4. Keep this file and the attribution when redistributing.
-
-You may replace this with any license you prefer (MIT / Apache-2.0 …).
-Note that gallery-dl is GPL-2.0: when distributing binaries, ship its license as well.
-
-------------------------------------------------------------------------------
-中文摘要：可自由复制、修改、分发；按「现状」提供，不附带担保；使用行为自行负责；
-分发时保留本文件与作者署名。gallery-dl 为 GPL-2.0，二进制分发需一并附带其许可。
-"""
-
 SETUP = """\
 @echo off
 chcp 65001 >nul
@@ -469,7 +452,9 @@ def build(portable: bool = False) -> Path:
     # 3) 依赖与说明书（说明书由 build_all() 统一生成一次，两个包共用）
     write(out / "requirements.txt", REQUIREMENTS)
     bundle_manuals(out)
-    write(out / "LICENSE.txt", LICENSE_TXT)
+    # 许可证与第三方声明直接取仓库根的单一来源，避免打包脚本里再维护一份过期副本
+    write(out / "LICENSE.txt", (ROOT / "LICENSE.txt").read_text(encoding="utf-8"))
+    write(out / "THIRD_PARTY_NOTICES.md", (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8"))
 
     # 4) 运行时 + 一键脚本
     # 看图：主入口是 run-serve.exe（WinExe，内部用 pythonw.exe 启动 wall_serve.py，全程无控制台）。

@@ -1,9 +1,11 @@
 [project]
 name = "wallhaven-gallery"
-version = "0.1.0"
+version = "0.7.0"
 description = "wallhaven bulk downloader + local gallery (filters / lightbox / favorites / slideshow)"
 readme = "README.md"
-authors = [{ name = "skyler" }]
+license = "MIT"
+license-files = ["LICENSE.txt", "THIRD_PARTY_NOTICES.md"]
+authors = [{ name = "Zaltana86" }]
 requires-python = ">=3.10"
 dependencies = [
     "gallery-dl>=1.32.22",

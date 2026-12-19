@@ -32,7 +32,7 @@ wallhaven-gallery-0.3.1-portable/
   run-wallhaven.cmd  run-login.cmd  run-serve.exe  run-serve.cmd
   Manual-EN.pdf / Manual-ZH.pdf   ← 英文 / 中文用户手册（带截图）
   Manual-EN.md  / Manual-ZH.md    ← 同内容纯文字版（记事本/浏览器可读）
-  LICENSE.txt  requirements.txt
+  LICENSE.txt  THIRD_PARTY_NOTICES.md  requirements.txt
 ```
 
 说明书由 `<项目根>\tools\build_manual.py` 生成**中英两份**：各一份 HTML（内嵌缩放后的截图），
@@ -98,6 +98,7 @@ venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` �
 wallhaven-gallery-0.3.1/
   Manual-EN.pdf / Manual-ZH.pdf  详细用户手册（带截图）
   LICENSE.txt
+  THIRD_PARTY_NOTICES.md
   requirements.txt
   setup.cmd                     建 .venv + pip install -r requirements.txt
   run-wallhaven.cmd             下载
@@ -230,8 +231,10 @@ C 等要发到 GitHub 长期维护再说；D 等要定时/多机跑再说。
 ## 分发前必须确认的三件事
 
 1. **凭据**：`apikey.txt`、`auth.json`、`.wallhaven_profile/` 一律不在包里（脚本已排除）。
-2. **许可**：`LICENSE.txt` 是占位，自己换成 MIT / Apache-2.0 都行；`gallery-dl` 是 GPL-2.0。
-   A+ 里的 Python 运行时自带 `python\LICENSE.txt`；随包分发 GPL 依赖时把它的许可一并保留即可。
+2. **许可**：项目采用 MIT License，唯一来源是仓库根的 `LICENSE.txt`；`build_dist.py` 会把它和
+   `THIRD_PARTY_NOTICES.md` 一起复制进两个发布包，不在打包脚本里另存一份。A+ 里各依赖的完整许可文本
+   保留在其 `python\Lib\site-packages\*.dist-info\licenses\` 中，Python 运行时自带 `python\LICENSE.txt`；
+   `gallery-dl`（GPL-2.0）只被仓库里可选的 Danbooru 脚本作为外部命令调用，不随图库发布包分发。
 3. **礼貌参数**：默认 `sleep=1.0` 秒/请求、`count=300~500`，别让新用户上来就高频扫站——
    被限流（HTTP 429）的锅最后还是会找到你这里。
 

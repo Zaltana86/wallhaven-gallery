@@ -12,7 +12,9 @@ English · [中文说明](README.zh-CN.md)
 
 ![Gallery demo](docs/demo.gif)
 
-*Demo recorded with a small SFW-only gallery; no personal files or paths are shown.*
+*0.7.0 demo (1152×648, SFW-only sample gallery): folder picker and local-library scan progress,
+masonry hover and scroll, lightbox filename, shared favorites and the slideshow library.
+No personal files or paths are shown.*
 
 **wallhaven-gallery** is a Windows desktop companion for [wallhaven.cc](https://wallhaven.cc):
 bulk-download wallpapers with your own queries, file every image into a real folder tree
@@ -397,13 +399,20 @@ dist/                           generated release zips (ignored)
   exclusion for the folder.
 - To uninstall, delete the folder. Nothing is stored in the registry permanently.
 
+## License
+
+Released under the [MIT License](LICENSE.txt). You may use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, provided the copyright notice and
+permission notice are retained. Third-party dependencies and the bundled Python runtime remain
+under their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Star
 
 If this saved you some time, a star is a one-click thank-you. There is no backend and nothing
 depends on me, so stars and issues are the only signal that the project still gets maintained.
 Bug reports and awkward-configuration notes are more useful than a star alone.
 
-Stand-alone pieces worth lifting (see `LICENSE.txt` — free to use, keep the attribution):
+Stand-alone pieces worth lifting (MIT — free to use, keep the attribution):
 
 | File | What you can lift |
 |---|---|
