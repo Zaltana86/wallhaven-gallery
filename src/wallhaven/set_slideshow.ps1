@@ -4,8 +4,8 @@
 #
 # ASCII only: PowerShell 5.1 reads BOM-less .ps1 as ANSI, non-ASCII breaks parsing.
 #
-#   -Folder D:\pics -Seconds 30   point the slideshow at this folder, 30s per image
-#   -Single D:\pics\a.jpg         set one static wallpaper (this turns slideshow off)
+#   -Folder <folder> -Seconds 30   point the slideshow at this folder, 30s per image
+#   -Single <folder>\a.jpg         set one static wallpaper (this turns slideshow off)
 #   -Status                       print current state
 param(
   [string]$Folder,

@@ -7,6 +7,7 @@ __pycache__/
 src/wallhaven/apikey.txt
 src/wallhaven/auth.json
 src/wallhaven/app_state.json
+src/wallhaven/.local_libraries/
 src/wallhaven/purity_cache.json
 src/wallhaven/.downloaded.txt
 src/danbooru/.downloaded.txt

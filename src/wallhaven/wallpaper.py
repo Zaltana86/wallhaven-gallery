@@ -29,6 +29,7 @@
 同时生成 index.csv（文件名/分辨率/体积）和 wall.html 预览墙。
 """
 import csv
+import ctypes
 import json
 import logging
 import os
@@ -36,7 +37,9 @@ import random
 import re
 import socket
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -1088,15 +1091,194 @@ def thumb_name_for(rel: str) -> str:
     return rel.replace("/", "_").rsplit(".", 1)[0] + ".jpg"
 
 
-def ensure_thumbs(folder: Path, force: bool = False) -> dict:
-    """给 folder 下所有图片补齐 _thumbs/ 缓存，已有的直接复用。
+class _ThumbMemoryGate:
+    """限制同时在解码的图片总估算内存：大图单独占额度，小图可多张并行。"""
 
-    这里**只写缩略图，不生成任何 html**。全库唯一的索引页由
-    build_index.py 输出到 wallhaven/wallpaper/wall.html，各分类目录下
-    不再各留一份 wall.html。
+    def __init__(self, budget: int):
+        self.budget = max(1, int(budget))
+        self.used = 0
+        self.cond = threading.Condition()
 
+    def acquire(self, amount: int) -> int:
+        amount = max(1, int(amount))
+        with self.cond:
+            while self.used > 0 and self.used + amount > self.budget:
+                self.cond.wait()
+            self.used += amount
+            return amount
+
+    def release(self, amount: int) -> None:
+        with self.cond:
+            self.used -= amount
+            self.cond.notify_all()
+
+
+def _thumb_memory_budget() -> int:
+    """给缩略图线程池留的内存上限（按解码像素估算）：可用物理内存的 40%，768MB~3GB。"""
+    try:
+        if os.name == "nt":
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = MEMORYSTATUSEX()
+            st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return int(max(768 * 1024 * 1024,
+                               min(3 * 1024 * 1024 * 1024, st.ullAvailPhys * 0.4)))
+    except Exception:                                        # noqa: BLE001
+        pass
+    return 1024 * 1024 * 1024
+
+
+def _thumb_workers(workers: int | None = None) -> int:
+    if workers:
+        return max(1, min(32, int(workers)))
+    env = os.environ.get("WDL_THUMB_WORKERS", "").strip()
+    if env:
+        try:
+            return max(1, min(32, int(env)))
+        except ValueError:
+            pass
+    # 内存门限会挡住超大图并发；线程数可略高于同时解码数，避免等待额度时空转
+    return max(1, min(12, os.cpu_count() or 4))
+
+
+def _thumb_usable(thumb: Path) -> bool:
+    """已有缓存是否可复用：非空且以 JPEG 结束标记结尾（防止中断留下半截文件）。"""
+    try:
+        if thumb.stat().st_size < 128:
+            return False
+        with thumb.open("rb") as fh:
+            fh.seek(-2, os.SEEK_END)
+            return fh.read(2) == b"\xff\xd9"
+    except OSError:
+        return False
+
+
+def ensure_thumbs_many(folders, force: bool = False, workers: int | None = None,
+                       progress=None) -> dict:
+    """给多个图片集合并行补齐各自 _thumbs/ 缩略图。
+
+    folders: {集合目录: [该集合的图片 Path, ...]}；所有缺失任务放进同一个线程池，
+    避免每个集合单独起池在集合边界等待最慢的大图。Pillow 的 PNG/JPEG 解码、缩放、
+    保存大多在 C 层执行会释放 GIL，所以线程池就能吃到多核；再按解码像素估算内存
+    限制并发，32GB 机器上多张 16K PNG 同时解码也不会把内存打满。
+    force=True 无视已有缓存全部重画；写文件用同目录临时文件 + os.replace 原子替换。
+    """
+    groups = {Path(folder): list(imgs or []) for folder, imgs in dict(folders).items()}
+    if not groups:
+        return {"made": 0, "reused": 0, "failed": 0, "total": 0, "workers": 0}
+    try:
+        from PIL import Image
+        # 壁纸站本来就有一堆 7680x4800、12096x10080、16384x12288 这种超大图，
+        # 放宽 Pillow 默认的 DecompressionBomb 阈值，否则这些图没有缩略图。
+        Image.MAX_IMAGE_PIXELS = 400_000_000
+    except ImportError:
+        log.warning("没装 Pillow，缩略图无法生成（pip install Pillow）")
+        Image = None
+
+    total = reused = made = failed = 0
+    pending = []
+    for folder, images in groups.items():
+        thumb_dir = folder / "_thumbs"
+        for path in images:
+            total += 1
+            thumb = thumb_dir / thumb_name_for(path.relative_to(folder).as_posix())
+            if not force and _thumb_usable(thumb):
+                reused += 1
+                continue
+            pending.append((path, thumb))
+    if Image is None:
+        failed = len(pending)
+        return {"made": 0, "reused": reused, "failed": failed, "total": total, "workers": 0}
+    if not pending:
+        log.info("缩略图: 新建 0，复用 %d，共 %d 张", reused, total)
+        return {"made": 0, "reused": reused, "failed": 0, "total": total, "workers": 0}
+
+    # 先读文件头估算解码后占用的字节数，大图先排（避免大图拖尾），同时给内存门限用
+    bpp = {"1": 1, "L": 1, "P": 1, "RGB": 3, "RGBA": 4, "LA": 2, "CMYK": 4,
+           "I;16": 2, "I": 4, "F": 4}
+    jobs = []
+    for path, thumb in pending:
+        est = 64 * 1024 * 1024
+        try:
+            with Image.open(path) as im:
+                est = max(1, im.width * im.height * bpp.get(im.mode, 3))
+        except Exception:                                    # noqa: BLE001
+            pass
+        jobs.append((est, path, thumb))
+    jobs.sort(key=lambda x: -x[0])
+
+    n_workers = min(_thumb_workers(workers), len(jobs))
+    gate = _ThumbMemoryGate(_thumb_memory_budget())
+    state_lock = threading.Lock()
+    done = 0
+
+    def make_one(est: int, path: Path, thumb: Path) -> bool:
+        permit = gate.acquire(est)
+        tmp = None
+        try:
+            thumb.parent.mkdir(parents=True, exist_ok=True)
+            with Image.open(path) as im:
+                # JPEG 用 draft 让解码器按 1/8 比例出图，省掉解码几千万像素再缩小；
+                # PNG 会忽略 draft，无害。
+                try:
+                    im.draft("RGB", (360, 360))
+                except Exception:                            # noqa: BLE001
+                    pass
+                if im.mode in ("P", "PA"):
+                    im = im.convert("RGBA")
+                # 先缩到 360 以内再转 RGB；超大 RGBA/P 图省掉整张原尺寸转换的内存和时间
+                im.thumbnail((360, 360), reducing_gap=2.0)
+                if im.mode != "RGB":
+                    im = im.convert("RGB")
+                # 临时名只带进程/线程/时间戳，不拼接原长文件名，避免接近 Windows 260 字符上限
+                tmp = thumb.parent / f".thumb_{os.getpid()}_{threading.get_ident()}_{time.time_ns()}.tmp"
+                im.save(tmp, "JPEG", quality=78)
+            os.replace(tmp, thumb)
+            return True
+        except Exception as exc:                             # noqa: BLE001
+            log.debug("缩略图失败 %s: %s", path.name, exc)
+            if tmp is not None:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+            return False
+        finally:
+            gate.release(permit)
+
+    with ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="thumb") as ex:
+        futures = [ex.submit(make_one, est, path, thumb) for est, path, thumb in jobs]
+        for fut in as_completed(futures):
+            ok = fut.result()
+            with state_lock:
+                if ok:
+                    made += 1
+                else:
+                    failed += 1
+                done += 1
+                if progress is not None and (done == len(jobs) or done % max(1, len(jobs) // 100) == 0):
+                    try:
+                        progress(reused + made + failed, total, made, reused, failed)
+                    except Exception:                        # noqa: BLE001
+                        pass
+
+    log.info("缩略图: 新建 %d，复用 %d，失败 %d，共 %d 张（%d 线程）",
+             made, reused, failed, total, n_workers)
+    return {"made": made, "reused": reused, "failed": failed, "total": total, "workers": n_workers}
+
+
+def ensure_thumbs(folder: Path, force: bool = False, workers: int | None = None) -> dict:
+    """给单个 folder 下所有图片补齐 _thumbs/ 缓存，已有的直接复用。
+
+    这里**只写缩略图，不生成任何 html**。多集合并行请用 ensure_thumbs_many()。
     force=True 时无视已有缓存全部重画（换了缩略图尺寸、或者文件被搬过之后用）。
     """
+    folder = Path(folder)
     exts = (".jpg", ".jpeg", ".png", ".webp", ".gif")
     images = sorted(
         [p for p in folder.rglob("*") if p.is_file()
@@ -1108,51 +1290,8 @@ def ensure_thumbs(folder: Path, force: bool = False) -> dict:
         key=lambda p: p.stat().st_size, reverse=True,
     )
     if not images:
-        return {"made": 0, "reused": 0, "total": 0}
-
-    try:
-        from PIL import Image
-        # 壁纸站本来就有一堆 7680x4800、12096x10080 这种超大图，
-        # Pillow 默认的 DecompressionBomb 阈值会把它们判成攻击而拒绝打开，
-        # 结果就是这些图在索引里没有缩略图。放宽上限（不是关掉保护，
-        # 只是提到足够大），本地自己下的图没有安全风险。
-        Image.MAX_IMAGE_PIXELS = 400_000_000
-    except ImportError:
-        log.warning("没装 Pillow，缩略图无法生成（pip install Pillow）")
-        Image = None
-
-    thumb_dir = folder / "_thumbs"
-    thumb_dir.mkdir(exist_ok=True)
-
-    made = reused = failed = 0
-    for path in images:
-        thumb = thumb_dir / thumb_name_for(path.relative_to(folder).as_posix())
-        if thumb.exists() and not force:
-            reused += 1
-            continue
-        if Image is None:
-            failed += 1
-            continue
-        try:
-            with Image.open(path) as im:
-                # JPEG 用 draft 让解码器直接按 1/8 比例出图，省掉解码几千万像素再缩小。
-                # PNG 不支持 draft（会静默忽略），无害。
-                try:
-                    im.draft("RGB", (360, 360))
-                except Exception:
-                    pass
-                if im.mode in ("P", "PA"):
-                    im = im.convert("RGBA")
-                small = im.convert("RGB")
-                small.thumbnail((360, 360))
-                small.save(thumb, "JPEG", quality=78)
-            made += 1
-        except Exception as exc:
-            failed += 1
-            log.debug("缩略图失败 %s: %s", path.name, exc)
-
-    log.info("缩略图: 新建 %d，复用 %d，共 %d 张", made, reused, len(images))
-    return {"made": made, "reused": reused, "failed": failed, "total": len(images)}
+        return {"made": 0, "reused": 0, "failed": 0, "total": 0, "workers": 0}
+    return ensure_thumbs_many({folder: images}, force=force, workers=workers)
 
 
 # ============================================================
@@ -1625,4 +1764,3 @@ def rebuild_index(cfg: Config) -> None:
 
 if __name__ == "__main__":
     main()
-

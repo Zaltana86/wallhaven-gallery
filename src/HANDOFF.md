@@ -519,7 +519,7 @@ value 编码成 `C|分类` / `R|分类|比例` / `S|分类|比例|分辨率`，J
 - `build_index(root)` 不传 `out` 时**写到 `root/wall.html`**（以前一律写 `Config.index_out`，
   `build_index.py 某个目录` 会把主索引覆盖掉）。不带参数时 root 就是 `index_root`，行为不变。
 - 页面里的路径用 `_rel()` 算，**跨盘符退回绝对路径**：`os.path.relpath` 在 Windows 上
-  遇到不同盘直接 `ValueError`，`-o D:\x.html` 之类会崩。
+  遇到不同盘直接 `ValueError`，把 `-o` 指到另一个盘符的路径会崩。
 - 布局用 **CSS 多列瀑布流**（`columns:240px`），不是 grid：比例差得远的图混在一起时，
   grid 会被同一行最高的卡片撑出行高、在矮图下面留一大块空白；瀑布流按卡片自身高度堆叠，
   窗口宽度变化时列数自己重排。改这段 CSS 别退回 grid。

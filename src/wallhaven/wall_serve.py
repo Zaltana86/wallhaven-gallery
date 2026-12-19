@@ -19,7 +19,7 @@
   2. 服务端起 Chrome 时留了进程句柄，`proc.wait()` 返回就退出 —— 兜底。
 两条路都会让本进程结束；直接运行 python.exe 时控制台窗口跟着消失，用 pythonw.exe（run-serve.exe）
 启动时本来就没有控制台窗口，都不留后台进程。
-按 F5 刷新不会退（quit 请求后 0.9 秒内如果又来了页面请求，就取消退出）。
+按 F5 刷新不会退（quit 请求后 1.5 秒内新页面完成加载并请求 /api/state，就取消退出）。
 
 收藏夹 / 轮放列表存在哪
 -----------------------
@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -49,6 +50,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import uuid
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -83,7 +85,28 @@ SERVER = None                 # main() 里赋值，/api/quit 和窗口守望都�
 # ---------------- 持久状态：收藏夹 / 轮放库 / 间隔 / 端口 ----------------
 STATE_FILE = W.BASE_DIR / "app_state.json"
 STATE_LOCK = threading.Lock()
-APP = {"favorites": [], "slides": [], "interval": 5, "running": False, "port": 0}
+LOCAL_LIBRARY_DIR = W.BASE_DIR / ".local_libraries"
+APP = {"favorites": [], "slides": [], "interval": 5, "running": False, "port": 0,
+       "running_lib": "", "local_libraries": []}
+THUMB_PROGRESS = {"active": False, "phase": "", "done": 0, "total": 0,
+                  "made": 0, "reused": 0, "failed": 0, "library": ""}
+
+
+def _item_lib(it) -> str:
+    """收藏 / 轮放条目属于哪个图库；旧数据没有 lib 字段时归默认图库。"""
+    if isinstance(it, dict):
+        return str(it.get("lib") or "").strip() or "default"
+    return "default"
+
+
+def _item_href(it) -> str:
+    if isinstance(it, dict):
+        return str(it.get("href") or "").replace("\\", "/").strip()
+    return str(it or "").replace("\\", "/").strip()
+
+
+def _item_key(it) -> tuple:
+    return (_item_lib(it), _item_href(it))
 
 
 def load_state() -> None:
@@ -94,6 +117,7 @@ def load_state() -> None:
         return
     if not isinstance(data, dict):
         return
+    changed = False
     favs = data.get("favorites")
     if isinstance(favs, list):
         APP["favorites"] = [f for f in favs
@@ -108,25 +132,92 @@ def load_state() -> None:
         # 保证已经在跑的轮放不会在下次开始时突然变成空列表。
         # 之后用户清空 / 删条目都不会再触发 —— 那时文件里已经有 slides 字段了。
         APP["slides"] = [dict(f) for f in APP["favorites"]]
-        save_state()
+        changed = True
     sec = data.get("interval")
     if isinstance(sec, int) and 1 <= sec <= 86400:
         APP["interval"] = sec
     APP["running"] = bool(data.get("running"))
     if isinstance(data.get("port"), int):
         APP["port"] = data["port"]
-    # 旧版 watchThumbs 会卸载远处卡片的缩略图，thumbOf() 当时误读了 src，
-    # 把 1px data: 占位图写进了 favorites / slides。启动时按真实缩略图修回来。
-    repaired = False
-    for key in ("favorites", "slides"):
-        for it in APP[key]:
+    # 本地图库：除了内置的壁纸下载目录，用户还可以登记任意本地图片文件夹。
+    # 收藏夹 / 轮放库 / 周期是全局公共的；条目用 lib 字段记录自己来自哪个图库。
+    APP["local_libraries"] = []
+    legacy_lists = {}
+    raw_libs = data.get("local_libraries")
+    if isinstance(raw_libs, list):
+        for raw in raw_libs:
+            if not isinstance(raw, dict):
+                continue
+            lid = str(raw.get("id") or "").strip()
+            path = str(raw.get("path") or "").strip()
+            if not lid or not path:
+                continue
+            name = str(raw.get("name") or Path(path).name or lid).strip()[:80] or lid
+            rec = {"id": lid, "name": name, "path": path}
+            APP["local_libraries"].append(rec)
+            if any(k in raw for k in ("favorites", "slides", "interval")):
+                changed = True
+                legacy_lists[lid] = {
+                    "favorites": raw.get("favorites") if isinstance(raw.get("favorites"), list) else [],
+                    "slides": raw.get("slides") if isinstance(raw.get("slides"), list) else [],
+                }
+    APP["running_lib"] = str(data.get("running_lib") or "")
+    if APP["running"] and not APP["running_lib"]:
+        APP["running_lib"] = "default"
+    if not APP["running"]:
+        APP["running_lib"] = ""
+    # 统一条目结构并合并旧版按图库分开的收藏 / 轮放列表。
+    for db in ("favorites", "slides"):
+        normalized = []
+        seen = set()
+        for raw_it in APP[db]:
+            if not isinstance(raw_it, dict):
+                continue
+            lib = _item_lib(raw_it)
+            href = _item_href(raw_it)
+            if not href:
+                continue
+            it = dict(raw_it)
+            if it.get("lib") != lib or it.get("href") != href:
+                changed = True
+            it["lib"] = lib
+            it["href"] = href
+            key = (lib, href)
+            if key in seen:
+                changed = True
+                continue
+            seen.add(key)
+            normalized.append(it)
+        APP[db] = normalized
+    for lid, lists in legacy_lists.items():
+        for db in ("favorites", "slides"):
+            seen = {_item_key(x) for x in APP[db]}
+            for raw_it in lists.get(db) or []:
+                if not isinstance(raw_it, dict):
+                    continue
+                href = _item_href(raw_it)
+                if not href or (lid, href) in seen:
+                    continue
+                it = dict(raw_it)
+                it["lib"] = lid
+                it["href"] = href
+                APP[db].append(it)
+                seen.add((lid, href))
+
+    # 旧版 watchThumbs 会把 1px data: 占位图写进 thumb；按条目所属图库修回来。
+    for db in ("favorites", "slides"):
+        for it in APP[db]:
+            try:
+                base = ctx_for(_item_lib(it))["root"]
+            except ValueError:
+                continue
             thumb = str(it.get("thumb") or "")
             if not thumb or thumb.startswith("data:"):
-                fixed = _thumb_ref(it.get("href", ""))
+                fixed = _thumb_ref(it.get("href", ""), base)
                 if fixed:
                     it["thumb"] = fixed
-                    repaired = True
-    if repaired:
+                    changed = True
+    if changed:
         save_state()
 
 
@@ -140,31 +231,37 @@ def save_state() -> None:
             print("状态没存上：", exc)
 
 
-def valid_href(href: str) -> bool:
+def valid_href(href: str, root: Path | None = None) -> bool:
     try:
-        safe_image(href)
+        safe_image(href, root)
         return True
     except ValueError:
         return False
 
 
 def clean_favorites(items) -> list:
-    """去重 + 只留下真实存在的图片，顺便把 cap 截短，别让状态文件长胖。"""
+    """整理全局收藏 / 轮放条目：按 (lib, href) 去重、验证归属图库里的真实文件、修 thumb。"""
     out = []
     seen = set()
     for it in items or []:
         if not isinstance(it, dict):
             continue
-        href = str(it.get("href") or "").replace("\\", "/").strip()
-        if not href or href in seen or not valid_href(href):
+        lib = _item_lib(it)
+        href = _item_href(it)
+        try:
+            base = ctx_for(lib)["root"]
+        except ValueError:
             continue
-        seen.add(href)
+        if not href or (lib, href) in seen or not valid_href(href, base):
+            continue
+        seen.add((lib, href))
         thumb = str(it.get("thumb") or "")
         if not thumb or thumb.startswith("data:"):
-            thumb = _thumb_ref(href) or href
+            thumb = _thumb_ref(href, base) or href
         out.append({"href": href,
                     "thumb": thumb,
-                    "cap": str(it.get("cap") or "")[:160]})
+                    "cap": str(it.get("cap") or "")[:160],
+                    "lib": lib})
     return out
 
 
@@ -205,11 +302,12 @@ def set_wallpaper(path: Path, style: str = "fill") -> None:
         raise OSError(ctypes.get_last_error(), "SystemParametersInfoW 失败")
 
 
-def safe_image(rel: str) -> Path:
-    """把前端传来的相对路径解析成图库里的真实图片，越界/不存在/格式不对都抛 ValueError。"""
+def safe_image(rel: str, root: Path | None = None) -> Path:
+    """把前端传来的相对路径解析成指定图库里的真实图片；越界/不存在/格式不对都抛 ValueError。"""
+    base = Path(root).resolve() if root is not None else ROOT
     rel = urllib.parse.unquote(rel or "").replace("\\", "/").lstrip("/")
-    target = (ROOT / rel).resolve()
-    if ROOT not in target.parents and target != ROOT:
+    target = (base / rel).resolve()
+    if base not in target.parents and target != base:
         raise ValueError("路径不在图库目录里")
     if not target.is_file():
         raise ValueError("文件不存在")
@@ -218,8 +316,10 @@ def safe_image(rel: str) -> Path:
     return target
 
 
-INJECT = ("<script>window.__SERVE__ = " +
-          json.dumps({"token": TOKEN}, ensure_ascii=False) + ";</script>")
+def serve_bootstrap(lib_id: str = "default") -> str:
+    """注入页面的启动信息：本次启动的 token 与当前图库 id（不要缓存 HTML）。"""
+    return ("<script>window.__SERVE__ = " +
+            json.dumps({"token": TOKEN, "library": lib_id}, ensure_ascii=False) + ";</script>")
 
 
 # ---------------- 轮放：交给 Windows 自带的幻灯片放映 ----------------
@@ -256,42 +356,98 @@ def _link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
-def sync_slideshow(items: list) -> int:
-    """把轮放列表（轮放库）同步到 _slideshow 目录，返回图片张数。
+def recycle_file(path: Path) -> None:
+    """把原图移入 Windows 回收站（可还原）。非固定磁盘或回收站不可用时抛错，绝不永久删除。"""
+    path = Path(path).resolve()
+    drive = os.path.splitdrive(str(path))[0]
+    if not drive or ctypes.windll.kernel32.GetDriveTypeW(drive + "\\") != 3:
+        raise OSError("该位置不支持回收站，文件未删除")
+    from ctypes import wintypes
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [
+            ("hwnd", wintypes.HWND),
+            ("wFunc", wintypes.UINT),
+            ("pFrom", wintypes.LPCWSTR),
+            ("pTo", wintypes.LPCWSTR),
+            ("fFlags", wintypes.WORD),
+            ("fAnyOperationsAborted", wintypes.BOOL),
+            ("hNameMappings", ctypes.c_void_p),
+            ("lpszProgressTitle", wintypes.LPCWSTR),
+        ]
+
+    op = SHFILEOPSTRUCTW()
+    op.hwnd = None
+    op.wFunc = 3                                    # FO_DELETE
+    op.pFrom = ctypes.c_wchar_p(str(path) + "\0")    # 双 NUL 结尾的路径列表
+    op.pTo = None
+    op.fFlags = 0x0004 | 0x0010 | 0x0040 | 0x0400   # SILENT | NOCONFIRMATION | ALLOWUNDO | NOERRORUI
+    op.fAnyOperationsAborted = False
+    try:
+        func = ctypes.windll.shell32.SHFileOperationW
+        func.argtypes = [ctypes.POINTER(SHFILEOPSTRUCTW)]
+        func.restype = ctypes.c_int
+        result = func(ctypes.byref(op))
+    except Exception as exc:                           # noqa: BLE001
+        raise OSError(f"移入回收站失败：{exc}")
+    if result != 0 or op.fAnyOperationsAborted or path.exists():
+        raise OSError(result or 1, "移入回收站失败，文件未删除")
+
+
+def sync_slideshow(items: list, root: Path | None = None, dest: Path | None = None) -> int:
+    """把全局轮放库同步到指定 _slideshow 目录，返回图片张数。
 
     先收齐可用的原图，一张都没有就直接返回、**不清空目录** ——
     否则「轮放库空着点开始」会把正在跑的幻灯片素材全删掉。
+    条目可以是 {lib, href} 字典（跨图库公共列表），也可以是旧的相对路径字符串（归默认图库/显式 root）。
     """
+    explicit_base = Path(root).resolve() if root is not None else None
+    out_dir = Path(dest) if dest is not None else SLIDESHOW_DIR
     sources = []
-    for rel in items:
+    for it in items:
+        if isinstance(it, dict):
+            lib = _item_lib(it)
+            href = _item_href(it)
+            try:
+                base = ctx_for(lib)["root"]
+            except ValueError:
+                continue
+        else:
+            href = _item_href(it)
+            base = explicit_base if explicit_base is not None else ROOT
+        if not href:
+            continue
         try:
-            src = safe_image(rel)
+            src = safe_image(href, base)
         except ValueError:
             continue
-        if SLIDESHOW_DIR in src.parents:      # 别把 _slideshow 自己的副本当素材
+        if out_dir in src.parents:            # 别把 _slideshow 自己的副本当素材
             continue
-        sources.append(src)
+        if src not in sources:
+            sources.append(src)
     if not sources:
         return 0
-    SLIDESHOW_DIR.mkdir(parents=True, exist_ok=True)
-    for old in SLIDESHOW_DIR.iterdir():
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.iterdir():
         if old.is_file():
             old.unlink()
     for n, src in enumerate(sources, 1):
-        _link_or_copy(src, SLIDESHOW_DIR / f"{n:03d}_{src.name}")
+        _link_or_copy(src, out_dir / f"{n:03d}_{src.name}")
     return len(sources)
 
 
-def slideshow_status() -> dict:
+def slideshow_status(lib_id: str = "default") -> dict:
     """轮放状态 = 我们自己的记账 + _slideshow 里的张数。
 
     不再读注册表判 running：静态壁纸也会落到 TranscodedWallpaper，
     那个判据把「单张壁纸」误当成「幻灯片在跑」。现在只有 start / stop /
     手动设壁纸三处会改 state，写进 app_state.json，重开程序也认得。
     """
-    info = {"running": bool(APP["running"]), "count": 0, "interval": int(APP["interval"])}
+    ctx = ctx_for(lib_id)
+    running = bool(APP["running"]) and _running_lib() == ctx["id"]
+    info = {"running": running, "count": 0, "interval": int(APP.get("interval") or 5)}
     try:
-        info["count"] = sum(1 for p in SLIDESHOW_DIR.iterdir() if p.is_file())
+        info["count"] = sum(1 for p in ctx["slideshow_dir"].iterdir() if p.is_file())
     except OSError:
         pass
     return info
@@ -300,31 +456,382 @@ def slideshow_status() -> dict:
 INDEX_LOCK = threading.Lock()
 
 
-def thumb_of(img: Path):
-    """图片对应的缩略图路径（与 ensure_thumbs 同一套命名）。"""
+def _running_lib() -> str:
+    return APP.get("running_lib") or "default"
+
+
+def ctx_for(lib_id: str | None = None) -> dict:
+    """返回一个图库的上下文；lib_id 缺省/空串表示内置默认图库。"""
+    lib_id = (lib_id or "default").strip() or "default"
+    if lib_id == "default":
+        return {"id": "default", "name": "默认图库", "path": str(ROOT), "root": ROOT,
+                "index": INDEX, "state": APP, "builtin": True,
+                "slideshow_dir": SLIDESHOW_DIR, "cache": None}
+    for rec in APP.get("local_libraries") or []:
+        if rec.get("id") == lib_id:
+            root = Path(rec["path"]).expanduser().resolve()
+            cache = LOCAL_LIBRARY_DIR / lib_id
+            return {"id": lib_id, "name": rec.get("name") or root.name,
+                    "path": str(root), "root": root, "index": cache / "wall.html",
+                    "state": APP, "builtin": False,
+                    "slideshow_dir": cache / "_slideshow", "cache": cache}
+    raise ValueError("图库不存在")
+
+
+def libraries_info() -> list:
+    """给前端图库管理面板用的列表（不暴露任何 token / 凭据）。"""
+    out = [{"id": "default", "name": "默认图库", "path": str(ROOT),
+            "builtin": True, "available": ROOT.is_dir()}]
+    for rec in APP.get("local_libraries") or []:
+        p = Path(rec["path"])
+        out.append({"id": rec["id"], "name": rec.get("name") or p.name,
+                    "path": rec["path"], "builtin": False, "available": p.is_dir()})
+    return out
+
+
+def _library_images(root: Path) -> tuple[list, dict]:
+    if not root.is_dir():
+        raise ValueError("本地图库文件夹不存在")
+    images, _ = B.collect(root)
+    images = [p for p in images if p.suffix.lower() in IMAGE_EXTS]
+    groups = {}
+    for path in images:
+        groups.setdefault(B.find_collection(path, root), []).append(path)
+    return images, groups
+
+
+def _local_index_stale(ctx: dict) -> bool:
+    idx = ctx["index"]
+    if not idx.is_file() or not _index_template_ok(idx):
+        return True
     try:
-        coll = B.find_collection(img, ROOT)
+        idx_t = idx.stat().st_mtime
+        images, _ = _library_images(ctx["root"])
+    except (OSError, ValueError):
+        return True
+    for path in images:
+        try:
+            if path.stat().st_mtime > idx_t:
+                return True
+        except OSError:
+            pass
+    return False
+
+
+TEMPLATE_META_RE = re.compile(
+    r'<meta\s+name=["\']wall-template["\']\s+content=["\']([0-9a-f]+)["\']', re.I)
+
+
+def _index_template_ok(idx: Path) -> bool:
+    """缓存页是否由当前模板生成；旧页面没有指纹或指纹不同都算过期。"""
+    try:
+        with idx.open("r", encoding="utf-8", errors="replace") as fh:
+            head = fh.read(8192)
+    except OSError:
+        return False
+    m = TEMPLATE_META_RE.search(head)
+    return bool(m and m.group(1) == B.PAGE_TEMPLATE_ID)
+
+
+def _rebuild_local_locked(ctx: dict) -> dict:
+    """在已持有 INDEX_LOCK 时重建本地图库页面与缩略图。"""
+    root = ctx["root"]
+    cache = ctx["cache"]
+    if not root.is_dir():
+        raise ValueError("本地图库文件夹不存在")
+    cache.mkdir(parents=True, exist_ok=True)
+    images, groups = _library_images(root)
+    THUMB_PROGRESS.update(active=True, phase="thumbs", done=0, total=len(images),
+                          made=0, reused=0, failed=0, library=ctx["id"])
+
+    def on_progress(done, total, made, reused, failed):
+        THUMB_PROGRESS.update(phase="thumbs", done=done, total=total,
+                              made=made, reused=reused, failed=failed)
+
+    try:
+        # 全部集合的缩略图交给同一个有界线程池（大图按解码内存限流，写缓存原子替换）
+        stats = W.ensure_thumbs_many(groups, progress=on_progress)
+        THUMB_PROGRESS.update(phase="index", done=stats.get("total", len(images)),
+                              total=stats.get("total", len(images)),
+                              made=stats.get("made", 0), reused=stats.get("reused", 0),
+                              failed=stats.get("failed", 0))
+        tree, entries = B.build_entries(images, root)
+        html = B.render_page(entries, tree, ctx["name"], root, True)
+        idx = ctx["index"]
+        tmp = idx.with_suffix(".html.tmp")
+        tmp.write_text(html, encoding="utf-8")
+        os.replace(tmp, idx)
+        return {"images": len(entries)}
+    finally:
+        THUMB_PROGRESS.update(active=False, phase="")
+
+
+def ensure_local_index(ctx: dict, force: bool = False) -> None:
+    if ctx["builtin"]:
+        return
+    if force or _local_index_stale(ctx):
+        with INDEX_LOCK:
+            _rebuild_local_locked(ctx)
+
+
+def rebuild_ctx_index(ctx: dict) -> dict:
+    """重建某个图库的索引（默认或本地）。"""
+    with INDEX_LOCK:
+        if ctx["builtin"]:
+            return B.build_index(ROOT, INDEX)
+        return _rebuild_local_locked(ctx)
+
+
+def thumb_of(img: Path, root: Path | None = None):
+    """图片对应的缩略图路径（与 ensure_thumbs 同一套命名）。"""
+    base = Path(root).resolve() if root is not None else ROOT
+    try:
+        coll = B.find_collection(img, base)
         return coll / "_thumbs" / W.thumb_name_for(img.relative_to(coll).as_posix())
     except (ValueError, OSError):
         return None
 
 
-def _thumb_ref(href: str) -> str:
+def _thumb_ref(href: str, root: Path | None = None) -> str:
     """给状态里的示例补一个页面能直接用的缩略图相对地址；补不上返回空串。"""
+    base = Path(root).resolve() if root is not None else ROOT
     try:
-        thumb = thumb_of(safe_image(href))
+        thumb = thumb_of(safe_image(href, base), base)
         if thumb is not None and thumb.is_file():
-            return thumb.relative_to(ROOT).as_posix()
+            return thumb.relative_to(base).as_posix()
     except (ValueError, OSError):
         pass
     return ""
 
 
-def drop_from_slideshow(target: Path) -> int:
+def _clean_library_path(raw_path: str) -> Path:
+    raw = str(raw_path or "").strip().strip('"').strip("'")
+    if not raw:
+        raise ValueError("请填写本地文件夹路径")
+    raw = os.path.expandvars(os.path.expanduser(raw))
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        # 界面和文档里的示例都用相对路径；相对路径统一从图库程序目录算起，不依赖启动时的工作目录。
+        candidate = W.BASE_DIR / candidate
+    root = candidate.resolve()
+    if not root.is_dir():
+        raise ValueError(f"文件夹不存在：{root}")
+    return root
+
+
+def _folder_pick_start(raw: str) -> str:
+    """文件夹选择框的起始目录：优先当前输入框里已存在的目录/父目录，其次图片/主目录。"""
+    raw = str(raw or "").strip().strip('"').strip("'")
+    candidates = []
+    if raw:
+        try:
+            p = Path(os.path.expandvars(os.path.expanduser(raw)))
+            if not p.is_absolute():
+                p = W.BASE_DIR / p
+            candidates.extend([p, p.parent])
+        except (OSError, ValueError):
+            pass
+    try:
+        home = Path.home()
+        candidates.extend([home / "Pictures", home])
+    except (OSError, RuntimeError):
+        pass
+    for c in candidates:
+        try:
+            if c.is_dir():
+                return str(c.resolve())
+        except OSError:
+            continue
+    return ""
+
+
+def pick_folder(initial: str = "", lang: str = "zh-CN") -> str:
+    """弹出 Windows 资源管理器风格的文件夹选择框（IFileOpenDialog + FOS_PICKFOLDERS）。
+
+    只依赖系统 ole32/shell32（ctypes），不依赖会被打包脚本裁掉的 tkinter。
+    返回选中的绝对路径；用户取消返回空串。
+    """
+    return _pick_folder_impl(initial, lang, True)
+
+
+def _pick_folder_impl(initial: str, lang: str, show: bool) -> str:
+    if os.name != "nt":
+        raise OSError("文件夹选择框只支持 Windows")
+    from ctypes import wintypes
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD),
+                    ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+    def guid(text: str):
+        return GUID.from_buffer_copy(uuid.UUID(text).bytes_le)
+
+    def com_call(ptr, index, restype, argtypes, *args):
+        vtbl = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        fn = ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)(vtbl[index])
+        return fn(ptr, *args)
+
+    def check(hr, what):
+        if hr < 0:
+            raise OSError(f"{what}失败（HRESULT 0x{hr & 0xFFFFFFFF:08X}）")
+
+    ole32 = ctypes.WinDLL("ole32")
+    shell32 = ctypes.WinDLL("shell32")
+    user32 = ctypes.WinDLL("user32")
+    ole32.CoInitializeEx.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    ole32.CoInitializeEx.restype = ctypes.c_long
+    ole32.CoCreateInstance.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD,
+                                       ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+    ole32.CoCreateInstance.restype = ctypes.c_long
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole32.CoTaskMemFree.restype = None
+    ole32.CoUninitialize.argtypes = []
+    ole32.CoUninitialize.restype = None
+    shell32.SHCreateItemFromParsingName.argtypes = [wintypes.LPCWSTR, ctypes.c_void_p,
+                                                    ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+    shell32.SHCreateItemFromParsingName.restype = ctypes.c_long
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = ctypes.c_void_p
+
+    co_init = ole32.CoInitializeEx(None, 0x2)       # COINIT_APARTMENTTHREADED
+    if co_init < 0:
+        raise OSError(f"初始化文件夹选择框失败（HRESULT 0x{co_init & 0xFFFFFFFF:08X}）")
+    dialog = ctypes.c_void_p()
+    folder_item = ctypes.c_void_p()
+    try:
+        clsid = guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")   # FileOpenDialog
+        iid = guid("D57C7288-D4AD-4768-BE02-9D969532D960")     # IFileOpenDialog
+        hr = ole32.CoCreateInstance(ctypes.cast(ctypes.byref(clsid), ctypes.c_void_p), None, 1,
+                                    ctypes.cast(ctypes.byref(iid), ctypes.c_void_p),
+                                    ctypes.byref(dialog))
+        check(hr, "创建文件夹选择框")
+        opts = wintypes.DWORD(0)
+        hr = com_call(dialog, 10, ctypes.c_long, [ctypes.POINTER(wintypes.DWORD)], ctypes.byref(opts))
+        check(hr, "读取文件夹选择框选项")
+        # FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR | FOS_DONTADDTORECENT
+        opts.value |= 0x00000020 | 0x00000040 | 0x00000800 | 0x00000008 | 0x02000000
+        hr = com_call(dialog, 9, ctypes.c_long, [wintypes.DWORD], opts.value)  # SetOptions
+        check(hr, "设置文件夹选择框选项")
+        zh = str(lang or "").lower().startswith("zh")
+        title = "选择图片文件夹" if zh else "Choose an image folder"
+        ok_label = "选择此文件夹" if zh else "Select this folder"
+        com_call(dialog, 17, ctypes.c_long, [wintypes.LPCWSTR], title)        # SetTitle
+        com_call(dialog, 18, ctypes.c_long, [wintypes.LPCWSTR], ok_label)     # SetOkButtonLabel
+        start = _folder_pick_start(initial)
+        if start:
+            iid_item = guid("43826D1E-E718-42EE-BC55-A1E261C37BFE")           # IShellItem
+            hr = shell32.SHCreateItemFromParsingName(
+                start, None, ctypes.cast(ctypes.byref(iid_item), ctypes.c_void_p),
+                ctypes.byref(folder_item))
+            if hr == 0 and folder_item.value:
+                com_call(dialog, 12, ctypes.c_long, [ctypes.c_void_p], folder_item)  # SetFolder
+        if not show:
+            return ""
+        parent = user32.GetForegroundWindow() or None
+        hr = com_call(dialog, 3, ctypes.c_long, [ctypes.c_void_p], parent)    # Show
+        if (hr & 0xFFFFFFFF) == 0x800704C7:                                   # ERROR_CANCELLED
+            return ""
+        check(hr, "打开文件夹选择框")
+        result_item = ctypes.c_void_p()
+        hr = com_call(dialog, 20, ctypes.c_long, [ctypes.POINTER(ctypes.c_void_p)],
+                      ctypes.byref(result_item))
+        check(hr, "读取所选文件夹")
+        try:
+            psz = ctypes.c_void_p()
+            hr = com_call(result_item, 5, ctypes.c_long, [ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
+                          0x80058000, ctypes.byref(psz))                      # SIGDN_FILESYSPATH
+            check(hr, "读取文件夹路径")
+            try:
+                return ctypes.wstring_at(psz.value) if psz.value else ""
+            finally:
+                ole32.CoTaskMemFree(psz)
+        finally:
+            if result_item.value:
+                com_call(result_item, 2, ctypes.c_ulong, [])                  # Release
+    finally:
+        if folder_item.value:
+            com_call(folder_item, 2, ctypes.c_ulong, [])
+        if dialog.value:
+            com_call(dialog, 2, ctypes.c_ulong, [])
+        ole32.CoUninitialize()
+
+
+def _library_record(lib_id: str) -> dict | None:
+    for rec in APP.get("local_libraries") or []:
+        if rec.get("id") == lib_id:
+            return rec
+    return None
+
+
+def add_local_library(raw_path: str, raw_name: str = "") -> tuple[dict, bool]:
+    """登记（或更新名称后重新扫描）一个本地图片文件夹；不移动、不复制原图。"""
+    root = _clean_library_path(raw_path)
+    norm = os.path.normcase(str(root))
+    name = re.sub(r"\s+", " ", str(raw_name or "").strip())[:80]
+    for rec in APP.get("local_libraries") or []:
+        try:
+            if os.path.normcase(str(Path(rec["path"]).resolve())) == norm:
+                if name:
+                    rec["name"] = name
+                ensure_local_index(ctx_for(rec["id"]), force=False)
+                save_state()
+                return rec, False
+        except OSError:
+            continue
+    lid = "lib-" + hashlib.sha1(norm.encode("utf-8")).hexdigest()[:12]
+    rec = {"id": lid, "name": name or root.name or str(root),
+           "path": str(root)}
+    APP.setdefault("local_libraries", []).append(rec)
+    try:
+        ensure_local_index(ctx_for(lid), force=True)
+    except Exception:
+        APP["local_libraries"].remove(rec)
+        shutil.rmtree(LOCAL_LIBRARY_DIR / lid, ignore_errors=True)
+        raise
+    save_state()
+    return rec, True
+
+
+def rescan_local_library(lib_id: str) -> dict:
+    ctx = ctx_for(lib_id)
+    if ctx["builtin"]:
+        raise ValueError("内置图库不需要手动扫描，下载完成后会自动重建")
+    if not ctx["root"].is_dir():
+        raise ValueError(f"本地图库文件夹不存在：{ctx['root']}")
+    ensure_local_index(ctx, force=True)
+    return ctx
+
+
+def remove_local_library(lib_id: str) -> None:
+    rec = _library_record(lib_id)
+    if rec is None:
+        raise ValueError("图库不存在")
+    if APP.get("running") and _running_lib() == lib_id:
+        raise ValueError("这个图库正在轮放，请先停止轮放")
+    APP["local_libraries"].remove(rec)
+    # 收藏夹 / 轮放库是公共的：移除图库时清掉属于它的条目，其余图库的条目保持不动。
+    APP["favorites"] = [f for f in APP.get("favorites", []) if _item_lib(f) != lib_id]
+    APP["slides"] = [f for f in APP.get("slides", []) if _item_lib(f) != lib_id]
+    save_state()
+    shutil.rmtree(LOCAL_LIBRARY_DIR / lib_id, ignore_errors=True)
+    if APP.get("running"):
+        try:
+            running_ctx = ctx_for(_running_lib())
+            left = sync_slideshow(APP["slides"], dest=running_ctx["slideshow_dir"])
+        except ValueError:
+            left = 0
+        if not left:
+            APP["running"] = False
+            APP["running_lib"] = ""
+            save_state()
+
+
+def drop_from_slideshow(target: Path, dest: Path | None = None) -> int:
     """删掉 _slideshow 里指向这张图的硬链接副本（文件名是 `NNN_原名`）。"""
     n = 0
+    out_dir = Path(dest) if dest is not None else SLIDESHOW_DIR
     try:
-        for p in SLIDESHOW_DIR.iterdir():
+        for p in out_dir.iterdir():
             if p.is_file() and len(p.name) > 4 and p.name[4:] == target.name:
                 p.unlink()
                 n += 1
@@ -355,7 +862,13 @@ def show_console() -> None:
 
 
 # ---------------- 退出：/api/quit 与「窗口关掉」两条路 ----------------
-QUIT = {"requested": 0.0, "served": 0.0}
+QUIT = {"requested": 0.0, "served": 0.0, "gen": 0, "lock": threading.Lock()}
+
+
+def mark_page_alive() -> None:
+    """记录一次页面/状态请求；用来区分 F5 刷新与真正关窗。"""
+    with QUIT["lock"]:
+        QUIT["served"] = time.time()
 
 
 def shutdown_server() -> None:
@@ -365,15 +878,25 @@ def shutdown_server() -> None:
     threading.Thread(target=srv.shutdown, daemon=True).start()
 
 
-def request_quit(delay: float = 0.9) -> None:
-    """页面发来的「关窗了」。延时一下再退：这期间如果又有人要页面，说明只是刷新。"""
-    QUIT["requested"] = time.time()
+def request_quit(delay: float = 1.5) -> None:
+    """页面发来的「关窗了」。延时一下再退：这期间如果新页面加载并请求状态，说明只是刷新。
+
+    每次请求带独立代号 gen：连续 F5 时多个延时线程并存，只有最后一次 quit 请求有权决定退出；
+    旧的延时线程必须直接放弃，不能拿新的 requested 去判断，否则会把刷新误判成关窗。
+    """
+    with QUIT["lock"]:
+        QUIT["gen"] += 1
+        gen = QUIT["gen"]
+        QUIT["requested"] = time.time()
 
     def run():
         time.sleep(delay)
-        if QUIT["served"] > QUIT["requested"]:
-            print("[窗口] 只是刷新，继续服务", flush=True)
-            return
+        with QUIT["lock"]:
+            if gen != QUIT["gen"]:
+                return                      # 已有更新的 quit 请求，交给那条定时器判断
+            if QUIT["served"] > QUIT["requested"]:
+                print("[窗口] 只是刷新，继续服务", flush=True)
+                return
         print("[窗口] 已关闭，退出", flush=True)
         shutdown_server()
 
@@ -402,23 +925,61 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):          # 静音访问日志
         pass
 
+    def _lib_id(self, parsed=None, data=None) -> str:
+        if isinstance(data, dict) and str(data.get("lib") or "").strip():
+            return str(data.get("lib")).strip()
+        if parsed is not None:
+            qs = urllib.parse.parse_qs(parsed.query)
+            val = (qs.get("lib") or [""])[0].strip()
+            if val:
+                return val
+        return "default"
+
+    def _text(self, text: str, code: int = 200):
+        body = text.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     # ---------- 路由 ----------
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         if path in ("/", "/wall.html", "/index.html"):
-            return self._page()
+            return self._page("default")
+        m = re.match(r"^/local/([^/]+)/wall\.html$", path)
+        if m:
+            return self._page(urllib.parse.unquote(m.group(1)))
         if path == "/api/state":
-            return self._json({"favorites": APP["favorites"],
+            mark_page_alive()               # 新页面 loadFav() 的状态请求也算“刷新成功”
+            try:
+                ctx = ctx_for(self._lib_id(parsed))
+            except ValueError as exc:
+                return self._json({"error": str(exc)}, 404)
+            try:
+                ss = slideshow_status(_running_lib() if APP["running"] else ctx["id"])
+            except ValueError:
+                ss = slideshow_status(ctx["id"])
+            return self._json({"library": ctx["id"],
+                               "favorites": APP["favorites"],
                                "slides": APP["slides"],
                                "interval": APP["interval"],
                                "running": bool(APP["running"]),
-                               "slideshow": slideshow_status()})
+                               "running_lib": _running_lib() if APP["running"] else "",
+                               "libraries": libraries_info(),
+                               "progress": dict(THUMB_PROGRESS),
+                               "slideshow": ss})
         if path == "/api/info":
-            return self._json({"root": str(ROOT), "current": current_wallpaper(),
+            ctx = ctx_for(self._lib_id(parsed))
+            return self._json({"root": str(ctx["root"]), "library": ctx["id"],
+                               "current": current_wallpaper(),
                                "styles": STYLE_NAMES})
         if path == "/api/slideshow":
-            return self._json(slideshow_status())
+            ctx = ctx_for(self._lib_id(parsed))
+            return self._json(slideshow_status(ctx["id"]))
         if path == "/api/quit":
             return self._quit(parsed)
         return super().do_GET()
@@ -441,6 +1002,44 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": "请求体不是 JSON 对象"}, 400)
 
         try:
+            lib_id = self._lib_id(parsed, data)
+            if path == "/api/libraries/pick-folder":
+                try:
+                    chosen = pick_folder(str(data.get("initial") or ""), str(data.get("lang") or "zh-CN"))
+                except (OSError, ValueError) as exc:
+                    return self._json({"ok": False, "error": str(exc)}, 500)
+                if not chosen:
+                    return self._json({"ok": True, "cancelled": True, "path": ""})
+                return self._json({"ok": True, "cancelled": False, "path": chosen})
+            if path == "/api/libraries/add":
+                rec, created = add_local_library(data.get("path", ""), data.get("name", ""))
+                ctx = ctx_for(rec["id"])
+                images = len(_library_images(ctx["root"])[0])
+                print(f"[本地图库] {'添加' if created else '刷新'} {rec['name']} -> {rec['path']}（{images} 张）",
+                      flush=True)
+                return self._json({"ok": True, "created": created, "images": images,
+                                   "library": {"id": rec["id"], "name": rec["name"],
+                                               "path": rec["path"], "builtin": False},
+                                   "libraries": libraries_info()})
+            if path == "/api/libraries/rescan":
+                lid = str(data.get("id") or "").strip()
+                rescan_local_library(lid)
+                ctx = ctx_for(lid)
+                images = len(_library_images(ctx["root"])[0])
+                print(f"[本地图库] 重新扫描 {ctx['name']}（{images} 张）", flush=True)
+                return self._json({"ok": True, "id": lid, "images": images,
+                                   "libraries": libraries_info()})
+            if path == "/api/libraries/remove":
+                lid = str(data.get("id") or "").strip()
+                remove_local_library(lid)
+                print(f"[本地图库] 移出列表 {lid}（文件未删除）", flush=True)
+                return self._json({"ok": True, "libraries": libraries_info(),
+                                   "favorites": APP["favorites"], "slides": APP["slides"],
+                                   "running": bool(APP["running"]),
+                                   "running_lib": _running_lib() if APP["running"] else ""})
+
+            ctx = ctx_for(lib_id)
+            ctx_root = ctx["root"]
             if path == "/api/fav":
                 items = clean_favorites(data.get("favorites"))
                 APP["favorites"] = items
@@ -449,9 +1048,9 @@ class Handler(SimpleHTTPRequestHandler):
                 print(f"[收藏] {len(items)} 张", flush=True)
                 return self._json({"ok": True, "favorites": items})
             if path == "/api/slides":
-                old_hrefs = [f["href"] for f in APP["slides"]]
+                old_keys = [_item_key(f) for f in APP["slides"]]
                 items = clean_favorites(data.get("slides"))
-                new_hrefs = [f["href"] for f in items]
+                new_keys = [_item_key(f) for f in items]
                 APP["slides"] = items
                 save_state()
                 # 轮放正在跑的时候，Windows 指向的是 _slideshow 里的硬链接副本。
@@ -460,15 +1059,20 @@ class Handler(SimpleHTTPRequestHandler):
                 synced = 0
                 # 仅修复 thumb 等元数据、图片顺序没变时不要重建 _slideshow：
                 # 否则启动时自动修缩略图也会动到正在播放的目录。
-                if APP["running"] and old_hrefs != new_hrefs:
-                    synced = sync_slideshow([f["href"] for f in items])
-                    if synced:
-                        print(f"[Windows 轮放] 目录已更新为 {synced} 张（下次开始时生效）", flush=True)
-                print(f"[轮放库] {len(items)} 张" + ("（轮放目录已更新）" if synced else ""), flush=True)
+                if APP["running"] and old_keys != new_keys:
+                    try:
+                        run_ctx = ctx_for(_running_lib())
+                        synced = sync_slideshow(items, dest=run_ctx["slideshow_dir"])
+                        if synced:
+                            print(f"[Windows 轮放] 目录已更新为 {synced} 张（下次开始时生效）", flush=True)
+                    except ValueError:
+                        synced = 0
+                print(f"[轮放库] {len(items)} 张"
+                      + ("（轮放目录已更新）" if synced else ""), flush=True)
                 return self._json({"ok": True, "slides": items, "synced": bool(synced),
                                    "applied": False})
             if path == "/api/interval":
-                sec = max(1, min(int(data.get("sec") or 5), 86400))
+                sec = max(1, min(int(data.get("sec") or APP.get("interval") or 5), 86400))
                 APP["interval"] = sec
                 save_state()
                 # 轮放正在跑：光记数字没用，得把新间隔写进 Windows 的幻灯片设置。
@@ -483,22 +1087,28 @@ class Handler(SimpleHTTPRequestHandler):
                 # 第一张重新开始，这一点写进了前端提示里。
                 applied = False
                 out = ""
-                if APP["running"] and SLIDESHOW_DIR.is_dir():
+                if APP["running"]:
                     try:
-                        has_img = any(p.is_file() for p in SLIDESHOW_DIR.iterdir())
-                    except OSError:
-                        has_img = False
-                    if has_img:
-                        applied, out = _run_ps(
-                            ["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(sec)])
-                        print(f"[Windows 轮放] 间隔改成 {sec}s -> {out}", flush=True)
+                        out_dir = ctx_for(_running_lib())["slideshow_dir"]
+                    except ValueError:
+                        out_dir = None
+                    if out_dir is not None and out_dir.is_dir():
+                        try:
+                            has_img = any(p.is_file() for p in out_dir.iterdir())
+                        except OSError:
+                            has_img = False
+                        if has_img:
+                            applied, out = _run_ps(
+                                ["-Folder", str(out_dir), "-Seconds", str(sec)])
+                            print(f"[Windows 轮放] 间隔改成 {sec}s -> {out}", flush=True)
                 return self._json({"ok": True, "interval": sec, "applied": applied})
             if path == "/api/wallpaper":
-                img = safe_image(data.get("path", ""))
+                img = safe_image(data.get("path", ""), ctx_root)
                 style = str(data.get("style") or "fill")
                 set_wallpaper(img, style)
                 was_running = bool(APP["running"])
                 APP["running"] = False        # 手动设壁纸会把幻灯片顶掉，账要跟着改
+                APP["running_lib"] = ""
                 if was_running:
                     save_state()
                 print(f"[壁纸] {img.name}  样式={STYLE_NAMES.get(style, style)}"
@@ -506,97 +1116,131 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"ok": True, "applied": str(img),
                                    "style": STYLE_NAMES.get(style, style),
                                    "stopped_slideshow": was_running,
-                                   "slideshow": slideshow_status()})
+                                   "slideshow": slideshow_status(ctx["id"])})
             if path == "/api/delete":
-                img = safe_image(data.get("path", ""))
-                if SLIDESHOW_DIR in img.parents:
-                    raise ValueError("这是轮放用的副本，不是原图；请先在收藏夹 / 轮放库里移出再删原图")
-                rel = img.relative_to(ROOT).as_posix()
-                thumb = thumb_of(img)
+                img = safe_image(data.get("path", ""), ctx_root)
+                if ctx["slideshow_dir"] in img.parents:
+                    raise ValueError("这是轮放用的副本，不是原图；请先在收藏夹 / 轮放库里移出再删除原图")
+                rel = img.relative_to(ctx_root).as_posix()
+                deleted_key = (ctx["id"], rel)
+                was_fav = any(_item_key(f) == deleted_key for f in APP["favorites"])
+                was_slide = any(_item_key(f) == deleted_key for f in APP["slides"])
+                thumb = thumb_of(img, ctx_root)
                 size = img.stat().st_size
-                img.unlink()
+                # 先真正移入回收站；这一步失败就抛错中止，不改状态、不删缩略图。
+                recycle_file(img)
                 if thumb and thumb.is_file():
-                    thumb.unlink()
-                links = drop_from_slideshow(img)
-                # 删掉的图同时从收藏夹和轮放库里摘掉（两个集合各存各的）
-                for key in ("favorites", "slides"):
-                    before = len(APP[key])
-                    APP[key] = [f for f in APP[key] if f["href"] != rel]
-                    if len(APP[key]) != before:
-                        save_state()
+                    try:
+                        thumb.unlink()
+                    except OSError as exc:
+                        print("[删除] 缩略图缓存清理失败：", exc, flush=True)
+                links = drop_from_slideshow(img, ctx["slideshow_dir"])
+                # 收藏夹 / 轮放库是全局公共的：只摘掉“这个图库里的这个相对路径”。
+                if was_fav:
+                    APP["favorites"] = [f for f in APP["favorites"] if _item_key(f) != deleted_key]
+                if was_slide:
+                    APP["slides"] = [f for f in APP["slides"] if _item_key(f) != deleted_key]
+                if was_fav or was_slide:
+                    save_state()
 
                 # 轮放正在跑：只把目录同步一下，不重新 SetSlideshow。
-                # 正在看的那一轮不会被打断；已经被删的那张如果正好轮到，Windows 会跳到下一张。
+                # 正在看的那一轮不会被打断；已被删除的那张如果正好轮到，Windows 会跳到下一张。
                 note = ""
-                if APP["running"]:
-                    rest = [f["href"] for f in APP["slides"]]
-                    left = sync_slideshow(rest)
+                if APP["running"] and was_slide:
+                    try:
+                        run_ctx = ctx_for(_running_lib())
+                        left = sync_slideshow(APP["slides"], dest=run_ctx["slideshow_dir"])
+                    except ValueError:
+                        left = 0
                     if left:
                         note = f"  轮放目录剩 {left} 张（下次开始时生效）"
                         print(f"[Windows 轮放] 目录更新，剩 {left} 张（下次开始时生效）", flush=True)
                     else:
                         # 轮放库被删空了：没东西可转，账上标成停止，别留一个指向空目录的幻灯片
                         APP["running"] = False
+                        APP["running_lib"] = ""
                         save_state()
                         note = "  轮放库已空，轮放停止"
                         print("[Windows 轮放] 轮放库已空，轮放停止", flush=True)
                 stats = {}
-                with INDEX_LOCK:
-                    try:
-                        stats = B.build_index(ROOT, INDEX)
-                    except Exception as exc:          # noqa: BLE001
-                        print("索引重建失败：", exc, flush=True)
-                print(f"[删除] {rel}  {size / 1048576:.1f} MB  "
+                try:
+                    stats = rebuild_ctx_index(ctx)
+                except Exception as exc:              # noqa: BLE001
+                    print("索引重建失败：", exc, flush=True)
+                print(f"[删除] {rel} 已移入回收站  {size / 1048576:.1f} MB  "
                       f"轮放副本 {links} 张  索引剩 {stats.get('images')} 张{note}", flush=True)
-                return self._json({"ok": True, "deleted": rel, "images": stats.get("images"),
+                try:
+                    ss = slideshow_status(_running_lib() if APP["running"] else ctx["id"])
+                except ValueError:
+                    ss = slideshow_status(ctx["id"])
+                return self._json({"ok": True, "recycled": True, "deleted": rel,
+                                   "images": stats.get("images"),
                                    "favorites": APP["favorites"],
                                    "slides": APP["slides"],
-                                   "slideshow": slideshow_status()})
+                                   "slideshow": ss})
             if path == "/api/reveal":
-                img = safe_image(data.get("path", ""))
+                img = safe_image(data.get("path", ""), ctx_root)
                 subprocess.Popen(["explorer", "/select,", str(img)])
                 return self._json({"ok": True})
             if path == "/api/slideshow":
                 action = str(data.get("action") or "")
                 if action == "start":
-                    items = data.get("items") or [f["href"] for f in APP["slides"]]
-                    secs = max(1, min(int(data.get("interval") or APP["interval"]), 86400))
-                    n = sync_slideshow(items)
+                    raw_items = data.get("items")
+                    if isinstance(raw_items, list) and raw_items:
+                        items = clean_favorites([
+                            it if isinstance(it, dict) else {"href": it} for it in raw_items])
+                    else:
+                        items = APP["slides"]
+                    secs = max(1, min(int(data.get("interval") or APP.get("interval") or 5), 86400))
+                    n = sync_slideshow(items, dest=ctx["slideshow_dir"])
                     if not n:
                         return self._json({"error": "列表里没有可用的图片"}, 400)
-                    APP["interval"] = secs
-                    ok, out = _run_ps(["-Folder", str(SLIDESHOW_DIR), "-Seconds", str(secs)])
+                    ok, out = _run_ps(["-Folder", str(ctx["slideshow_dir"]), "-Seconds", str(secs)])
                     print(f"[Windows 轮放] {n} 张 / {secs}s -> {out}", flush=True)
                     if not ok:
                         return self._json({"ok": False, "error": out}, 200)
+                    APP["slides"] = items
+                    APP["interval"] = secs
                     APP["running"] = True
+                    APP["running_lib"] = ctx["id"]
                     save_state()
                     if HIDE_CONSOLE:
                         hide_console()
-                    return self._json({"ok": True, **slideshow_status()})
+                    return self._json({"ok": True, **slideshow_status(ctx["id"])})
                 if action == "stop":
-                    items = data.get("items") or [f["href"] for f in APP["slides"]]
-                    first = None
-                    for rel in items:
+                    stop_ctx = ctx
+                    if APP["running"]:
                         try:
-                            first = safe_image(rel)
+                            stop_ctx = ctx_for(_running_lib())
+                        except ValueError:
+                            stop_ctx = ctx
+                    items = data.get("items") or APP["slides"]
+                    first = None
+                    for it in items:
+                        try:
+                            if isinstance(it, dict):
+                                base = ctx_for(_item_lib(it))["root"]
+                            else:
+                                base = stop_ctx["root"]
+                            first = safe_image(_item_href(it), base)
                             break
                         except ValueError:
                             continue
                     if first is None:
                         try:
-                            first = next(p for p in SLIDESHOW_DIR.iterdir() if p.is_file())
+                            first = next(p for p in stop_ctx["slideshow_dir"].iterdir() if p.is_file())
                         except (OSError, StopIteration):
                             first = None
                     if first is None:
                         return self._json({"error": "没有可恢复的图片"}, 400)
                     ok, out = _run_ps(["-Single", str(first)])
                     APP["running"] = False
+                    APP["running_lib"] = ""
                     save_state()
                     print(f"[Windows 轮放] 停止 -> {out}", flush=True)
                     if HIDE_CONSOLE:
                         show_console()
-                    return self._json({"ok": ok, **slideshow_status()})
+                    return self._json({"ok": ok, **slideshow_status(ctx["id"])})
                 return self._json({"error": "action 只能是 start / stop"}, 400)
             return self._json({"error": "not found"}, 404)
         except ValueError as exc:
@@ -612,19 +1256,38 @@ class Handler(SimpleHTTPRequestHandler):
         request_quit()
         return self._json({"ok": True, "bye": True})
 
-    def _page(self):
-        QUIT["served"] = time.time()      # 有页面请求 = 没在关窗（刷新会取消退出）
-        html = INDEX.read_text(encoding="utf-8")
+    def _page(self, lib_id: str = "default"):
+        mark_page_alive()                 # 有页面请求 = 没在关窗（刷新会取消退出）
+        try:
+            ctx = ctx_for(lib_id)
+        except ValueError:
+            return self._text("图库不存在", 404)
+        if not ctx["builtin"]:
+            try:
+                ensure_local_index(ctx)
+            except Exception as exc:              # noqa: BLE001
+                return self._text("本地图库无法打开：" + str(exc), 503)
+        elif not ctx["index"].is_file():
+            try:
+                with INDEX_LOCK:
+                    B.build_index(ROOT, INDEX)
+            except Exception as exc:              # noqa: BLE001
+                return self._text("图库索引不存在，且重建失败：" + str(exc), 503)
+        try:
+            html = ctx["index"].read_text(encoding="utf-8")
+        except OSError as exc:
+            return self._text("图库页面读取失败：" + str(exc), 503)
         # 窗口标题固定成程序名：Chrome --app 的标题栏取的就是 <title>，
         # 旧 wall.html 里还是「目录名 (N)」，这里统一盖掉（新生成的页面已经是这个标题）。
         html = re.sub(r"<title>.*?</title>", "<title>wallhaven-gallery</title>",
                       html, count=1, flags=re.S)
         # 页面没有 <head>，把 token 插在 charset 后面（找不到就退回插到最前面）
+        inject = serve_bootstrap(ctx["id"])
         if '<meta charset="utf-8">' in html:
             html = html.replace('<meta charset="utf-8">',
-                                '<meta charset="utf-8">' + INJECT, 1)
+                                '<meta charset="utf-8">' + inject, 1)
         else:
-            html = INJECT + html
+            html = inject + html
         body = html.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -642,18 +1305,46 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def translate_path(self, path):
-        """图片/缩略图都从图库根目录取（html 里的相对路径正好对得上）。"""
-        rel = urllib.parse.urlparse(path).path.lstrip("/")
+        """默认图库从 ROOT 取静态文件；/local/<id>/... 从对应的本地图库目录取。"""
+        raw = urllib.parse.urlparse(path).path
+        m = re.match(r"^/local/([^/]+)/(.*)$", raw)
+        if m:
+            try:
+                ctx = ctx_for(urllib.parse.unquote(m.group(1)))
+            except ValueError:
+                return str(ROOT / "__denied__")
+            base = ctx["root"]
+            rel = urllib.parse.unquote(m.group(2)).lstrip("/")
+            target = (base / rel).resolve()
+            if base not in target.parents and target != base:
+                return str(base / "__denied__")
+            return str(target)
+        rel = raw.lstrip("/")
         target = (ROOT / urllib.parse.unquote(rel)).resolve()
         if ROOT not in target.parents and target != ROOT:
             return str(ROOT / "__denied__")
         return str(target)
 
 
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-]
+def _browser_candidates() -> list:
+    """按 Chrome 优先、Edge 兜底的顺序找浏览器；路径从环境变量和 PATH 推导，不写死盘符。"""
+    out = []
+    browsers = (
+        ("chrome.exe", ("Google", "Chrome", "Application", "chrome.exe")),
+        ("msedge.exe", ("Microsoft", "Edge", "Application", "msedge.exe")),
+    )
+    for exe_name, parts in browsers:
+        found = shutil.which(exe_name)
+        if found and found not in out:
+            out.append(found)
+        for env_name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            base = os.environ.get(env_name)
+            if not base:
+                continue
+            path = str(Path(base).joinpath(*parts))
+            if path not in out:
+                out.append(path)
+    return out
 
 
 def _centered_window(width: int = 1500, height: int = 950) -> tuple:
@@ -702,7 +1393,7 @@ def open_app_window(url: str):
     下次启动就会「交给已有实例」，守望那条路就失效。
     """
     w, h, x, y = _centered_window()
-    for exe in CHROME_CANDIDATES:
+    for exe in _browser_candidates():
         if Path(exe).exists():
             return subprocess.Popen([
                 exe, f"--app={url}",
@@ -749,7 +1440,7 @@ def index_stale() -> bool:
     典型场景：先点了 run-serve（那时没图，生成了空页面），再去 run-wallhaven
     下一批，回来点 serve —— 索引不会自己更新，用户看到的是空白图库。
     """
-    if not INDEX.is_file():
+    if not INDEX.is_file() or not _index_template_ok(INDEX):
         return True
     try:
         idx_t = INDEX.stat().st_mtime
@@ -817,6 +1508,7 @@ def main() -> None:
     print(f"图库目录 : {ROOT}")
     print(f"服务地址 : {url}")
     print(f"收藏夹   : {len(APP['favorites'])} 张   轮放库: {len(APP['slides'])} 张（存在 {STATE_FILE.name}）")
+    print(f"本地图库 : {len(APP.get('local_libraries') or [])} 个")
     print(f"填充方式 : {STYLE_NAMES[args.style]}（换图时生效）")
     print("关掉窗口就等于关掉本程序。", flush=True)
 

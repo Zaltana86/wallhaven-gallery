@@ -226,11 +226,13 @@ start "" "%~dp0run-serve.exe" %*
 
 def find_csc() -> str:
     """找 .NET Framework 4.x 的 csc.exe（Windows 10/11 和 GitHub windows runner 自带）。"""
-    windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows"
-    candidates = [
-        Path(windir) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe",
-        Path(windir) / "Microsoft.NET" / "Framework" / "v4.0.30319" / "csc.exe",
-    ]
+    windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot")
+    candidates = []
+    if windir:
+        candidates = [
+            Path(windir) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe",
+            Path(windir) / "Microsoft.NET" / "Framework" / "v4.0.30319" / "csc.exe",
+        ]
     for p in candidates:
         if p.is_file():
             return str(p)
@@ -527,4 +529,3 @@ if __name__ == "__main__":
     print("好了，两个包都在 dist/ 下：")
     for p in zips:
         print("  " + p.name)
-

@@ -33,6 +33,11 @@ out of the box.
   actions in a floating dock.
 - **Favorites and a dedicated slideshow library** — two independent lists. The library feeds
   Windows' native desktop slideshow and keeps playing after you close the app.
+- **Local libraries** — register any folder of images from `▦ Local library`. Each folder gets the
+  same gallery, filters, favorites and slideshow features while its files stay exactly where they are.
+- **Built for large folders** — a JavaScript masonry grid lays out cards independently and creates
+  card controls on demand, while missing thumbnails are generated in parallel under a memory cap
+  with live progress in the status line. Existing thumbnails are reused on later scans.
 - **Local and private** — the viewer binds `127.0.0.1` only, protects its API with a per-launch
   token, and never sends telemetry anywhere.
 
@@ -87,7 +92,7 @@ Useful `wall_serve.py` options:
 
 ### Top bar
 
-From left to right: the gallery title, the filter dropdown, the `Showing X / Y` counter,
+From left to right: the gallery title, **Local library**, the filter dropdown, the `Showing X / Y` counter,
 **Favorites**, **Slideshow library**, **Start / Stop slideshow**, and the **中 / EN** language
 switch. The bar floats over the wall while scrolling.
 
@@ -101,7 +106,7 @@ switch. The bar floats over the wall while scrolling.
   bottom gradient, and slides in the action buttons.
 - `♡` favorites the image; `♡` becomes `♥` and stays visible. `▤` adds it to the slideshow
   library and changes to a blue `✓`; clicking it again removes the image after confirmation.
-  `✕` deletes the original from disk after confirmation.
+  `✕` sends the original to the Windows Recycle Bin after confirmation and removes the card; it can be restored from the Recycle Bin.
 - Clicking a card opens the lightbox. `Enter` / `Space` does the same when the card has keyboard
   focus. `Ctrl` / `Cmd` / `Shift`-click or middle-click opens the original in a new browser tab.
 - Cards are native buttons, so Chrome no longer shows a long URL preview bubble in the bottom-left
@@ -125,12 +130,14 @@ switch. The bar floats over the wall while scrolling.
 | Reset zoom | Double-click again (also resets when changing image or closing) |
 | Set as wallpaper | **Set as wallpaper** in the bottom dock |
 | Favorite / add to library | **♡ Favorite** / **▤ Add to library** (labels reflect current state) |
-| Show in Explorer / delete | **Show in folder** / **Delete** |
+| Show in Explorer / delete | **Show in folder** / **Delete** (moves the image to the Windows Recycle Bin) |
 
 Paging stays within the list you opened the lightbox from: the current filtered grid, Favorites,
 or the slideshow library. Adjacent images are preloaded, and large preloads are released when the
-lightbox closes. The dock shows index, resolution, file size, purity, ratio, and bucket, in the
-currently active language.
+lightbox closes. The dock shows the position (`index / total`), the image filename, resolution,
+file size, purity, ratio, and bucket, in the currently active language. Local libraries show the
+original filename; built-in Wallhaven images show their downloaded filename (Wallhaven's API has
+no separate title or description field — only the work ID and tags).
 
 ### Favorites vs. slideshow library
 
@@ -152,18 +159,63 @@ removing something from the library does not un-favorite it.
 - Manually setting a wallpaper stops the running slideshow. Setting a single image never deletes
   your library.
 
+### Local libraries
+
+The built-in library scans the download root (`src/wallhaven/wallpaper`). Click **▦ Local library** to add
+any existing image folder from your machine.
+
+- Paste a folder path (for example `Pictures\Wallpapers`; relative paths start from the gallery program
+  folder, or paste a path copied from Explorer), or click the folder icon to the right of the path
+  box to pick a folder in a native Windows folder dialog — the chosen path is filled in
+  automatically. Optionally enter a display name, then choose **Add & open**. The folder is scanned
+  recursively for `.jpg/.jpeg/.png/.bmp` images; nothing is moved, copied, renamed, or uploaded.
+- First scan builds the same gallery page. Every subfolder that directly contains images becomes a
+  category; images placed directly in the selected folder appear under `根目录` (root). Hidden dot-folders,
+  `_thumbs`, `_slideshow`, `_videos`, and build caches are skipped. Files are grouped by their real aspect
+  ratio and resolution bucket, so the filter tree works on arbitrary folders too.
+- Thumbnails are generated in each collection's `_thumbs/` directory, exactly like the built-in library.
+  Missing thumbnails are generated in parallel by a worker pool (up to 12 threads, bounded by
+  available memory so several huge PNGs cannot exhaust RAM). The status line shows live progress
+  such as `Generating thumbnails… 1233 / 1854` and then `Building the gallery index…`. Thumbnails
+  are written atomically; existing caches are reused, so later opens and **Rescan** are fast. Use
+  **Rescan** after adding or removing files in that folder. Unreadable source images are skipped.
+- **Favorites, the slideshow library, and its interval are shared by every library.** An image favorited or
+  added to the slideshow library from a local folder appears in the same lists when viewing the built-in
+  library and vice versa. Each item remembers which library it came from, so thumbnails, the lightbox,
+  wallpaper setting, reveal, and delete still resolve to the correct source. Only the URL filter selection
+  and generated index/thumbnail cache stay per library; local library pages and slideshow links live under
+  `src/wallhaven/.local_libraries/<id>/` (ignored by git).
+- The **▦ Local library** dialog lists every registered folder. **Open** switches to another library;
+  **Rescan** rebuilds its index; **Remove** removes it from the list without touching the folder, removes
+  its entries from the shared favorites/slideshow library, and resyncs a running slideshow. Missing folders
+  are badged and can only be removed or restored on disk.
+- Running state and interval are global too: every library page shows the same Start/Stop button and
+  controls the same Windows slideshow, which can mix images from several libraries. A local library that
+  is currently supplying the running slideshow's folder must be stopped before it can be removed.
+- These actions require the local service (`run-serve.exe` / `wall_serve.py`). Opening the HTML via
+  `file://` still works for the built-in library only, using browser-local storage.
+
 ### Deleting images
 
-Every delete asks for confirmation first. Confirming removes the original file, its cached
-thumbnail, its `_slideshow` hard link (if present), removes it from favorites and the library in
-the saved state, and rebuilds the gallery index. This cannot be undone.
+The **✕** control asks for confirmation first. Confirming sends the original file to the **Windows
+Recycle Bin** through the Shell API, so it can still be restored from Windows. The gallery then removes
+its cached thumbnail and `_slideshow` hard link, removes the item from the shared Favorites and
+slideshow library if present, and rebuilds the gallery index. If the location does not support the
+Recycle Bin or the recycle operation fails, the file and saved state are left untouched and an error is
+shown.
 
 ### State files and cache
 
 - `src/wallhaven/app_state.json` (next to `wall_serve.py`; portable: `wallhaven/app_state.json`)
-  stores `favorites`, `slides`, `interval`, `running`, and the last `port`. It is ignored by git.
-- Windows' slideshow folder is `_slideshow/` under the image root. It contains hard links (or
-  copies across drives) and is excluded from the gallery index.
+  stores the global `favorites` and `slides` lists (each item carries a `lib` field naming its source
+  library), global `interval`, `running`, `running_lib`, the `local_libraries` registry (id/name/path),
+  and the last `port`. It is ignored by git.
+- `src/wallhaven/.local_libraries/<id>/` holds the generated page, `_slideshow/` links, and other cache
+  for each registered local folder. It is ignored by git and safe to delete when the app is closed; the
+  next scan regenerates it. The source images and their `_thumbs/` folders are never moved there.
+- Windows' slideshow folder is `_slideshow/` under the image root or the local library cache of the page
+  that started playback. It contains hard links (or copies across drives) for every available item in
+  the shared slideshow list, across libraries, and is excluded from the gallery index.
 - Thumbnails live in each collection's `_thumbs/` cache and are generated/reused automatically.
 - Only the nearby viewport keeps decoded thumbnail backgrounds; far-off images are released and
   restored in batches as you scroll back.
@@ -303,6 +355,7 @@ src/wallhaven/                  runtime code: downloader, viewer, index, login
 src/wallhaven/wallpaper/        default image output (ignored) + generated wall.html
 src/wallhaven/common/jsonc.py   comment-tolerant JSON helper
 src/wallhaven/app_state.json    favorites, library, interval, port (ignored)
+src/wallhaven/.local_libraries/  generated local-library pages and slideshow links (ignored)
 src/danbooru/                   Danbooru downloader
 src/bilibili/                   Bilibili comment exporter
 src/HANDOFF.md                  development notes and gotchas (Chinese)
@@ -330,6 +383,16 @@ dist/                           generated release zips (ignored)
   to a plain ASCII path and add an exclusion.
 - **Broken thumbnails / blank gallery:** keep the folder intact and run `run-serve.exe` again; it
   rebuilds a stale index and regenerates missing `_thumbs/`.
+- **Adding a local library says `not found`:** the window is still connected to an older background
+  process. Close every gallery window, reopen `run-serve.exe`, then refresh the window before
+  retrying. Copy the path from Explorer's address bar instead of retyping it; Chinese characters,
+  `-` versus `_`, and the drive letter must match disk exactly.
+- **A local library is marked missing or shows 0 images:** check the folder path first. Local
+  libraries only show `.jpg/.jpeg/.png/.bmp` files and skip dot-folders, `_thumbs`, `_videos`, and
+  `__pycache__`. After adding or removing pictures in a working folder, open **▦ Local library** and
+  choose **Rescan**. The first scan of a very large folder has to decode every new image and can
+  still take several minutes (watch the progress in the status line); cached rescans take seconds.
+  If only a few pictures never get a thumbnail, those source files may be corrupted.
 - **Antivirus flags the app:** it launches Chrome and writes the wallpaper registry key; add an
   exclusion for the folder.
 - To uninstall, delete the folder. Nothing is stored in the registry permanently.
@@ -345,6 +408,6 @@ Stand-alone pieces worth lifting (see `LICENSE.txt` — free to use, keep the at
 | File | What you can lift |
 |---|---|
 | `src/wallhaven/common/jsonc.py` | ~100 lines of JSON comment stripping (`#` / `//` / `/* */`) that leaves those characters alone inside strings |
-| `src/wallhaven/build_index.py` | Directory-tree → category/purity/ratio/resolution tree modelling, CSS multi-column masonry, paint-only hover zoom, viewport thumbnail windowing |
+| `src/wallhaven/build_index.py` | Directory-tree → category/purity/ratio/resolution tree modelling, JavaScript masonry layout, paint-only hover zoom, viewport thumbnail windowing |
 | `tools/build_dist.py` | Shipping a portable app with python-build-standalone as the runtime — no PyInstaller, no packer signature, ~40 MB trimmed to a ~16 MB zip |
 | `src/wallhaven/wall_serve.py` | Local `127.0.0.1` server + Chrome `--app` frameless window as the client; closing the window kills the process. No Electron |

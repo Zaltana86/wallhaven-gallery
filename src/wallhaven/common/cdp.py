@@ -8,6 +8,7 @@ CDP 命令参考：https://chromedevtools.github.io/devtools-protocol/
 """
 import json
 import os
+import shutil
 import subprocess
 import time
 import urllib.request
@@ -78,15 +79,21 @@ class CDP:
 
     @staticmethod
     def _find_chrome():
-        candidates = [
-            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-            os.path.expanduser(r"~\AppData\Local\Google\Chrome\Application\chrome.exe"),
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        ]
+        candidates = []
+        browsers = (
+            ("chrome.exe", ("Google", "Chrome", "Application", "chrome.exe")),
+            ("msedge.exe", ("Microsoft", "Edge", "Application", "msedge.exe")),
+        )
+        for exe_name, parts in browsers:
+            found = shutil.which(exe_name)
+            if found:
+                candidates.append(found)
+            for env_name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+                base = os.environ.get(env_name)
+                if base:
+                    candidates.append(str(Path(base).joinpath(*parts)))
         for path in candidates:
-            if Path(path).exists():
+            if Path(path).is_file():
                 return path
         return None
 

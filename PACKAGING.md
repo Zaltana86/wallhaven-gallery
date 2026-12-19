@@ -44,7 +44,7 @@ wallhaven-gallery-0.3.1-portable/
 
 - 没有 `pyvenv.cfg`，`sys.prefix` 跟着 `python.exe` 所在位置算 —— **整个目录能随便改名、搬家**，
   路径带空格甚至中文也能跑（实测过）。
-- 不写注册表、不碰系统 PATH、不依赖已装的 Python，`PATH` 只剩 `C:\Windows\System32` 也能跑。
+- 不写注册表、不碰系统 PATH、不依赖已装的 Python，`PATH` 只剩系统目录也能跑。
 - 依赖用 `uv pip install --python python\python.exe --link-mode copy -r requirements.txt`
   直接装进运行时的 `Lib\site-packages`，对方第一次运行不用联网。
 
@@ -194,15 +194,15 @@ uv tool install dist/wallhaven_dl-0.3.1-py3-none-any.whl
 ```dockerfile
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends chromium \
- && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
+ && apt-get clean
+WORKDIR app
 COPY requirements.txt . && RUN pip install --no-cache-dir -r requirements.txt
 COPY wallhaven danbooru ./
-ENV CHROME=/usr/bin/chromium
+ENV CHROME=chromium
 CMD ["python", "-X", "utf8", "wallhaven/wallpaper.py"]
 ```
 
-挂载 `-v D:/pics:/app/wallhaven/wallpaper`，配置走挂进容器的 `config.json`。
+用 Docker 把宿主机的图片目录挂载到容器工作目录下的 `wallhaven/wallpaper`（宿主机源路径用相对路径，例如 `./pics`），配置走挂进容器的 `config.json`。
 
 - 登录这一步麻烦：CDP 要真实浏览器过 Cloudflare，容器里得 headful + VNC（noVNC 或 x11vnc），
   或者**在宿主机登录好，把 `auth.json` 挂进容器**（推荐，省事）。

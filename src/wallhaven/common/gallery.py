@@ -2,8 +2,8 @@
 """Build a clickable thumbnail wall for a folder of images.
 
 Usage:
-    uv run gallery.py D:\\pics\\completely_nude_uncensored
-    uv run gallery.py D:\\pics\\completely_nude_uncensored -o wall.html
+    uv run gallery.py pictures
+    uv run gallery.py pictures -o wall.html
 
 Opens nothing automatically; the HTML uses relative paths so it works
 straight from disk (file://) without a server.

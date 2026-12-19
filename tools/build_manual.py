@@ -17,6 +17,7 @@
 import base64
 import io
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -94,7 +95,7 @@ then open the local gallery with <b>run-serve.exe</b>.
 
 <h2>1. Getting started</h2>
 <ol>
-  <li>Extract the zip to a simple local folder, for example <code>D:\wallhaven</code>.
+  <li>Extract the zip to a short folder with an ASCII-only path, for example a folder named <code>wallhaven</code>.
       Avoid spaces, non-ASCII characters, the Desktop and <code>Program Files</code>;
       the app needs write access to its own folder.</li>
   <li>Double-click <code>run-login.cmd</code> and sign in to wallhaven in the Chrome window.
@@ -208,6 +209,9 @@ you type them there. If filled in, they are stored as plain text, so do not shar
 <p>Double-click <code>run-serve.exe</code> to open the gallery. Click a thumbnail to view it full
 screen; use <code>←</code> and <code>→</code> to move between images and <code>Esc</code> to
 close the full-screen view.</p>
+<p>The bottom bar shows the position (index / total), the image filename, resolution, file size and
+filter details. Wallhaven's API has no separate title or description field, so built-in images show
+their downloaded filename; local libraries show the original filename.</p>
 <p>To save an image to your favorites, click <b>♡</b> on its thumbnail or in the full-screen
 view. The <b>♥ Favorites</b> button in the top bar opens the list, and <b>×</b> removes an image
 from it.</p>
@@ -215,8 +219,28 @@ from it.</p>
 the full-screen view, to add an image. Open <b>▤ Library</b> in the top bar to set the interval
 and start or stop playback. Windows plays the images in this library, not your favorites, and
 the slideshow keeps running after you close the gallery window.</p>
-<p>Click <b>✕</b> on a thumbnail, or “Delete” below the full-screen image, to remove an image.
-After you confirm, the file is deleted from disk and cannot be recovered.</p>
+<p><b>Using your own image folders.</b> The top bar has a <b>▦ Local library</b> button for folders
+that already exist on your computer. Paste a folder path (for example
+<code>Pictures\Wallpapers</code>; relative paths start from the gallery program folder, or paste a
+folder path copied from Explorer), or click the folder icon at the right of the path box to choose
+a folder in a native Windows dialog — the selected path is filled in automatically. Optionally
+give it a name, then choose <b>Add &amp; open</b>. The gallery scans <code>.jpg</code>,
+<code>.jpeg</code>, <code>.png</code>, and <code>.bmp</code> files inside that folder and never
+moves or uploads them. The first scan creates cached <code>_thumbs</code> thumbnails inside each
+image folder, just like the built-in gallery. Missing thumbnails are generated in parallel (up to
+12 worker threads, bounded by available memory) and the status line shows live progress such as
+“Generating thumbnails… 1233 / 1854”; existing caches are reused so later scans are fast.
+Unreadable source images are skipped.</p>
+<p>Favorites, the slideshow library, and its interval are shared by every library: an image collected in
+one folder appears in the same lists everywhere. Only the filter selection and cached index stay per folder.
+Open <b>▦ Local library</b> again to switch folders, <b>Rescan</b> after adding or removing pictures, or
+<b>Remove</b> a folder from the list. Removing also removes that folder's entries from the shared favorites
+and slideshow library, but never deletes the folder or its images. Every library page controls the same
+Windows slideshow; stop playback before removing the local library that is currently supplying it.</p>
+<p>Click <b>✕</b> on a thumbnail, or “Delete” below the full-screen image, to move an image to the
+Windows Recycle Bin. After you confirm, the original can still be restored from the Recycle Bin; it is
+removed from the gallery, Favorites, and the slideshow library, and the index is rebuilt. If the location
+does not support the Recycle Bin or the operation fails, the file is left untouched and an error is shown.</p>
 <p>The button below the full-screen image sets the current image as your desktop wallpaper.
 Closing the gallery window exits the viewer started by <code>run-serve.exe</code>.</p>
 
@@ -236,7 +260,7 @@ Closing the gallery window exits the viewer started by <code>run-serve.exe</code
 <tr><th>Problem</th><th>What to do</th></tr>
 <tr><td>A .cmd window flashes and closes immediately</td>
     <td>The path may contain non-ASCII characters or spaces, or security software blocked it.
-        Move the whole folder to a plain path such as <code>D:\wallhaven</code> and add it to
+        Move the whole folder to a short ASCII path (for example a folder named <code>wallhaven</code>) and add it to
         your antivirus exclusions.</td></tr>
 <tr><td>No NSFW images</td>
     <td>Check that NSFW is enabled for your account and run <code>run-login.cmd</code> again,
@@ -247,6 +271,15 @@ Closing the gallery window exits the viewer started by <code>run-serve.exe</code
 <tr><td>Broken thumbnails or an empty gallery</td>
     <td>Keep the folder structure intact and double-click <code>run-serve.exe</code> again.
         It rebuilds the index and any missing thumbnails.</td></tr>
+<tr><td>Adding a local library says <code>not found</code></td>
+    <td>The gallery window may still be connected to an older background process. Close all
+        gallery windows, reopen <code>run-serve.exe</code>, then refresh the window before adding
+        the folder. Paste the path from Explorer's address bar so every character and separator
+        is exact.</td></tr>
+<tr><td>A local folder is listed as missing or shows no images</td>
+    <td>Check the folder spelling and drive letter first. Only existing folders with
+        <code>.jpg/.jpeg/.png/.bmp</code> files are shown. After adding or removing pictures
+        inside a working local folder, open <b>▦ Local library</b> and choose <b>Rescan</b>.</td></tr>
 <tr><td>Antivirus warning</td>
     <td>The program launches Chrome and changes the desktop wallpaper through Windows.
         Add the whole folder to your antivirus exclusions.</td></tr>
@@ -269,7 +302,7 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 
 <h2>一、开始使用</h2>
 <ol>
-  <li>把压缩包解压到一个简单的本地路径，例如 <code>D:\wallhaven</code>。路径中尽量不要有中文和空格，
+  <li>把压缩包解压到一个简短的纯英文路径，例如名为 <code>wallhaven</code> 的文件夹。路径中尽量不要有中文和空格，
       也不要放在桌面或 <code>Program Files</code> 下，程序需要写入自己所在的文件夹。</li>
   <li>双击 <code>run-login.cmd</code>，在弹出的 Chrome 窗口中登录 wallhaven。只有下载 NSFW 内容时
       才必须登录；这一步同时会保存 API Key，供后面的步骤使用（见第二节）。</li>
@@ -369,9 +402,12 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 
 <h2>四、看图、收藏与轮放</h2>
 <p>双击 <code>run-serve.exe</code> 打开图库。点击缩略图可以全屏查看；全屏时按 <code>←</code>、<code>→</code> 翻页，按 <code>Esc</code> 关闭全屏。</p>
+<p>底部信息栏会显示序号 / 总数、图片文件名、分辨率、文件大小和分级/比例/分辨率档。本地图库显示原始文件名；内置 Wallhaven 图片显示下载后的文件名（Wallhaven API 没有单独的标题或简介字段，只提供作品 ID 和标签）。</p>
 <p>在缩略图或全屏界面中点击 <b>♡</b> 可以收藏图片。顶栏的 <b>♥ 收藏夹</b> 会显示收藏列表，<b>×</b> 用来取消收藏。</p>
 <p>轮放使用单独的轮放库。点击缩略图上的 <b>▤</b>，或全屏界面中的“加入轮放库”，把图片加入轮放库。打开顶栏的 <b>▤ 轮放库</b> 可以设置间隔时间，并用“开始轮放 / 停止轮放”控制。Windows 幻灯片轮放的是轮放库里的图片，不是收藏夹；关闭图库窗口后轮放仍会继续。</p>
-<p>点击缩略图上的 <b>✕</b>，或全屏界面下方的“删除”，可以把图片从硬盘删除。确认后无法恢复。</p>
+<p><b>使用自己的图片文件夹。</b> 顶栏的 <b>▦ 本地图库</b> 可以把电脑上已有的文件夹加入图库。粘贴文件夹路径（例如 <code>Pictures\Wallpapers</code>；相对路径从图库程序所在目录算起，也可以直接粘贴从资源管理器复制的路径），或点路径输入框右侧的文件夹图标，在 Windows 文件夹选择窗口中选中目录，路径会自动填入。可以给它起个名字，然后点 <b>添加并打开</b>。程序会扫描该文件夹里的 <code>.jpg</code>、<code>.jpeg</code>、<code>.png</code>、<code>.bmp</code> 图片，不会移动或上传原文件。第一次扫描会在每个存图的子目录里生成 <code>_thumbs</code> 缩略图缓存，和内置图库一样。缺失的缩略图会多线程并行生成（最多 12 个线程，并按可用内存限流），状态栏实时显示「正在生成缩略图… 1233 / 1854」等进度；已有缓存会直接复用，所以之后的扫描很快。无法解码的损坏源图会被跳过。</p>
+<p>收藏夹、轮放库和轮放间隔由所有图库共用：在一个文件夹里收藏或加入轮放库的图片，切到其它图库后仍然在同一个列表里。只有筛选状态和索引缓存按文件夹分开。再次打开 <b>▦ 本地图库</b> 可以切换文件夹；在文件夹里增删图片后点 <b>重新扫描</b>；<b>移除</b> 会把文件夹从列表里去掉，同时从公共收藏夹和轮放库清掉它的条目，但不会删除文件夹和原图片。所有图库页面控制同一个 Windows 幻灯片；要移除正在提供轮放素材的本地图库，请先停止轮放。</p>
+<p>点击缩略图上的 <b>✕</b>，或全屏界面下方的“删除”，会把图片移入 Windows 回收站。确认后原图仍然可以从回收站还原；它会从图库、收藏夹和轮放库中移除，并重建图库索引。如果所在位置不支持回收站或操作失败，原文件不会改动，并会提示失败原因。</p>
 <p>全屏界面下方的按钮可以把当前图片设为桌面壁纸。关闭图库窗口会结束 <code>run-serve.exe</code> 启动的看图程序。</p>
 
 <h2>五、再下载一批图片</h2>
@@ -387,8 +423,8 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 <table>
 <tr><th>现象</th><th>处理方法</th></tr>
 <tr><td>双击 .cmd 后窗口一闪就消失</td>
-    <td>路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到纯英文、无空格的路径
-        （如 <code>D:\wallhaven</code>），并把该目录加入安全软件的白名单。</td></tr>
+    <td>路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到简短的纯英文、无空格路径
+        （例如名为 <code>wallhaven</code> 的文件夹），并把该目录加入安全软件的白名单。</td></tr>
 <tr><td>下载不到 NSFW 图片</td>
     <td>确认账号已开启 NSFW，并重新运行 <code>run-login.cmd</code>；也可以手动检查
         <code>apikey.txt</code>。</td></tr>
@@ -397,6 +433,10 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
         已经下载过的文件不会重复下载。</td></tr>
 <tr><td>缩略图无法显示或图库空白</td>
     <td>保持文件夹结构完整，重新双击 <code>run-serve.exe</code>。程序会重建索引并补齐缺失的缩略图。</td></tr>
+<tr><td>添加本地图库时提示 <code>not found</code></td>
+    <td>图库窗口可能还连着旧版后台进程。请关闭所有图库窗口，重新双击 <code>run-serve.exe</code>，刷新窗口后再添加文件夹。路径建议直接从资源管理器地址栏复制，确保每个字和分隔符都准确。</td></tr>
+<tr><td>本地图库显示“文件夹不存在”或一张图都没有</td>
+    <td>先核对文件夹名称、盘符和连字符是否与磁盘一致。只显示真实存在的文件夹及其中的 <code>.jpg/.jpeg/.png/.bmp</code> 图片。在已添加的本地文件夹里增删图片后，打开 <b>▦ 本地图库</b> 点 <b>重新扫描</b>。</td></tr>
 <tr><td>杀毒软件提示风险</td>
     <td>程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。</td></tr>
 </table>
@@ -419,7 +459,7 @@ then open the local gallery with `run-serve.exe`.
 
 ## 1. Getting started
 
-1. Extract the zip to a simple local folder, for example `D:\wallhaven`. Avoid spaces,
+1. Extract the zip to a short folder with an ASCII-only path, for example a folder named `wallhaven`. Avoid spaces,
    non-ASCII characters, the Desktop and `Program Files`; the app needs write access to its
    own folder.
 2. Double-click `run-login.cmd` and sign in to wallhaven in the Chrome window. Sign-in is
@@ -525,11 +565,17 @@ as plain text, so do not share `config.json`.
 
 Double-click `run-serve.exe` to open the gallery. Click a thumbnail to view it full screen; use `←` and `→` to move between images and `Esc` to close the full-screen view.
 
+The bottom bar shows the position (index / total), the image filename, resolution, file size and filter details. Wallhaven's API has no separate title or description field, so built-in images show their downloaded filename; local libraries show the original filename.
+
 To save an image to your favorites, click **♡** on its thumbnail or in the full-screen view. The **♥ Favorites** button in the top bar opens the list, and **×** removes an image from it.
 
 The slideshow uses a separate library. Click **▤** on a thumbnail, or “Add to library” in the full-screen view, to add an image. Open **▤ Library** in the top bar to set the interval and start or stop playback. Windows plays the images in this library, not your favorites, and the slideshow keeps running after you close the gallery window.
 
-Click **✕** on a thumbnail, or “Delete” below the full-screen image, to remove an image. After you confirm, the file is deleted from disk and cannot be recovered.
+**Using your own image folders.** The top bar has a **▦ Local library** button for folders that already exist on your computer. Paste a folder path (for example `Pictures\Wallpapers`; relative paths start from the gallery program folder, or paste a folder path copied from Explorer), or click the folder icon at the right of the path box to choose a folder in a native Windows dialog — the selected path is filled in automatically. Optionally give it a name, then choose **Add & open**. The gallery scans `.jpg`, `.jpeg`, `.png`, and `.bmp` files inside that folder and never moves or uploads them. The first scan creates cached `_thumbs` thumbnails inside each image folder, just like the built-in gallery. Missing thumbnails are generated in parallel (up to 12 worker threads, bounded by available memory) and the status line shows live progress such as “Generating thumbnails… 1233 / 1854”; existing caches are reused so later scans are fast. Unreadable source images are skipped.
+
+**Favorites, the slideshow library, and its interval are shared by every library:** an image collected in one folder appears in the same lists everywhere. Only the filter selection and cached index stay per folder. Open **▦ Local library** again to switch folders, **Rescan** after adding or removing pictures, or **Remove** a folder from the list. Removing also removes that folder's entries from the shared favorites and slideshow library, but never deletes the folder or its images. Every library page controls the same Windows slideshow; stop playback before removing the local library that is currently supplying it.
+
+Click **✕** on a thumbnail, or “Delete” below the full-screen image, to move an image to the Windows Recycle Bin. After you confirm, the original can still be restored from the Recycle Bin; it is removed from the gallery, Favorites, and the slideshow library, and the index is rebuilt. If the location does not support the Recycle Bin or the operation fails, the file is left untouched and an error is shown.
 
 The button below the full-screen image sets the current image as your desktop wallpaper. Closing the gallery window exits the viewer started by `run-serve.exe`.
 
@@ -546,10 +592,12 @@ The button below the full-screen image sets the current image as your desktop wa
 
 | Problem | What to do |
 |---|---|
-| A .cmd window flashes and closes immediately | The path may contain non-ASCII characters or spaces, or security software blocked it. Move the whole folder to a plain path such as `D:\wallhaven` and add it to your antivirus exclusions. |
+| A .cmd window flashes and closes immediately | The path may contain non-ASCII characters or spaces, or security software blocked it. Move the whole folder to a short ASCII path (for example a folder named `wallhaven`) and add it to your antivirus exclusions. |
 | No NSFW images | Check that NSFW is enabled for your account and run `run-login.cmd` again, or check `apikey.txt` by hand. |
 | HTTP 429 | You are being rate-limited. Wait 10–30 minutes and increase `sleep` in `config.json`. Already-downloaded images are not fetched again. |
 | Broken thumbnails or an empty gallery | Keep the folder structure intact and double-click `run-serve.exe` again. It rebuilds the index and any missing thumbnails. |
+| Adding a local library says `not found` | The gallery window may still be connected to an older background process. Close all gallery windows, reopen `run-serve.exe`, then refresh the window before adding the folder. Paste the path from Explorer's address bar so every character and separator is exact. |
+| A local folder is listed as missing or shows no images | Check the folder spelling and drive letter first. Only existing folders with `.jpg/.jpeg/.png/.bmp` files are shown. After adding or removing pictures inside a working local folder, open **▦ Local library** and choose **Rescan**. |
 | Antivirus warning | The program launches Chrome and changes the desktop wallpaper through Windows. Add the whole folder to your antivirus exclusions. |
 
 ## 7. Uninstalling
@@ -565,7 +613,7 @@ MD_ZH = r"""# wallhaven-gallery 使用说明
 
 ## 一、开始使用
 
-1. 把压缩包解压到一个简单的本地路径，例如 `D:\wallhaven`。路径中尽量不要有中文和空格，也不要放在桌面或 `Program Files` 下，程序需要写入自己所在的文件夹。
+1. 把压缩包解压到一个简短的纯英文路径，例如名为 `wallhaven` 的文件夹。路径中尽量不要有中文和空格，也不要放在桌面或 `Program Files` 下，程序需要写入自己所在的文件夹。
 2. 双击 `run-login.cmd`，在弹出的 Chrome 窗口中登录 wallhaven。只有下载 NSFW 内容时才必须登录；这一步同时会保存 API Key，供后面的步骤使用（见第二节）。
 3. 双击 `run-wallhaven.cmd` 下载一批图片。首次运行可能需要几分钟，期间不要关闭窗口；结束后按任意键关闭即可。
 4. 双击 `run-serve.exe` 打开图库。程序会打开一个没有浏览器工具栏的 Chrome 窗口，关闭这个窗口就会退出看图程序。
@@ -646,11 +694,17 @@ wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key�
 
 双击 `run-serve.exe` 打开图库。点击缩略图可以全屏查看；全屏时按 `←`、`→` 翻页，按 `Esc` 关闭全屏。
 
+底部信息栏会显示序号 / 总数、图片文件名、分辨率、文件大小和分级/比例/分辨率档。本地图库显示原始文件名；内置 Wallhaven 图片显示下载后的文件名（Wallhaven API 没有单独的标题或简介字段，只提供作品 ID 和标签）。
+
 在缩略图或全屏界面中点击 **♡** 可以收藏图片。顶栏的 **♥ 收藏夹** 会显示收藏列表，**×** 用来取消收藏。
 
 轮放使用单独的轮放库。点击缩略图上的 **▤**，或全屏界面中的“加入轮放库”，把图片加入轮放库。打开顶栏的 **▤ 轮放库** 可以设置间隔时间，并用“开始轮放 / 停止轮放”控制。Windows 幻灯片轮放的是轮放库里的图片，不是收藏夹；关闭图库窗口后轮放仍会继续。
 
-点击缩略图上的 **✕**，或全屏界面下方的“删除”，可以把图片从硬盘删除。确认后无法恢复。
+**使用自己的图片文件夹。** 顶栏的 **▦ 本地图库** 可以把电脑上已有的文件夹加入图库。粘贴文件夹路径（例如 `Pictures\Wallpapers`；相对路径从图库程序所在目录算起，也可以直接粘贴从资源管理器复制的路径），或点路径输入框右侧的文件夹图标，在 Windows 文件夹选择窗口中选中目录，路径会自动填入。可以给它起个名字，然后点 **添加并打开**。程序会扫描该文件夹里的 `.jpg`、`.jpeg`、`.png`、`.bmp` 图片，不会移动或上传原文件。第一次扫描会在每个存图的子目录里生成 `_thumbs` 缩略图缓存，和内置图库一样。缺失的缩略图会多线程并行生成（最多 12 个线程，并按可用内存限流），状态栏实时显示「正在生成缩略图… 1233 / 1854」等进度；已有缓存会直接复用，所以之后的扫描很快。无法解码的损坏源图会被跳过。
+
+**收藏夹、轮放库和轮放间隔由所有图库共用：** 在一个文件夹里收藏或加入轮放库的图片，切到其它图库后仍然在同一个列表里。只有筛选状态和索引缓存按文件夹分开。再次打开 **▦ 本地图库** 可以切换文件夹；在文件夹里增删图片后点 **重新扫描**；**移除** 会把文件夹从列表里去掉，同时从公共收藏夹和轮放库清掉它的条目，但不会删除文件夹和原图片。所有图库页面控制同一个 Windows 幻灯片；要移除正在提供轮放素材的本地图库，请先停止轮放。
+
+点击缩略图上的 **✕**，或全屏界面下方的“删除”，会把图片移入 Windows 回收站。确认后原图仍然可以从回收站还原；它会从图库、收藏夹和轮放库中移除，并重建图库索引。如果所在位置不支持回收站或操作失败，原文件不会改动，并会提示失败原因。
 
 全屏界面下方的按钮可以把当前图片设为桌面壁纸。关闭图库窗口会结束 `run-serve.exe` 启动的看图程序。
 
@@ -664,10 +718,12 @@ wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key�
 
 | 现象 | 处理方法 |
 |---|---|
-| 双击 .cmd 后窗口一闪就消失 | 路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到纯英文、无空格的路径（如 `D:\wallhaven`），并把该目录加入安全软件的白名单。 |
+| 双击 .cmd 后窗口一闪就消失 | 路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到简短的纯英文、无空格路径（例如名为 `wallhaven` 的文件夹），并把该目录加入安全软件的白名单。 |
 | 下载不到 NSFW 图片 | 确认账号已开启 NSFW，并重新运行 `run-login.cmd`；也可以手动检查 `apikey.txt`。 |
 | 提示 HTTP 429 | 请求过于频繁，请等待 10–30 分钟，并把 `config.json` 中的 `sleep` 调大。已经下载过的文件不会重复下载。 |
 | 缩略图无法显示或图库空白 | 保持文件夹结构完整，重新双击 `run-serve.exe`。程序会重建索引并补齐缺失的缩略图。 |
+| 添加本地图库时提示 `not found` | 图库窗口可能还连着旧版后台进程。请关闭所有图库窗口，重新双击 `run-serve.exe`，刷新窗口后再添加文件夹。路径建议直接从资源管理器地址栏复制，确保每个字和分隔符都准确。 |
+| 本地图库显示“文件夹不存在”或一张图都没有 | 先核对文件夹名称、盘符和连字符是否与磁盘一致。只显示真实存在的文件夹及其中的 `.jpg/.jpeg/.png/.bmp` 图片。在已添加的本地文件夹里增删图片后，打开 **▦ 本地图库** 点 **重新扫描**。 |
 | 杀毒软件提示风险 | 程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。 |
 
 ## 七、卸载
@@ -694,17 +750,29 @@ def build_html(body: str, shot: str, lang: str) -> str:
 
 # ---- PDF：直接用浏览器自带的 --print-to-pdf，不引 wkhtmltopdf 之类的依赖 ----
 # 顺序按「这台机器上最可能装的」排：Chrome 优先，Edge 兜底（Win10/11 自带）。
-BROWSERS = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
+def browser_candidates() -> list:
+    """从 PATH 和系统环境变量推导浏览器位置，不硬编码安装盘符。"""
+    out = []
+    browsers = (
+        ("chrome.exe", ("Google", "Chrome", "Application", "chrome.exe")),
+        ("msedge.exe", ("Microsoft", "Edge", "Application", "msedge.exe")),
+    )
+    for exe_name, parts in browsers:
+        found = shutil.which(exe_name)
+        if found and found not in out:
+            out.append(found)
+        for env_name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            base = os.environ.get(env_name)
+            if not base:
+                continue
+            path = str(Path(base).joinpath(*parts))
+            if path not in out:
+                out.append(path)
+    return out
 
 
 def find_browser() -> str:
-    for p in BROWSERS:
+    for p in browser_candidates():
         if Path(p).is_file():
             return p
     return ""
