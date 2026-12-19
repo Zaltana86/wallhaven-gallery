@@ -19,7 +19,7 @@ description: >-
   只有用户运行后登记的本地图库路径等运行时数据可以保留本机路径，不要为了“去绝对路径”改坏它们。
 - 每个新会话先执行：`git status --short --branch`、`git log -5 --oneline --decorate`、
 `Get-Content tools\version.txt`。写这份 skill 时已发布到 **v0.7.0**
-（本地图库、公共收藏/轮放、回收站删除、文件夹选择、并行缩略图与进度、文件名显示、JS 瀑布流与性能优化
+（本地图库、公共收藏/轮放、回收站删除、文件夹选择、并行缩略图与进度、本地库原始文件名显示、JS 瀑布流与性能优化
 均已包含）；当前工作区状态以 `tools/version.txt`、git 和实际代码为准。
 - 事实优先级：运行时行为 / 代码与测试 > `README.md` / `README.zh-CN.md` > 最新一版
   `docs/release-notes/` > `src/HANDOFF.md`。HANDOFF 是历史长文，细节很值钱，但有少量旧描述，
@@ -106,9 +106,11 @@ description: >-
   并用无头浏览器在中/英两种语言下扫描所有 `[title]`，不能有缺失或英文回退。
 - 文案数据：`figureInfo()` 用 `.cap-main` / `.cap-sub` 的 `innerText`（自动只取当前语言），不要再用
   `innerHTML` 拼双语，曾出现 `sfw全年龄` 这种重复。
-- 灯箱底部 `#lbIdx` 依次显示「序号 / 总数 · 文件名 · 尺寸 · 大小 · 分级/比例/分辨率」，文件名由
-  `itemName(info)` 取 `href` 最后一段：本地图库原样显示原始文件名，内置 Wallhaven 图库显示下载文件名
-  （`wh_<id>_<宽>x<高>.<后缀>` 或 `wallhaven_<id>_...`）；`lbIdx.title` 同步完整信息便于悬浮看截断文本。
+- 灯箱底部 `#lbIdx` 依次显示「序号 / 总数 · [文件名] · 尺寸 · 大小 · 分级/比例/分辨率」。文件名由
+  `itemName(info)` 取 `href` 最后一段，但 `isWallhavenDownload(info)` 为真时**不显示文件名**：
+  内置图库（`lib` 缺省或为 `default`）都是下载器产物；本地图库若文件名仍是下载器格式
+  `wh_<id>_<宽>x<高>.<后缀>` / `wallhaven_<id>_...` 也隐藏，用户自己命名的本地文件才显示原名。
+  `lbIdx.title` 同步完整信息（无文件名时至少保留 cap）便于悬浮看截断文本。
   Wallhaven API 没有标题/简介字段，只有作品 id、标签 tags、uploader、source 等；下载器和 `index.csv`
   目前只存文件名/目录/分辨率/MB，没有标签元数据。若要显示简介只能后续在下载时另存 tags 再读取。
 - 滚动/弹层状态：灯箱、收藏夹、轮放库、确认框、本地图库面板打开时 `syncBodyLock()` 给 `<html>` 加

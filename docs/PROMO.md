@@ -146,7 +146,7 @@ full screen, favorite, delete, and hand favorites to the Windows slideshow.
 **1152×648、约 9.9 MB、21.9 秒、199 帧**，由隔离的 SFW 示例图库录制（默认库 18 张 + 本地库 35 张），
 路径统一用 `D:\WallhavenDemo\...` 脱敏占位，不包含任何真实用户目录。
 新 GIF 覆盖：默认图库悬停、本地图库面板、文件夹选择按钮自动填路径、并行扫描缩略图进度、
-本地库瀑布流悬停与滚动、灯箱底部文件名、收藏/加入轮放库、下一张、收藏夹、轮放库和已登记图库列表。
+本地库瀑布流悬停与滚动、灯箱底部原始文件名、收藏/加入轮放库、下一张、收藏夹、轮放库和已登记图库列表。
 相比 0.6.0 的 780×449 / 6 fps，新版本线性分辨率约 1.48 倍、文字更清晰；鼠标指针与点击目标使用同一套
 CDP CSS 坐标（光标箭头尖端、点击波纹中心和 `Input.dispatchMouseEvent` 坐标完全一致），修复了旧 GIF
 “鼠标位置和点击位置不在同一处”的问题。重录时覆盖同名文件即可，README 已经引用了它。
@@ -177,7 +177,7 @@ python tools\record_gif.py --crop 200,120,1520,1070   # 只录一块区域，体
 | 0–2.5 秒 | 默认图库网格悬停 → 点「本地图库」 | 瀑布流悬停放大、收藏/轮放/删除按钮淡入；标题显示「默认图库」 |
 | 2.5–5 秒 | 点路径右侧文件夹图标 → 自动填路径 → 点「添加并打开」 | 原生选择框在录屏外用桩返回 `D:\WallhavenDemo\壁纸示例`，展示路径自动填入；随后状态变为「正在生成缩略图… x / 35」 |
 | 5–10.7 秒 | 扫描进度 → 进入本地库「壁纸示例」→ 悬停卡片 → 上下滚动瀑布流 | 进度从 0/35 走到 23/35；卡片独立定位、不同高度紧贴，滚动后回到顶部 |
-| 10.7–14.8 秒 | 点图进灯箱 → 收藏 → 加入轮放库 → 下一张 → 关闭 | 底部显示 `序号 / 总数 · 原始文件名 · 分辨率/大小/比例档`；按钮状态与文件名随翻页更新 |
+| 10.7–14.8 秒 | 点图进灯箱 → 收藏 → 加入轮放库 → 下一张 → 关闭 | 底部显示 `序号 / 总数 · 原始文件名 · 分辨率/大小/比例档`；按钮状态与本地库文件名随翻页更新 |
 | 14.8–21.9 秒 | 打开收藏夹、轮放库、本地图库面板并停留 | 公共收藏/轮放各 1 张；本地图库面板列出「默认图库」和「壁纸示例」及脱敏路径 |
 
 当前仓库里的 `docs/demo.gif` 就是按上表录好的 0.7.0 版本。旧版 0.6.0 GIF（780×449、约 2.4 MB、6 fps）
@@ -229,7 +229,7 @@ Then there's a local gallery that reads those folders (and any other image folde
   memory cap so a few 16K PNGs don't eat all RAM) and the status bar shows live progress.
   After the first scan, cached rescans take seconds.
 - Facet filters (category → purity → ratio → resolution), full-screen lightbox, hover zoom,
-  filename in the lightbox dock, and **Delete sends the image to the Windows Recycle Bin** so
+  original filename in the lightbox dock for local libraries (generated Wallhaven filenames are hidden), and **Delete sends the image to the Windows Recycle Bin** so
   it can be restored if you misclick.
 - **Slideshow library** is separate from favorites and feeds Windows' native desktop slideshow.
   It keeps rotating after you close the app.
@@ -325,7 +325,7 @@ https://github.com/Zaltana86/wallhaven-gallery
 0.70、1.40 的比例也会单独开 ratio_0_70 目录，而不是全塞进 ratio_other。
 
 下载完自带本地图库（只监听 127.0.0.1，无遥测）：
-- 瀑布流 + 悬停放大 + 分类/分级/比例/分辨率多选筛选 + 全屏灯箱（底部显示文件名）
+- 瀑布流 + 悬停放大 + 分类/分级/比例/分辨率多选筛选 + 全屏灯箱（本地库显示原始文件名；Wallhaven 下载文件名隐藏）
 - 收藏夹与轮放库分开，轮放库交给 Windows 自带桌面幻灯片，关掉窗口仍继续换
 - 删除改为移入 Windows 回收站，可还原
 - **0.7.0 新增本地图库**：可以添加任意已有图片文件夹，路径输入框旁的文件夹图标可以弹系统选择框；
@@ -357,7 +357,7 @@ https://github.com/Zaltana86/wallhaven-gallery/releases/latest
 
 - 明确说明项目是 **MIT 开源**，源码在 GitHub，可自由使用/修改（保留版权声明），第三方组件许可见仓库 `THIRD_PARTY_NOTICES.md`。
 - 写清平台（Windows x64）、收费方式（完全免费开源）、数据是否上传（无遥测，只监听 127.0.0.1），以及当前限制（Windows only、当前不支持 macOS/Linux）。
-- 附 3 张截图（或 GIF）：① 资源管理器里的自动归档目录树；② 本地图库面板 + 扫描进度/瀑布流界面；③ 灯箱底部显示文件名和收藏/轮放按钮。
+- 附 3 张截图（或 GIF）：① 资源管理器里的自动归档目录树；② 本地图库面板 + 扫描进度/瀑布流界面；③ 本地库灯箱底部显示原始文件名和收藏/轮放按钮。
 - 演示素材在仓库 `docs/demo.gif`（1152×648，全年龄示例图，不含个人路径）。
 
 小众软件喜欢“解决具体痛点 + 有截图”的东西，这篇的结构正合适；发帖前先看发现频道的提交规则，别重复刷帖。
@@ -375,7 +375,7 @@ https://github.com/Zaltana86/wallhaven-gallery/releases/latest
 - 0:00–0:15 痛点：几千张壁纸在一个文件夹，找图靠翻
 - 0:15–0:45 自动归档目录树 + 配置文件改 query/proxy 后批量下载
 - 0:45–1:15 本地图库：添加文件夹、系统文件夹选择、并行生成缩略图进度
-- 1:15–1:55 瀑布流/悬停/筛选/灯箱文件名；删除进回收站
+- 1:15–1:55 瀑布流/悬停/筛选/本地库灯箱原始文件名；删除进回收站
 - 1:55–2:25 收藏夹 + Windows 原生轮放；本地库与默认库共用列表
 - 2:25–2:45 免安装 16MB、MIT 开源、GitHub 地址
 

@@ -49,7 +49,9 @@
   按钮只保留 `transition:opacity .18s ease`；不要恢复 `transform:translateY/scale` 或 background/color/box-shadow 过渡。
 - 灯箱 `#lb`：全屏、图片 `max-height:calc(100vh - 164px)`；底部 `.cap` 是悬浮 dock（68px 高，圆角玻璃条），
   含 `#lbIdx`、居中的 `.acts`、`#lbMsg`。所有按钮高度 36px，`#lbFav.on` 粉色、`#lbLib.on` 蓝色；
-  `#lb .nav/.x/.zoomhint` 默认透明，鼠标进灯箱 / `.navon` 显示。
+  `#lb .nav/.x/.zoomhint` 默认透明，鼠标进灯箱 / `.navon` 显示。`#lbIdx` 的文件名只在本地库显示原名；
+  内置库（`lib` 缺省/`default`）和本地库中仍符合下载器命名 `wh_<id>_<w>x<h>` / `wallhaven_<id>_...` 的文件
+  不显示文件名（`isWallhavenDownload(info)`）；`title` 仍保留尺寸/大小等 cap 信息。
 - 收藏夹/轮放库 `#fav`、`#lib` 是 `position:fixed; inset:0; display:none→flex` 的整屏面板；`.item img:hover`
   有 `transform:scale(1.055)`（面板只有几十项，不受瀑布流性能约束）。`.item .del` 始终可见。
 - 响应式断点：`max-width:1240px` 隐藏 `h1` 和长 tips；`max-width:940px` 顶栏换行、灯箱 dock 简化；

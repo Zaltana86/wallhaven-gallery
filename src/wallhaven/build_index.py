@@ -1940,13 +1940,23 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
     var v = it && it[field];
     return v ? libBase(it.lib) + v : '';
   }
-  // 灯箱底部显示图片名：取条目相对路径的文件名部分。
-  // 本地图库就是原始文件名（如「G-纲手-01-手机.png」）；Wallhaven 下载的文件
-  // 本身按 wh_<id>_<宽>x<高>.<后缀> / wallhaven_<id>_... 命名，也原样展示。
+  // 灯箱底部的图片名：本地图库默认显示用户自己的原始文件名；
+  // Wallhaven 下载器生成的文件名只是 wh_<id>_<宽>x<高>.<后缀> /
+  // wallhaven_<id>_...，对用户没有意义，一律不展示。
   function itemName(it) {
     var href = (it && it.href) || '';
     var parts = String(href).split('/');
     return parts[parts.length - 1] || '';
+  }
+  function isWallhavenDownload(it) {
+    if (!it) return false;
+    // 内置图库就是下载器的输出目录，全部按下载产物处理。
+    if ((it.lib || 'default') === 'default') return true;
+    // 本地图库可能是从别处复制来的 Wallhaven 下载目录：按下载器命名再识别一次，
+    // 避免把复制过来的 wh_/wallhaven_ 文件名又显示出来；用户自己改过名的文件仍显示原名。
+    var href = (it && it.href) || '';
+    var base = String(href).split('/').pop();
+    return /^(?:wh|wallhaven)_[a-z0-9]+_[0-9]+x[0-9]+\.(?:jpe?g|png|bmp)$/i.test(base);
   }
 
   function figureInfo(f) {
@@ -1984,11 +1994,11 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
     lbItem = info;
     resetZoom();                       // 换图一定复原缩放，别带着上一张的位置
     lbImg.src = itemUrl(info, 'href');
-    var name = itemName(info);
+    var name = isWallhavenDownload(info) ? '' : itemName(info);
     lbIdx.textContent = (lbAt + 1) + ' / ' + list.length
       + (name ? ' · ' + name : '')
       + (info.cap ? ' · ' + info.cap : '');
-    lbIdx.title = name ? (name + (info.cap ? ' · ' + info.cap : '')) : '';
+    lbIdx.title = [name, info.cap].filter(Boolean).join(' · ');
     lb.classList.add('on');
     lb.setAttribute('aria-hidden', 'false');
     syncBodyLock();

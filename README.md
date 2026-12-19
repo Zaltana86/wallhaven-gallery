@@ -13,7 +13,7 @@ English · [中文说明](README.zh-CN.md)
 ![Gallery demo](docs/demo.gif)
 
 *0.7.0 demo (1152×648, SFW-only sample gallery): folder picker and local-library scan progress,
-masonry hover and scroll, lightbox filename, shared favorites and the slideshow library.
+masonry hover and scroll, local-library lightbox filename, shared favorites and the slideshow library.
 No personal files or paths are shown.*
 
 **wallhaven-gallery** is a Windows desktop companion for [wallhaven.cc](https://wallhaven.cc):
@@ -136,10 +136,12 @@ switch. The bar floats over the wall while scrolling.
 
 Paging stays within the list you opened the lightbox from: the current filtered grid, Favorites,
 or the slideshow library. Adjacent images are preloaded, and large preloads are released when the
-lightbox closes. The dock shows the position (`index / total`), the image filename, resolution,
-file size, purity, ratio, and bucket, in the currently active language. Local libraries show the
-original filename; built-in Wallhaven images show their downloaded filename (Wallhaven's API has
-no separate title or description field — only the work ID and tags).
+lightbox closes. The dock shows the position (`index / total`), resolution, file size, purity,
+ratio, and bucket, in the currently active language. Local libraries show the original filename;
+built-in Wallhaven images omit the downloader's generated filename (Wallhaven's API has no
+separate title or description field — only the work ID and tags). Files in local libraries that
+still use the downloader's `wh_<id>_<w>x<h>` / `wallhaven_<id>_...` naming pattern also have the
+filename hidden; files you renamed yourself keep their name.
 
 ### Favorites vs. slideshow library
 

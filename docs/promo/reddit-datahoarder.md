@@ -30,7 +30,7 @@ Then there's a local gallery that reads those folders (and any other image folde
   memory cap so a few 16K PNGs don't eat all RAM) and the status bar shows live progress.
   After the first scan, cached rescans take seconds.
 - Facet filters (category → purity → ratio → resolution), full-screen lightbox, hover zoom,
-  filename in the lightbox dock, and **Delete sends the image to the Windows Recycle Bin** so
+  original filename in the lightbox dock for local libraries (generated Wallhaven filenames are hidden), and **Delete sends the image to the Windows Recycle Bin** so
   it can be restored if you misclick.
 - **Slideshow library** is separate from favorites and feeds Windows' native desktop slideshow.
   It keeps rotating after you close the app.

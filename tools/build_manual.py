@@ -209,9 +209,11 @@ you type them there. If filled in, they are stored as plain text, so do not shar
 <p>Double-click <code>run-serve.exe</code> to open the gallery. Click a thumbnail to view it full
 screen; use <code>←</code> and <code>→</code> to move between images and <code>Esc</code> to
 close the full-screen view.</p>
-<p>The bottom bar shows the position (index / total), the image filename, resolution, file size and
-filter details. Wallhaven's API has no separate title or description field, so built-in images show
-their downloaded filename; local libraries show the original filename.</p>
+<p>The bottom bar shows the position (index / total), resolution, file size and filter details.
+Local libraries show the original filename. Built-in Wallhaven images hide the downloader's
+generated filename (Wallhaven's API has no separate title or description field); local files
+still using the downloader's <code>wh_</code> / <code>wallhaven_</code> naming pattern also have
+the filename hidden.</p>
 <p>To save an image to your favorites, click <b>♡</b> on its thumbnail or in the full-screen
 view. The <b>♥ Favorites</b> button in the top bar opens the list, and <b>×</b> removes an image
 from it.</p>
@@ -402,7 +404,7 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 
 <h2>四、看图、收藏与轮放</h2>
 <p>双击 <code>run-serve.exe</code> 打开图库。点击缩略图可以全屏查看；全屏时按 <code>←</code>、<code>→</code> 翻页，按 <code>Esc</code> 关闭全屏。</p>
-<p>底部信息栏会显示序号 / 总数、图片文件名、分辨率、文件大小和分级/比例/分辨率档。本地图库显示原始文件名；内置 Wallhaven 图片显示下载后的文件名（Wallhaven API 没有单独的标题或简介字段，只提供作品 ID 和标签）。</p>
+<p>底部信息栏会显示序号 / 总数、分辨率、文件大小和分级/比例/分辨率档。本地图库显示原始文件名；内置 Wallhaven 图片隐藏下载器生成的文件名（Wallhaven API 没有单独的标题或简介字段，只提供作品 ID 和标签）；本地图库中仍使用下载器 <code>wh_</code> / <code>wallhaven_</code> 命名格式的文件也会隐藏文件名。</p>
 <p>在缩略图或全屏界面中点击 <b>♡</b> 可以收藏图片。顶栏的 <b>♥ 收藏夹</b> 会显示收藏列表，<b>×</b> 用来取消收藏。</p>
 <p>轮放使用单独的轮放库。点击缩略图上的 <b>▤</b>，或全屏界面中的“加入轮放库”，把图片加入轮放库。打开顶栏的 <b>▤ 轮放库</b> 可以设置间隔时间，并用“开始轮放 / 停止轮放”控制。Windows 幻灯片轮放的是轮放库里的图片，不是收藏夹；关闭图库窗口后轮放仍会继续。</p>
 <p><b>使用自己的图片文件夹。</b> 顶栏的 <b>▦ 本地图库</b> 可以把电脑上已有的文件夹加入图库。粘贴文件夹路径（例如 <code>Pictures\Wallpapers</code>；相对路径从图库程序所在目录算起，也可以直接粘贴从资源管理器复制的路径），或点路径输入框右侧的文件夹图标，在 Windows 文件夹选择窗口中选中目录，路径会自动填入。可以给它起个名字，然后点 <b>添加并打开</b>。程序会扫描该文件夹里的 <code>.jpg</code>、<code>.jpeg</code>、<code>.png</code>、<code>.bmp</code> 图片，不会移动或上传原文件。第一次扫描会在每个存图的子目录里生成 <code>_thumbs</code> 缩略图缓存，和内置图库一样。缺失的缩略图会多线程并行生成（最多 12 个线程，并按可用内存限流），状态栏实时显示「正在生成缩略图… 1233 / 1854」等进度；已有缓存会直接复用，所以之后的扫描很快。无法解码的损坏源图会被跳过。</p>
@@ -565,7 +567,7 @@ as plain text, so do not share `config.json`.
 
 Double-click `run-serve.exe` to open the gallery. Click a thumbnail to view it full screen; use `←` and `→` to move between images and `Esc` to close the full-screen view.
 
-The bottom bar shows the position (index / total), the image filename, resolution, file size and filter details. Wallhaven's API has no separate title or description field, so built-in images show their downloaded filename; local libraries show the original filename.
+The bottom bar shows the position (index / total), resolution, file size and filter details. Local libraries show the original filename. Built-in Wallhaven images hide the downloader's generated filename (Wallhaven's API has no separate title or description field); local files still using the downloader's wh_ / wallhaven_ naming pattern also hide the filename.
 
 To save an image to your favorites, click **♡** on its thumbnail or in the full-screen view. The **♥ Favorites** button in the top bar opens the list, and **×** removes an image from it.
 
@@ -694,7 +696,7 @@ wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key�
 
 双击 `run-serve.exe` 打开图库。点击缩略图可以全屏查看；全屏时按 `←`、`→` 翻页，按 `Esc` 关闭全屏。
 
-底部信息栏会显示序号 / 总数、图片文件名、分辨率、文件大小和分级/比例/分辨率档。本地图库显示原始文件名；内置 Wallhaven 图片显示下载后的文件名（Wallhaven API 没有单独的标题或简介字段，只提供作品 ID 和标签）。
+底部信息栏会显示序号 / 总数、分辨率、文件大小和分级/比例/分辨率档。本地图库显示原始文件名；内置 Wallhaven 图片隐藏下载器生成的文件名（Wallhaven API 没有单独的标题或简介字段，只提供作品 ID 和标签）；本地图库中仍使用下载器 wh_ / wallhaven_ 命名格式的文件也会隐藏文件名。
 
 在缩略图或全屏界面中点击 **♡** 可以收藏图片。顶栏的 **♥ 收藏夹** 会显示收藏列表，**×** 用来取消收藏。
 

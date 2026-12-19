@@ -20,7 +20,7 @@
 - 同步检查：如果新增/改变用户可见功能，要更新 `README.md`、`README.zh-CN.md`；
   手册模板在 `tools/build_manual.py`（`VER` 自动取版本号），`Manual-*` 是生成物且被 `.gitignore` 忽略，
   **不要手工提交它们**。用户要求“同步文档”时同时改 `BODY_EN/BODY_ZH` 与 `MD_EN/MD_ZH` 四处并运行
-  `build_manual.py` 验证生成；本地图库、文件夹选择、并行缩略图/进度、回收站删除、文件名显示、JS 瀑布流等
+  `build_manual.py` 验证生成；本地图库、文件夹选择、并行缩略图/进度、回收站删除、本地库原始文件名显示（Wallhaven 下载名隐藏）、JS 瀑布流等
   已随 0.7.0 同步进 README、说明书模板和 troubleshooting。
 - 生成的压缩包：`dist/wallhaven-gallery-<ver>.zip`（轻量，需 Python）和
   `dist/wallhaven-gallery-<ver>-portable.zip`（内置精简 CPython）；`dist/` 被忽略，不要提交。
