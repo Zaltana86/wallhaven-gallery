@@ -155,7 +155,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo [ok] 装好了：双击 run-wallhaven.cmd 下载，双击 run-serve.exe 看图（无黑窗口）。
+echo [ok] 装好了：双击 run-serve.exe 配置、下载和看图（无黑窗口）。
 pause
 """
 
@@ -432,9 +432,13 @@ def build(portable: bool = False) -> Path:
         shutil.rmtree(out)
     out.mkdir(parents=True)
 
-    # 1) 代码：只带 wallhaven/（含 common/）。
+    # 1) 代码：只带 wallhaven/（含 common/ 及下载中心静态资源）。
     #    danbooru 那套要代理、要另配 tag，小白用不上，不往包里塞。
     copy_tree(SRC / "wallhaven", out / "wallhaven", {".py", ".ps1"})
+    web = out / "wallhaven" / "web"
+    web.mkdir(exist_ok=True)
+    for asset in ("download.js", "download.css", "tags.js", "tags.css", "tag_categories.json"):
+        shutil.copy2(SRC / "wallhaven" / "web" / asset, web / asset)
 
     # 2) 配置：包里给两份，各管一件事
     #      config.json          生效文件 —— 纯合法 JSON、零注释，用户拿记事本直接改；

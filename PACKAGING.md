@@ -3,7 +3,12 @@
 先说明一件事：这个项目的「配置」原本写死在 `Config` 数据类里，`danbooru/fetch.py` 的 tag 也在源码顶部。
 直接打包发出去，每个拿到的人都得改 `.py` —— 所以第一件事是**把配置搬出代码**。
 
-已完成（2026-12-12）：
+当前分发包以 `run-serve.exe` 为主入口。本地服务将 `wallhaven/web/` 下的 `download.js`、
+`download.css`、`tags.js`、`tags.css` 注入图库页面。构建时一并复制内置双语目录
+`tag_categories.json`，供 `wallhaven/tag_browser.py` 和界面共用。目录内含二级分类对应的搜索词。
+验证升级包时先打开空图库，检查下载中心和设置可用，断网后仍能搜索和选择二级标签，再确认原有配置可以回显。
+
+早期打包改动（2026-12-12）：
 
 - `wallhaven/wallpaper.py` 支持同目录 `config.json` 覆盖 `Config` 字段（没有该文件时行为完全不变），
   路径支持相对写法，改 `out_root` 时 `index_root` / `index_out` 自动跟随。

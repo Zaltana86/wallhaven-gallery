@@ -9,6 +9,7 @@ src/wallhaven/auth.json
 src/wallhaven/app_state.json
 src/wallhaven/.local_libraries/
 src/wallhaven/purity_cache.json
+src/wallhaven/tag_catalog_cache.json
 src/wallhaven/.downloaded.txt
 src/danbooru/.downloaded.txt
 src/wallhaven/.wallhaven_profile/
@@ -18,6 +19,7 @@ src/danbooru/.danbooru_profile/
 
 # 用户自己的配置（仓库里只有 config.example.json）
 config.json
+config.jsonc
 src/wallhaven/config.json
 src/danbooru/config.json
 

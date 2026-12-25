@@ -3,7 +3,7 @@
 
 依赖：pip install requests Pillow
 用法：python wallpaper.py
-配置：改文件里的 Config 类即可，其余代码不用动。
+配置：在图库的下载中心和设置里编辑，或直接修改 config.json。
 
 ──────────────────── 数据来源 ────────────────────
 默认用 Wallhaven（wallhaven.cc），目前公开壁纸站里分辨率最高、筛选最细的一家，
@@ -61,6 +61,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from tag_browser import category_queries  # noqa: E402
 from common.jsonc import strip_json_comments as _strip_json_comments  # noqa: E402
 
 # Wallhaven 的 ratios 参数只认这些预设写法。不在表里的比例不会报错，
@@ -117,7 +118,7 @@ def normalize_top_range(value) -> str:
 
 @dataclass
 class Config:
-    """全部可调参数。改这个类就够了。"""
+    """下载器默认参数。图库和命令行都优先使用配置文件中的值。"""
 
     # ---------- 图源 ----------
     # "wallhaven"      走官方 API。**必须**有有效 api_key 才能拿 NSFW / 擦边；
@@ -138,7 +139,7 @@ class Config:
     #   "anime -monochrome"    减号 = 排除
     #   "!anime"               感叹号 = 精确标签，不展开别名
     #   "@username"            只要某个上传者的作品
-    #   "id:12345"             按作品 ID
+    #   "id:12345"             精确搜索一个标签 ID，不能拼接其他词
     #   "type:png"             按文件类型（png / jpg）
     #   "ratio:16x9"           按宽高比，等价于 ratios 配置项
     #   "resolution:3840x2160" 按精确分辨率
@@ -159,6 +160,11 @@ class Config:
     #   queries = ["anime girl", "scenery", "city night"]
     # 注意 count 是「每组」的目标张数，不是总数。
     queries: list = field(default_factory=list)
+
+    # 二级分类按内置关键词下载。单独保留旧版精确标签，避免与分类 ID 混淆。
+    selected_categories: list = field(default_factory=list)
+    selected_tags: list = field(default_factory=list)
+    include_keywords: bool = False
 
     # 附加排除词，会拼在 query 后面。写法和 query 一样，常用来滤掉不想要的内容：
     #   exclude = "-monochrome -text"   排除黑白和带字的
@@ -381,6 +387,8 @@ class Config:
 
         if not isinstance(self.queries, (list, tuple)):
             raise ValueError(f"queries 必须是列表，当前是 {type(self.queries).__name__}")
+        category_queries(self.selected_categories)
+        validate_tags(self.selected_tags)
         if self.colors and not re.fullmatch(r"[0-9a-fA-F]{6}(,[0-9a-fA-F]{6})*", self.colors):
             raise ValueError(f"colors 必须是 6 位十六进制，多个用逗号分隔，当前 {self.colors!r}")
 
@@ -426,6 +434,19 @@ class Config:
         # 真实原因是 apikey.txt 里存了失效的 key）。现在两条通道都放行。
 
 
+def validate_tags(tags):
+    seen = set()
+    if not isinstance(tags, list):
+        raise ValueError("标签列表格式错误")
+    for tag in tags:
+        if (not isinstance(tag, dict) or set(tag) != {"id", "name"}
+                or type(tag["id"]) is not int or not 0 < tag["id"] <= 2**53 - 1
+                or tag["id"] in seen or not isinstance(tag["name"], str)
+                or not tag["name"].strip() or len(tag["name"]) > 512):
+            raise ValueError("标签无效或重复，请重新选择")
+        seen.add(tag["id"])
+
+
 CONFIG = Config()
 
 
@@ -439,7 +460,7 @@ def strip_json_comments(text: str) -> str:
 
 
 def config_paths(cfg_path: Path = None) -> list:
-    """config.json 可能在哪：包根目录（和 cmd 同层）优先，其次 wallhaven/ 里。
+    """优先使用源码项目根目录或发行包根目录，兼容旧的 src/ 和 wallhaven/。
 
     分发包里同时放两份：
       config.json          生效文件，纯合法 JSON、没有注释（用记事本改就行）
@@ -451,12 +472,10 @@ def config_paths(cfg_path: Path = None) -> list:
     """
     if cfg_path:
         return [Path(cfg_path)]
-    return [
-        BASE_DIR.parent / "config.json",
-        BASE_DIR / "config.json",
-        BASE_DIR.parent / "config.jsonc",
-        BASE_DIR / "config.jsonc",
-    ]
+    roots = [BASE_DIR.parent, BASE_DIR]
+    if BASE_DIR.parent.name == "src" and (BASE_DIR.parent.parent / "pyproject.toml").is_file():
+        roots.insert(0, BASE_DIR.parent.parent)
+    return [root / name for name in ("config.json", "config.jsonc") for root in roots]
 
 
 def load_user_config(cfg: "Config" = CONFIG, path: Path = None) -> bool:
@@ -645,11 +664,11 @@ def check_api_key(session) -> tuple:
     try:
         resp = session.get("https://wallhaven.cc/api/v1/settings", timeout=20)
     except Exception as exc:                              # noqa: BLE001
-        return None, f"校验请求失败：{exc}"
+        return None, f"校验请求失败：{type(exc).__name__}"
     if resp.status_code == 401:
         return False, "HTTP 401，key 无效"
     if resp.status_code != 200:
-        return None, f"HTTP {resp.status_code} {resp.text[:80]}"
+        return None, f"HTTP {resp.status_code}"
     data = (resp.json() or {}).get("data") or {}
     purity = data.get("purity") or []
     return ("nsfw" in purity), f"purity={','.join(purity) or '?'}"
@@ -669,6 +688,8 @@ def make_session(proxy: str, api_key: str = "") -> requests.Session:
     失效的 key）。现在用 session.params，fetch_wallhaven 不用改。
     """
     session = requests.Session()
+    # resolve_proxy 已处理 auto 的环境代理。直连和指定代理都不再被环境变量覆盖。
+    session.trust_env = False
     session.headers.update(HEADERS)
     if api_key:
         session.params["apikey"] = api_key
@@ -678,10 +699,13 @@ def make_session(proxy: str, api_key: str = "") -> requests.Session:
     return session
 
 
-def sleep_random(base: float) -> None:
+def sleep_random(base: float, progress=None) -> None:
     delay = base * random.uniform(0.6, 1.4)
     log.debug("等待 %.2fs", delay)
-    time.sleep(delay)
+    if progress is None:
+        time.sleep(delay)
+    else:
+        progress.checkpoint(delay)
 
 
 # ============================================================
@@ -871,6 +895,9 @@ def effective_query(cfg: Config) -> str:
     Wallhaven 的排除是在 q 里写 -tag，所以两者本来就该合成一个字符串，
     分成两个配置项只是为了改起来清楚。
     """
+    # Wallhaven 的精确标签查询必须独立，不能追加全局排除词。
+    if cfg.source in ("wallhaven", "wallhaven-web") and re.fullmatch(r"id:[0-9]+", cfg.query.strip()):
+        return cfg.query.strip()
     parts = []
     if cfg.query.strip():
         parts.append(cfg.query.strip())
@@ -879,7 +906,7 @@ def effective_query(cfg: Config) -> str:
     return " ".join(parts).strip()
 
 
-def fetch_wallhaven_web(session, cfg, page, skip=None):
+def fetch_wallhaven_web(session, cfg, page, skip=None, progress=None):
     """网页模式：直接解析搜索结果页，绕开 API 对 NSFW 的过滤。
 
     为什么需要这个：实测同一个账号，
@@ -912,6 +939,8 @@ def fetch_wallhaven_web(session, cfg, page, skip=None):
         query["ratios"] = cfg.ratios
     if cfg.colors:
         query["colors"] = cfg.colors
+    if cfg.top_range and cfg.sorting in ("toplist", "favorites", "views"):
+        query["topRange"] = cfg.top_range
 
     url = "https://wallhaven.cc/search?" + urlencode(query)
     resp = session.get(url, timeout=30)
@@ -937,6 +966,8 @@ def fetch_wallhaven_web(session, cfg, page, skip=None):
 
     items = []
     for wid in ids:
+        if progress:
+            progress.checkpoint()
         try:
             page_html = session.get(f"https://wallhaven.cc/w/{wid}", timeout=30).text
         except Exception:
@@ -949,7 +980,7 @@ def fetch_wallhaven_web(session, cfg, page, skip=None):
         width = int(res.group(1)) if res else 0
         height = int(res.group(2)) if res else 0
         items.append((wid, full_url, width, height, "wh", id2purity.get(wid, "")))
-        sleep_random(cfg.sleep * 0.5)
+        sleep_random(cfg.sleep * 0.5, progress)
 
     # 页面还有下一页时，链接里会带 page=N+1
     has_next = f"page={page + 1}" in html
@@ -1052,7 +1083,7 @@ FETCHERS = {
 # ============================================================
 
 
-def download(session, url, dest: Path, cfg: Config) -> bool:
+def download(session, url, dest: Path, cfg: Config, *, progress=None) -> bool:
     """下载单张图。已存在且非空则跳过，返回是否成功。"""
     if dest.exists() and dest.stat().st_size > 0:
         log.debug("已存在，跳过 %s", dest.name)
@@ -1078,7 +1109,10 @@ def download(session, url, dest: Path, cfg: Config) -> bool:
                 return False
             wait = cfg.sleep * attempt
             log.debug("第 %d 次失败（%s），%.1fs 后重试", attempt, type(exc).__name__, wait)
-            time.sleep(wait)
+            if progress is None:
+                time.sleep(wait)
+            else:
+                progress.checkpoint(wait)
     return False
 
 
@@ -1365,7 +1399,11 @@ def load_auth_cookies(session) -> int:
     return count
 
 
-def _run_one(cfg: Config) -> None:
+class DownloadStopped(Exception):
+    """下载中心在请求边界发出停止信号，仍须整理已下载的图片。"""
+
+
+def _run_one(cfg: Config, progress=None) -> None:
     """执行一次完整检索：解析代理 → 翻页下载 → 生成预览墙。"""
     proxy = resolve_proxy(cfg.proxy)
     api_key = load_api_key() if cfg.source == "wallhaven" else ""
@@ -1411,11 +1449,10 @@ def _run_one(cfg: Config) -> None:
              if cfg.sorting in ("toplist", "favorites", "views") else "",
              cfg.count, EMPTY_LIMIT,
              "" if cfg.random_fallback else "（不自动切 random）")
-    log.info("代理   : %s", proxy or "(直连)")
+    log.info("代理   : %s", "(已配置)" if proxy else "(直连)")
     log.info("输出   : %s", folder)
     log.info("-" * 60)
 
-    session = make_session(proxy, api_key)
     fetch_page = FETCHERS[cfg.source]
 
     # 刚 clone 下来没有 apikey.txt：API 通道一定拿不到 NSFW（还会 401），
@@ -1424,9 +1461,9 @@ def _run_one(cfg: Config) -> None:
         log.warning("没有 apikey.txt（还没登录过），这次先用网页通道 wallhaven-web 跑")
         log.warning("  想要更快 / 能拿 NSFW：跑一次 wallhaven_login.py 生成 key")
         cfg.source = "wallhaven-web"
-        session = make_session(proxy, "")
         fetch_page = FETCHERS[cfg.source]
 
+    session = make_session(proxy, api_key)
     if cfg.source == "wallhaven":
         key_ok, key_info = check_api_key(session)
         if key_ok is True:
@@ -1436,6 +1473,7 @@ def _run_one(cfg: Config) -> None:
             log.error("  → 先跑 wallhaven_login.py --key-only 重新抓；"
                       "或者把 source 改成 \"wallhaven-web\"（网页通道，靠 auth.json）")
             if wants_nsfw:
+                session.close()
                 raise SystemExit("API Key 不可用，NSFW 抓不到")
         else:
             log.warning("Key 校验跳过：%s", key_info)
@@ -1461,11 +1499,24 @@ def _run_one(cfg: Config) -> None:
 
     try:
         while saved + failed < cfg.count:
+            if progress:
+                progress.checkpoint()
+                progress.page(page, cfg.sorting)
             try:
-                items, has_next, skipped = fetch_page(session, cfg, page, skip=archive | seen)
+                opts = {"progress": progress} if progress and cfg.source == "wallhaven-web" else {}
+                items, has_next, skipped = fetch_page(session, cfg, page, skip=archive | seen, **opts)
                 dup += skipped
+                if progress and skipped:
+                    progress.count("duplicates", skipped)
+            except DownloadStopped:
+                raise
             except Exception as exc:
-                log.error("第 %d 页获取失败: %s", page, exc)
+                if progress:
+                    # 异常可能含有请求地址或代理凭据，只传递受控错误分类。
+                    reason = ("HTTP 401，请重新登录" if "401" in str(exc) else
+                              "HTTP 429，请稍后重试" if "429" in str(exc) else "请检查网络或代理")
+                    progress.fail(f"第 {page} 页获取失败，{reason}")
+                log.error("第 %d 页获取失败: %s", page, type(exc).__name__)
                 if not proxy and cfg.source in ("wallhaven", "konachan"):
                     log.error("  这个源在大陆需要代理，试试 Config.proxy = \"http://127.0.0.1:7897\"")
                 if "401" in str(exc):
@@ -1493,6 +1544,8 @@ def _run_one(cfg: Config) -> None:
                                     cfg.sorting, empty_pages)
                         log.warning("  （固定榜单前几页永远是那几张，下完就不会再变）")
                         cfg.sorting = "random"
+                        if progress:
+                            progress.message("重复图片过多，切换为随机排序")
                         switched_random = True
                         page = 1
                         empty_pages = 0
@@ -1519,6 +1572,8 @@ def _run_one(cfg: Config) -> None:
                         log.warning("  想让榜单变长：把 config.json 的 top_range 设成 \"1y\"（含 3M / 6M），"
                                     "或放宽 atleast / ratios")
                         cfg.sorting = "random"
+                        if progress:
+                            progress.message("已到榜单末尾，切换为随机排序")
                         switched_random = True
                         page = 1
                         empty_pages = 0
@@ -1533,6 +1588,8 @@ def _run_one(cfg: Config) -> None:
                 continue
 
             if not items:
+                if progress:
+                    progress.message("没有更多结果，请检查筛选条件或登录状态")
                 # 第一页就空，通常是筛选条件把结果筛没了，而不是真的没图
                 if page == 1:
                     log.warning("第一页就没有结果，按可能性排查：")
@@ -1551,11 +1608,17 @@ def _run_one(cfg: Config) -> None:
             for pid, url, w, h, src, purity in items:
                 if saved + failed >= cfg.count:
                     break
+                if progress:
+                    progress.checkpoint()
                 if pid in seen:
+                    if progress:
+                        progress.count("duplicates")
                     continue
                 # archive 里已有 = 以前下过，直接跳过，不下载也不计数
                 if pid in archive:
                     dup += 1
+                    if progress:
+                        progress.count("duplicates")
                     continue
 
                 # 指定比例时，尺寸不对就不下，省掉一次大文件传输。
@@ -1564,6 +1627,8 @@ def _run_one(cfg: Config) -> None:
                 if cfg.ratios:
                     if not ratio_close(int(w or 0), int(h or 0), ratio_target(cfg)):
                         mismatched += 1
+                        if progress:
+                            progress.count("mismatched")
                         continue
 
                 seen.add(pid)
@@ -1585,16 +1650,28 @@ def _run_one(cfg: Config) -> None:
                 if cfg.split_by_resolution:
                     dest_dir = dest_dir / resolution_bucket(int(w or 0), int(h or 0))
 
-                if download(session, url, dest_dir / name, cfg):
+                dest = dest_dir / name
+                if progress and dest.is_file() and dest.stat().st_size:
+                    # 归档可能被清空。磁盘已有的文件不能计入本次新增或最近下载。
+                    dup += 1
+                    progress.count("duplicates")
+                    archive.add(pid)
+                    record_download(cfg, pid)
+                    continue
+                if download(session, url, dest, cfg, progress=progress):
                     saved += 1
                     new_this_page += 1
                     archive.add(pid)
                     record_download(cfg, pid)
+                    if progress:
+                        progress.count("saved", path=dest.relative_to(cfg.out_root).as_posix())
                     log.info("  [%3d/%d] %s/%s (%dx%d)", saved, cfg.count,
                              dest_dir.name if cfg.split_by_resolution else "",
                              name, w, h)
                 else:
                     failed += 1
+                    if progress:
+                        progress.count("failed")
 
             log.info("第 %2d 页: 新增 %2d   累计 %d/%d   失败 %d   重复 %d   尺寸不符 %d",
                      page, new_this_page, saved, cfg.count, failed, dup, mismatched)
@@ -1618,10 +1695,15 @@ def _run_one(cfg: Config) -> None:
                     log.info("没有下一页了")
                 break
             page += 1
-            sleep_random(cfg.sleep)
+            if saved + failed < cfg.count:
+                sleep_random(cfg.sleep, progress)
 
+    except DownloadStopped:
+        log.info("下载中心停止任务，保留已下载的图片")
     except KeyboardInterrupt:
         log.warning("手动中断，已下载的保留")
+    finally:
+        session.close()
 
     elapsed = time.perf_counter() - started
     exts = (".jpg", ".jpeg", ".png", ".webp", ".gif")
@@ -1641,7 +1723,8 @@ def _run_one(cfg: Config) -> None:
                 writer.writerow([p.name, bucket, p.stem.split("_")[-1],
                                  round(p.stat().st_size / 1024 / 1024, 2)])
 
-    if cfg.make_wall and files:
+    # 下载中心的总索引会统一补齐缩略图，避免与图库重新扫描并发操作。
+    if cfg.make_wall and files and not (progress and cfg.make_index):
         ensure_thumbs(folder)
 
     # 分桶统计：先按比例汇总，开了分辨率分档再补一层
@@ -1681,8 +1764,21 @@ def _run_one(cfg: Config) -> None:
     log.info("=" * 60)
 
 
+def query_groups(cfg: Config) -> list:
+    """一个标签一组。保留手填关键词，仅在用户选择合并时加入标签批次。"""
+    keywords = [q for q in (cfg.queries or []) if str(q).strip()] or [cfg.query]
+    if cfg.source not in ("wallhaven", "wallhaven-web") or not (cfg.selected_categories or cfg.selected_tags):
+        return keywords
+    validate_tags(cfg.selected_tags)
+    groups = category_queries(cfg.selected_categories)
+    groups.extend(f"id:{tag['id']}" for tag in cfg.selected_tags)
+    if cfg.include_keywords:
+        groups.extend(q.strip() for q in keywords if q.strip() and q.strip() not in groups)
+    return groups
+
+
 def main(cfg: Config = CONFIG) -> None:
-    """入口：初始化日志，按 queries（或单个 query）依次抓取。
+    """入口：初始化日志，按标签、关键词批次依次抓取。
 
     比例由 Config.ratios 直接指定，程序不猜。这里只顺手打印一行
     「检测到的屏幕分辨率」作为参考，方便判断该填哪个比例。
@@ -1715,12 +1811,10 @@ def main(cfg: Config = CONFIG) -> None:
             log.info("         你填的是 %s，两者不同——按你填的来，裁切会小一点或多一点而已",
                      cfg.ratios)
 
-    query_list = [q for q in (cfg.queries or []) if str(q).strip()]
-    if not query_list:
-        query_list = [cfg.query]
+    query_list = query_groups(cfg)
 
     if len(query_list) > 1:
-        log.info("批次   : %d 组关键词，每组 %d 张", len(query_list), cfg.count)
+        log.info("批次   : %d 组，每组 %d 张", len(query_list), cfg.count)
         for i, q in enumerate(query_list, 1):
             log.info("  %d. %s", i, q or "(不限)")
 
@@ -1736,15 +1830,15 @@ def main(cfg: Config = CONFIG) -> None:
         rebuild_index(cfg)
 
 
-def rebuild_index(cfg: Config) -> None:
-    """重建汇总索引。失败只警告，不影响已经下好的图。"""
+def rebuild_index(cfg: Config) -> bool:
+    """重建汇总索引，失败时返回 False，不影响已经下好的图。"""
     # 延迟导入：build_index 在模块顶层 import wallpaper，
     # 直接互相导入会成环。放到运行时就没问题。
     try:
         from build_index import build_index as build
     except ImportError as exc:
         log.warning("无法加载 build_index（%s），跳过总索引", exc)
-        return
+        return False
 
     log.info("")
     log.info("重建总索引...")
@@ -1752,14 +1846,15 @@ def rebuild_index(cfg: Config) -> None:
         stats = build(cfg.index_root, cfg.index_out)
     except Exception as exc:
         log.warning("总索引生成失败: %s: %s", type(exc).__name__, exc)
-        return
+        return False
 
     if not stats.get("output"):
         log.warning("索引目录下没有图片，跳过")
-        return
+        return False
     log.info("  %s 张 / %d 个分类 / %d 种比例 / %d 档分辨率",
              stats["images"], stats["categories"], stats["ratios"], stats["resolutions"])
     log.info("  %s", stats["output"])
+    return True
 
 
 if __name__ == "__main__":

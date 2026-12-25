@@ -1,0 +1,347 @@
+[
+  {
+    "id": 1,
+    "name": "Anime & Manga",
+    "name_zh": "动漫与漫画",
+    "children": [
+      {
+        "id": 20,
+        "name": "Characters",
+        "name_zh": "角色",
+        "query": "anime character"
+      },
+      {
+        "id": 21,
+        "name": "Other",
+        "name_zh": "其他",
+        "query": "anime"
+      },
+      {
+        "id": 22,
+        "name": "Series",
+        "name_zh": "系列作品",
+        "query": "anime series"
+      },
+      {
+        "id": 23,
+        "name": "Visual Novels",
+        "name_zh": "视觉小说",
+        "query": "visual novel"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Art & Design",
+    "name_zh": "艺术与设计",
+    "children": [
+      {
+        "id": 24,
+        "name": "Architecture",
+        "name_zh": "建筑",
+        "query": "architecture"
+      },
+      {
+        "id": 25,
+        "name": "Digital",
+        "name_zh": "数字艺术",
+        "query": "digital art"
+      },
+      {
+        "id": 26,
+        "name": "Photography",
+        "name_zh": "摄影",
+        "query": "photography"
+      },
+      {
+        "id": 27,
+        "name": "Traditional",
+        "name_zh": "传统艺术",
+        "query": "traditional art"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Entertainment",
+    "name_zh": "娱乐",
+    "children": [
+      {
+        "id": 28,
+        "name": "Comic Books & Graphic Novels",
+        "name_zh": "漫画与图像小说",
+        "query": "comics"
+      },
+      {
+        "id": 29,
+        "name": "Events",
+        "name_zh": "活动",
+        "query": "festival"
+      },
+      {
+        "id": 30,
+        "name": "Games",
+        "name_zh": "游戏",
+        "query": "video games"
+      },
+      {
+        "id": 31,
+        "name": "Literature",
+        "name_zh": "文学",
+        "query": "books"
+      },
+      {
+        "id": 32,
+        "name": "Movies",
+        "name_zh": "电影",
+        "query": "movies"
+      },
+      {
+        "id": 33,
+        "name": "Music",
+        "name_zh": "音乐",
+        "query": "music"
+      },
+      {
+        "id": 34,
+        "name": "Sports",
+        "name_zh": "体育",
+        "query": "sports"
+      },
+      {
+        "id": 64,
+        "name": "Television",
+        "name_zh": "电视",
+        "query": "TV series"
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "name": "Knowledge",
+    "name_zh": "知识",
+    "children": [
+      {
+        "id": 58,
+        "name": "History",
+        "name_zh": "历史",
+        "query": "history"
+      },
+      {
+        "id": 59,
+        "name": "Holidays",
+        "name_zh": "节日",
+        "query": "holidays"
+      },
+      {
+        "id": 60,
+        "name": "Military & Weapons",
+        "name_zh": "军事与武器",
+        "query": "military OR weapons"
+      },
+      {
+        "id": 61,
+        "name": "Quotes",
+        "name_zh": "名言",
+        "query": "quote"
+      },
+      {
+        "id": 62,
+        "name": "Religion",
+        "name_zh": "宗教",
+        "query": "religion"
+      },
+      {
+        "id": 63,
+        "name": "Science",
+        "name_zh": "科学",
+        "query": "science"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Location",
+    "name_zh": "地点",
+    "children": [
+      {
+        "id": 43,
+        "name": "Cities",
+        "name_zh": "城市",
+        "query": "city"
+      },
+      {
+        "id": 44,
+        "name": "Countries",
+        "name_zh": "国家",
+        "query": "country"
+      },
+      {
+        "id": 46,
+        "name": "Other",
+        "name_zh": "其他",
+        "query": "places"
+      },
+      {
+        "id": 45,
+        "name": "Space",
+        "name_zh": "太空",
+        "query": "space"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Miscellaneous",
+    "name_zh": "其他",
+    "children": [
+      {
+        "id": 35,
+        "name": "Clothing",
+        "name_zh": "服饰",
+        "query": "clothing"
+      },
+      {
+        "id": 36,
+        "name": "Colors",
+        "name_zh": "颜色",
+        "query": "colorful"
+      },
+      {
+        "id": 37,
+        "name": "Companies & Logos",
+        "name_zh": "公司与标志",
+        "query": "logo"
+      },
+      {
+        "id": 38,
+        "name": "Food",
+        "name_zh": "美食",
+        "query": "food"
+      },
+      {
+        "id": 39,
+        "name": "Technology",
+        "name_zh": "科技",
+        "query": "technology"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Nature",
+    "name_zh": "自然",
+    "children": [
+      {
+        "id": 40,
+        "name": "Animals",
+        "name_zh": "动物",
+        "query": "animals"
+      },
+      {
+        "id": 41,
+        "name": "Landscapes",
+        "name_zh": "风景",
+        "query": "landscape"
+      },
+      {
+        "id": 42,
+        "name": "Plants",
+        "name_zh": "植物",
+        "query": "plants"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "name": "People",
+    "name_zh": "人物",
+    "children": [
+      {
+        "id": 47,
+        "name": "Artists",
+        "name_zh": "艺术家",
+        "query": "artist"
+      },
+      {
+        "id": 48,
+        "name": "Celebrities",
+        "name_zh": "名人",
+        "query": "celebrity"
+      },
+      {
+        "id": 49,
+        "name": "Fictional Characters",
+        "name_zh": "虚构角色",
+        "query": "fictional character"
+      },
+      {
+        "id": 50,
+        "name": "Models",
+        "name_zh": "模特",
+        "query": "model"
+      },
+      {
+        "id": 65,
+        "name": "Musicians",
+        "name_zh": "音乐人",
+        "query": "musician"
+      },
+      {
+        "id": 51,
+        "name": "Other Figures",
+        "name_zh": "其他人物",
+        "query": "people"
+      },
+      {
+        "id": 66,
+        "name": "Photographers",
+        "name_zh": "摄影师",
+        "query": "photographer"
+      },
+      {
+        "id": 52,
+        "name": "Pornstars",
+        "name_zh": "成人影片演员",
+        "query": "pornstar"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "name": "Vehicles",
+    "name_zh": "交通工具",
+    "children": [
+      {
+        "id": 53,
+        "name": "Aircraft",
+        "name_zh": "飞行器",
+        "query": "aircraft"
+      },
+      {
+        "id": 54,
+        "name": "Cars & Motorcycles",
+        "name_zh": "汽车与摩托车",
+        "query": "car OR motorcycle"
+      },
+      {
+        "id": 55,
+        "name": "Ships",
+        "name_zh": "船舶",
+        "query": "ship"
+      },
+      {
+        "id": 56,
+        "name": "Spacecrafts",
+        "name_zh": "航天器",
+        "query": "spaceship"
+      },
+      {
+        "id": 57,
+        "name": "Trains",
+        "name_zh": "火车",
+        "query": "train"
+      }
+    ]
+  }
+]

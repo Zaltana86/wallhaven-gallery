@@ -89,8 +89,7 @@ BODY_EN = r"""<h1>wallhaven-gallery User Guide</h1>
 <div class="sub">Version {VER} · Windows 10 / 11 (64-bit)</div>
 
 <div class="lead">
-Extract the zip, optionally sign in once to get an API key, download a batch of images,
-then open the local gallery with <b>run-serve.exe</b>.
+After extraction, open <b>run-serve.exe</b> to configure downloads and browse your gallery.
 </div>
 
 <h2>1. Getting started</h2>
@@ -98,14 +97,9 @@ then open the local gallery with <b>run-serve.exe</b>.
   <li>Extract the zip to a short folder with an ASCII-only path, for example a folder named <code>wallhaven</code>.
       Avoid spaces, non-ASCII characters, the Desktop and <code>Program Files</code>;
       the app needs write access to its own folder.</li>
-  <li>Double-click <code>run-login.cmd</code> and sign in to wallhaven in the Chrome window.
-      Sign-in is only required for NSFW content. It also saves your API key for later steps
-      (see section 2).</li>
-  <li>Double-click <code>run-wallhaven.cmd</code> to download a batch of images. The first run
-      can take several minutes. Leave the window open while it works and press any key when
-      it finishes.</li>
-  <li>Double-click <code>run-serve.exe</code> to open the gallery. A Chrome window without
-      browser controls appears. Close that window to stop the viewer.</li>
+  <li>Open run-serve.exe. Check the proxy and download folder in Settings. Sign in through the account panel if needed.</li>
+  <li>In Downloads, enter a query or choose Browse tags. Try five SFW images per group. Click Start download. To reuse these choices, click Save filters.</li>
+  <li>Browse, pause or stop during a download. Stopping or closing the window keeps completed files. Return to the default library after indexing. Restart after changing folders. Existing files stay in place.</li>
 </ol>
 <p class="small">The folder also contains <code>run-serve.cmd</code>. It is kept for old shortcuts
 and simply forwards to <code>run-serve.exe</code>. Starting from <code>run-serve.exe</code>
@@ -170,9 +164,11 @@ appear in the window.</p>
 Notepad, change the values inside the quotes and save. The next run of
 <code>run-wallhaven.cmd</code> uses the new values. Keep the quotes and commas intact.</p>
 <p><code>config.example.json</code> is a commented reference: every field is explained there.
-Lines beginning with <code>#</code> are comments. <code>config.json</code> itself must be valid
-JSON without comments. If you want to keep comments in your own file, rename it to
-<code>config.jsonc</code>; the program accepts it too.</p>
+Both <code>config.json</code> and <code>config.jsonc</code> accept comments.</p>
+
+<h3>Browse category tags offline</h3>
+<p>Open Downloads → Browse tags. Search in English or Chinese, or choose Entertainment → Movies and Nature → Landscapes. You can browse all 9 categories and 47 subcategories offline. In the default library, the count and previews show images already in matching folders.</p>
+<p>Click Apply tags. Check image categories, ratings and sizes, then click Start download. The app searches Wallhaven online for movies and landscape separately. Select Also download keywords as separate groups to include your own queries. Save filters stores the subcategory IDs in selected_categories for the app and script. Earlier exact tags still run by ID until you remove them.</p>
 
 <h3>Query</h3>
 <p>A space between words means both words must appear; it is not a fuzzy search.</p>
@@ -299,19 +295,16 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 <div class="sub">版本 {VER} · Windows 10 / 11（64 位）</div>
 
 <div class="lead">
-把压缩包解压后，登录一次取得 API Key，运行下载脚本；下载完成后双击 <b>run-serve.exe</b> 打开本地图库。
+解压后双击 <b>run-serve.exe</b>，即可配置、下载和浏览壁纸。
 </div>
 
 <h2>一、开始使用</h2>
 <ol>
   <li>把压缩包解压到一个简短的纯英文路径，例如名为 <code>wallhaven</code> 的文件夹。路径中尽量不要有中文和空格，
       也不要放在桌面或 <code>Program Files</code> 下，程序需要写入自己所在的文件夹。</li>
-  <li>双击 <code>run-login.cmd</code>，在弹出的 Chrome 窗口中登录 wallhaven。只有下载 NSFW 内容时
-      才必须登录；这一步同时会保存 API Key，供后面的步骤使用（见第二节）。</li>
-  <li>双击 <code>run-wallhaven.cmd</code> 下载一批图片。首次运行可能需要几分钟，期间不要关闭窗口；
-      结束后按任意键关闭即可。</li>
-  <li>双击 <code>run-serve.exe</code> 打开图库。程序会打开一个没有浏览器工具栏的 Chrome 窗口，
-      关闭这个窗口就会退出看图程序。</li>
+  <li>双击 run-serve.exe，在「设置」中检查代理和存储目录。需要登录时，在账号页打开浏览器登录。</li>
+  <li>进入「下载中心」，填写关键词或点「浏览标签」，先选全年龄、每组 5 张，点击「开始下载」。要下次沿用这些条件，可点「保存配置」。</li>
+  <li>下载时可以继续看图、暂停或停止。停止或关闭窗口后已下载的文件会保留。索引生成后回到默认图库查看。更改下载目录需保存并重启，原图不会搬迁。</li>
 </ol>
 <p class="small">目录中的 <code>run-serve.cmd</code> 是为旧快捷方式保留的兼容入口，它只是转去调用
 <code>run-serve.exe</code>。直接双击 <code>run-serve.exe</code> 不会出现 <code>.cmd</code> 文件启动时
@@ -369,8 +362,11 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 <p>下载相关的设置都在解压目录的 <code>config.json</code> 中。用记事本打开，修改引号内的值并保存，
 下次运行 <code>run-wallhaven.cmd</code> 时就会生效。请不要删除引号和逗号。</p>
 <p><code>config.example.json</code> 是带说明的参考文件，每个字段都有解释，以 <code>#</code> 开头的行是注释。
-<code>config.json</code> 本身必须是有效的 JSON，不能包含注释。如果想在自己的配置里保留注释，可以把文件改名为
-<code>config.jsonc</code>，程序也能读取。</p>
+<code>config.json</code> 和 <code>config.jsonc</code> 都支持注释。</p>
+
+<h3>离线浏览分类标签</h3>
+<p>打开「下载中心 → 浏览标签」，可用中英文搜索，也可以跨分类选择「娱乐 → 电影」和「自然 → 风景」。内置 9 个一级分类和 47 个二级标签，浏览和搜索无需联网。在默认图库中，底部会显示对应目录已收录的本地图片数量和缩略图。</p>
+<p>点「应用标签」，检查图片分类、分级和尺寸，再点「开始下载」。上例会用 movies 和 landscape 分别联网搜索。勾选「同时下载关键词」可追加手填关键词组。点「保存配置」后，二级编号会写入 selected_categories，脚本也能沿用。旧版精确标签仍按原 ID 查询，可点 × 移除。</p>
 
 <h3>关键词 query</h3>
 <p>两个词之间用空格分隔，表示两个词都必须出现，不是模糊搜索。</p>
@@ -456,20 +452,16 @@ MD_EN = r"""# wallhaven-gallery User Guide
 
 > Version {VER} · Windows 10 / 11 (64-bit)
 
-Extract the zip, optionally sign in once to get an API key, download a batch of images,
-then open the local gallery with `run-serve.exe`.
+Open `run-serve.exe` to configure downloads and browse your gallery.
 
 ## 1. Getting started
 
 1. Extract the zip to a short folder with an ASCII-only path, for example a folder named `wallhaven`. Avoid spaces,
    non-ASCII characters, the Desktop and `Program Files`; the app needs write access to its
    own folder.
-2. Double-click `run-login.cmd` and sign in to wallhaven in the Chrome window. Sign-in is
-   only required for NSFW content. It also saves your API key for later steps (see section 2).
-3. Double-click `run-wallhaven.cmd` to download a batch of images. The first run can take
-   several minutes. Leave the window open while it works and press any key when it finishes.
-4. Double-click `run-serve.exe` to open the gallery. A Chrome window without browser controls
-   appears. Close that window to stop the viewer.
+2. Open run-serve.exe. Check the proxy and download folder in Settings. Sign in through the account panel if needed.
+3. In Downloads, enter a query or choose Browse tags. Try five SFW images per group. Click Start download. To reuse these choices, click Save filters.
+4. Browse, pause or stop during a download. Stopping or closing the window keeps completed files. Return to the default library after indexing. Restart after changing folders. Existing files stay in place.
 
 The folder also contains `run-serve.cmd`. It is kept for old shortcuts and simply forwards to
 `run-serve.exe`. Starting from `run-serve.exe` directly avoids the brief console window that
@@ -530,8 +522,13 @@ change the values inside the quotes and save. The next run of `run-wallhaven.cmd
 values. Keep the quotes and commas intact.
 
 `config.example.json` is a commented reference: every field is explained there. Lines beginning
-with `#` are comments. `config.json` itself must be valid JSON without comments. If you want to
-keep comments in your own file, rename it to `config.jsonc`; the program accepts it too.
+with `#` are comments. Both `config.json` and `config.jsonc` accept comments.
+
+### Browse category tags offline
+
+Open Downloads → Browse tags. Search in English or Chinese, or choose Entertainment → Movies and Nature → Landscapes. You can browse all 9 categories and 47 subcategories offline. In the default library, the count and previews show images already in matching folders.
+
+Click Apply tags. Check image categories, ratings and sizes, then click Start download. The app searches Wallhaven online for movies and landscape separately. Select Also download keywords as separate groups to include your own queries. Save filters stores the subcategory IDs in selected_categories for the app and script. Earlier exact tags still run by ID until you remove them.
 
 ### Query
 
@@ -611,14 +608,14 @@ MD_ZH = r"""# wallhaven-gallery 使用说明
 
 > 版本 {VER} · Windows 10 / 11（64 位）
 
-把压缩包解压后，登录一次取得 API Key，运行下载脚本；下载完成后双击 `run-serve.exe` 打开本地图库。
+解压后双击 `run-serve.exe`，即可配置、下载和浏览壁纸。
 
 ## 一、开始使用
 
 1. 把压缩包解压到一个简短的纯英文路径，例如名为 `wallhaven` 的文件夹。路径中尽量不要有中文和空格，也不要放在桌面或 `Program Files` 下，程序需要写入自己所在的文件夹。
-2. 双击 `run-login.cmd`，在弹出的 Chrome 窗口中登录 wallhaven。只有下载 NSFW 内容时才必须登录；这一步同时会保存 API Key，供后面的步骤使用（见第二节）。
-3. 双击 `run-wallhaven.cmd` 下载一批图片。首次运行可能需要几分钟，期间不要关闭窗口；结束后按任意键关闭即可。
-4. 双击 `run-serve.exe` 打开图库。程序会打开一个没有浏览器工具栏的 Chrome 窗口，关闭这个窗口就会退出看图程序。
+2. 双击 run-serve.exe，在「设置」中检查代理和存储目录。需要登录时，在账号页打开浏览器登录。
+3. 进入「下载中心」，填写关键词或点「浏览标签」，先选全年龄、每组 5 张，点击「开始下载」。要下次沿用这些条件，可点「保存配置」。
+4. 下载时可以继续看图、暂停或停止。停止或关闭窗口后已下载的文件会保留。索引生成后回到默认图库查看。更改下载目录需保存并重启，原图不会搬迁。
 
 目录中的 `run-serve.cmd` 是为旧快捷方式保留的兼容入口，它只是转去调用 `run-serve.exe`。直接双击 `run-serve.exe` 不会出现 `.cmd` 文件启动时短暂闪现的控制台窗口。
 
@@ -663,7 +660,13 @@ wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key�
 
 下载相关的设置都在解压目录的 `config.json` 中。用记事本打开，修改引号内的值并保存，下次运行 `run-wallhaven.cmd` 时就会生效。请不要删除引号和逗号。
 
-`config.example.json` 是带说明的参考文件，每个字段都有解释，以 `#` 开头的行是注释。`config.json` 本身必须是有效的 JSON，不能包含注释。如果想在自己的配置里保留注释，可以把文件改名为 `config.jsonc`，程序也能读取。
+`config.example.json` 是带说明的参考文件。`config.json` 和 `config.jsonc` 都支持注释。
+
+### 离线浏览分类标签
+
+打开「下载中心 → 浏览标签」，可用中英文搜索，也可以跨分类选择「娱乐 → 电影」和「自然 → 风景」。内置 9 个一级分类和 47 个二级标签，浏览和搜索无需联网。在默认图库中，底部会显示对应目录已收录的本地图片数量和缩略图。
+
+点「应用标签」，检查图片分类、分级和尺寸，再点「开始下载」。上例会用 movies 和 landscape 分别联网搜索。勾选「同时下载关键词」可追加手填关键词组。点「保存配置」后，二级编号会写入 selected_categories，脚本也能沿用。旧版精确标签仍按原 ID 查询，可点 × 移除。
 
 ### 关键词 query
 

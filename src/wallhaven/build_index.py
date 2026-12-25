@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import threading
 from pathlib import Path
 from string import Template
 
@@ -323,7 +324,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
      刚进软件/切回内置图库时鼠标不再被长任务卡住。 */
   .grid{position:relative;margin-top:18px}
   .grid.masonry-init{min-height:calc(100vh - 130px)}
-  .grid.masonry-init>figure,.grid>figure.defer{display:none}
+  .grid.masonry-init>figure{display:none}
   figure{position:absolute;top:0;left:0;display:block;width:auto;margin:0;
         background:linear-gradient(180deg,var(--card-2),var(--card));
         border:1px solid rgba(255,255,255,.075);border-radius:var(--radius);
@@ -991,7 +992,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
   var stat = document.getElementById('stat');
 
   // 每次打开页面把图片顺序打乱一次（洗牌）；之后切分类 / 筛选都保持这个顺序。
-  // 绝对定位后视觉顺序由 figures 数组的摆位决定，不再搬动 1951 个 DOM 节点。
+  // figures 始终保存完整顺序，筛选和灯箱不依赖当前挂在页面上的卡片。
   var cardsGrid = document.querySelector('.grid');
   var figures = cardsGrid ? Array.prototype.slice.call(cardsGrid.querySelectorAll('figure')) : [];
   (function shuffleOnce() {
@@ -1002,15 +1003,30 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
       figures[j] = tmp;
     }
   })();
+  // 仅打开标签浏览器时统计当前索引，不挂载离屏卡片，也不访问其他图库。
+  window.tagLocalResults = function (folders) {
+    var results = new Map();
+    if (!window.__SERVE__ || window.__SERVE__.library !== 'default') return results;
+    figures.forEach(function (f) {
+      var key = f.dataset.cat;
+      if (!folders.has(key)) return;
+      var row = results.get(key) || {count:0, thumbs:[]};
+      row.count++;
+      if (row.thumbs.length < 4) {
+        var path = f.querySelector('.thumb').getAttribute('data-src');
+        if (path) row.thumbs.push(path);
+      }
+      results.set(key, row);
+    });
+    return results;
+  };
   var ROOT_ITEMS = [{l: T('all'), v: '', n: DATA.total}].concat(DATA.nodes);
 
-  // ---- 瀑布流布局：按最短列绝对定位 + 首屏后分批显示 ----
-  // 页面初版 HTML 里 1951 个 figure 都先被 .masonry-init 隐藏；脚本按估算高度
-  // （缩略图比例 * 列宽 + 固定 caption 高度）算好每张卡的 left/top/width/height，
-  // 只先放行最上面的 40 张，其余每帧放 40 张。每张卡都是绝对定位，新增/显示
-  // 一张只排自己；缩略图加载、悬停按钮创建也都不再触发整面瀑布流重排。
-  var MASONRY_GAP = 16, MASONRY_MIN = 252, MASONRY_FIRST = 40, MASONRY_STEP = 40;
-  var masonryQueue = [], masonryFrame = 0, masonryReady = false;
+  // 只把视口附近的卡片挂入页面。原先逐帧放行最终仍会把整面墙放回 DOM，
+  // Chrome 打开/关闭模态框或更改 html.lang 时会重新计算整面墙的样式。
+  var MASONRY_GAP = 16, MASONRY_MIN = 252;
+  var masonryReady = false, masonryRepack = false;
+  var positioned = [], tallest = 0, mounted = new Set();
 
   function masonryLayout() {
     if (!cardsGrid) return;
@@ -1018,6 +1034,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
     if (!W) return;
     var cols = Math.max(1, Math.floor((W + MASONRY_GAP) / (MASONRY_MIN + MASONRY_GAP)));
     var colW = (W - MASONRY_GAP * (cols - 1)) / cols;
+    positioned = [];
+    tallest = 0;
     var heights = [];
     for (var c = 0; c < cols; c++) heights.push(0);
     for (var i = 0; i < figures.length; i++) {
@@ -1043,244 +1061,95 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
       f.style.top = y + 'px';
       f._mTop = y;
       f._mH = est;
+      f._mIndex = positioned.length;
+      positioned.push(f);
+      tallest = Math.max(tallest, est);
       heights[best] = y + est + MASONRY_GAP;
     }
     cardsGrid.style.height = Math.max(0, Math.max.apply(null, heights) - MASONRY_GAP) + 'px';
   }
 
-  function masonryByTop(a, b) {
-    return (a._mTop - b._mTop) || ((parseFloat(a.style.left) || 0) - (parseFloat(b.style.left) || 0));
-  }
-
-  function masonryCollectQueue() {
-    masonryQueue = [];
-    for (var i = 0; i < figures.length; i++) {
-      var f = figures[i];
-      if (f.classList.contains('defer') && f.style.display !== 'none') masonryQueue.push(f);
+  // 每次都选最短列，卡片顶部坐标单调不减。按最大卡高回退，避免漏掉跨屏长图。
+  function firstCandidate(y) {
+    var lo = 0, hi = positioned.length;
+    while (lo < hi) {
+      var mid = (lo + hi) >>> 1;
+      if (positioned[mid]._mTop + tallest < y) lo = mid + 1;
+      else hi = mid;
     }
-    masonryQueue.sort(masonryByTop);
+    return lo;
   }
 
-  function masonryExposeNearViewport() {
-    if (!masonryReady) return false;
-    var sy = window.pageYOffset || document.documentElement.scrollTop || 0;
-    var vh = window.innerHeight || document.documentElement.clientHeight || 0;
-    var limit = sy + vh + 800;
-    var changed = false;
-    for (var i = 0; i < figures.length; i++) {
-      var f = figures[i];
-      if (f.classList.contains('defer') && f.style.display !== 'none' && f._mTop < limit) {
-        f.classList.remove('defer');
-        changed = true;
-      }
+  function unmountCard(f) {
+    mounted.delete(f);
+    dropCardControls(f);
+    f.querySelector('.thumb').style.backgroundImage = 'none';
+    f.remove();
+  }
+
+  function mountCard(f) {
+    // DOM 顺序跟随洗牌后的布局顺序，向上滚动时也保留原有按钮的键盘焦点。
+    var next = cardsGrid.lastElementChild;
+    while (next && next._mIndex > f._mIndex) next = next.previousElementSibling;
+    cardsGrid.insertBefore(f, next ? next.nextElementSibling : cardsGrid.firstElementChild);
+    var thumb = f.querySelector('.thumb');
+    thumb.style.backgroundImage = 'url("' + encodeURI(thumb.getAttribute('data-src')) + '")';
+    ensureCardControls(f);
+    mounted.add(f);
+  }
+
+  var thumbFrame = 0;
+  function refreshThumbs() {
+    if (masonryReady && !thumbFrame) thumbFrame = requestAnimationFrame(updateWindow);
+  }
+
+  function updateWindow() {
+    thumbFrame = 0;
+    var top = -cardsGrid.getBoundingClientRect().top;
+    var bottom = top + window.innerHeight;
+    var focus = document.activeElement;
+    mounted.forEach(function (f) {
+      var far = f._mTop + f._mH < top - 2400 || f._mTop > bottom + 2400;
+      if (f.style.display === 'none' || (far && !f.contains(focus))) unmountCard(f);
+    });
+    var loads = [];
+    for (var i = firstCandidate(top - 800); i < positioned.length; i++) {
+      var f = positioned[i];
+      if (f._mTop > bottom + 800) break;
+      if (!mounted.has(f) && f._mTop + f._mH >= top - 800) loads.push(f);
     }
-    return changed;
-  }
-
-  function masonryRevealTick() {
-    masonryFrame = 0;
-    var n = 0;
-    while (masonryQueue.length && n < MASONRY_STEP) {
-      var f = masonryQueue.shift();
-      if (f.isConnected !== false && f.classList.contains('defer') && f.style.display !== 'none') {
-        f.classList.remove('defer');
-        n++;
-      }
+    // 跳到很远的位置时优先补可见图片，剩余缓冲区分帧加载。
+    function distance(f) {
+      return Math.max(0, top - f._mTop - f._mH, f._mTop - bottom);
     }
-    if (n && typeof refreshThumbs === 'function') refreshThumbs(true);
-    if (masonryQueue.length) masonryFrame = window.requestAnimationFrame(masonryRevealTick);
+    loads.sort(function (a, b) { return distance(a) - distance(b); });
+    loads.slice(0, 24).forEach(mountCard);
+    if (loads.length > 24) refreshThumbs();
   }
-
-  function masonryScheduleReveal() {
-    if (!masonryFrame && masonryQueue.length && window.requestAnimationFrame) {
-      masonryFrame = window.requestAnimationFrame(masonryRevealTick);
-    }
-  }
-
-  var masonryRepack = false;
 
   function masonryAfterVisibilityChange() {
-    if (!masonryReady) return;
     masonryRepack = false;
     masonryLayout();
-    masonryExposeNearViewport();
-    masonryCollectQueue();
-    masonryScheduleReveal();
-    if (typeof refreshThumbs === 'function') refreshThumbs(true);
+    refreshThumbs();
   }
 
-  function initMasonry() {
-    if (!cardsGrid) return;
-    // 此刻 .masonry-init 让所有 figure display:none；先让首帧把顶栏画出来，
-    // 再在下一轮任务里定位卡片，避免解析/布局全挤在打开窗口后的第一个长任务里。
-    masonryLayout();
-    for (var i = 0; i < figures.length; i++) {
-      if (i < MASONRY_FIRST) figures[i].classList.remove('defer');
-      else figures[i].classList.add('defer');
-    }
-    cardsGrid.classList.remove('masonry-init');
-    masonryReady = true;
-    masonryCollectQueue();
-    masonryScheduleReveal();
-    if (typeof refreshThumbs === 'function') refreshThumbs(true);
-    var timer = 0;
-    window.addEventListener('resize', function () {
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        masonryLayout();
-        if (typeof refreshThumbs === 'function') refreshThumbs(true);
-      }, 120);
-    }, {passive: true});
-  }
   if (cardsGrid) {
-    if (window.requestAnimationFrame) {
-      window.requestAnimationFrame(function () { setTimeout(initMasonry, 0); });
-    } else {
-      setTimeout(initMasonry, 0);
-    }
-  }
-
-  // ---- 缩略图内存：只保留视野附近的卡片，滚出很远的释放位图 ----
-  // 以前给每张图挂两个 IntersectionObserver（1952 张 = 3904 个观察目标）。
-  // 鼠标划过卡片触发样式/布局更新时，浏览器每帧都要重新求交这几千个目标，
-  // 实测一次移动会卡 60~90ms。这里改成缓存每张图的文档位置，滚动时只做
-  // 一次线性比较，并把加载/卸载分成小批写回 DOM，避免长任务阻塞鼠标事件。
-  // 真实缩略图放 .thumb 的 background-image 而不是 <img src>：后者每次改
-  // src 都会让整张多列瀑布流重新布局（~30ms），滚动时怎么分批都还是会顿。
-  // 两个缓冲阈值保留：离视野 2400px 才卸、回到 800px 内才装，中间什么都不做。
-  // 卡片 .thumb 带 aspect-ratio，换背景图时高度不变，不会触发重排跳动。
-  var refreshThumbs = (function watchThumbs() {
-    var LOAD_AHEAD = 800;      // 距视野 800px 内恢复缩略图
-    var KEEP_AHEAD = 2400;     // 离视野超过 2400px 才卸载（中间是缓冲带）
-    var LOAD_BUDGET = 24;      // 每帧最多恢复 24 张（只改背景，不触发布局）
-    var UNLOAD_BUDGET = 64;    // 每帧最多卸载 64 张
-    var entries = null;
-    var dirty = true;
-    var frame = 0;
-    var resizeTimer = 0;
-
-    function collect() {
-      entries = [];
-      var els = document.querySelectorAll('figure .thumb');
-      Array.prototype.forEach.call(els, function (el) {
-        var real = el.getAttribute('data-src') || '';
-        var fig = el.closest ? el.closest('figure') : el.parentNode.parentNode;
-        entries.push({el: el, fig: fig, real: real, top: 0, bottom: -1, visible: false});
-      });
-      measure();
-    }
-
-    function measure() {
-      var sy = window.pageYOffset || document.documentElement.scrollTop || 0;
-      var gridTop = cardsGrid ? (cardsGrid.getBoundingClientRect().top + sy) : 0;
-      entries.forEach(function (e) {
-        // 筛选隐藏的卡片不参与加载；之前已解码的位图交给 run() 分批释放。
-        if (!e.el.isConnected || !e.fig || e.fig.style.display === 'none' ||
-            e.fig.classList.contains('defer')) {
-          e.visible = false; e.top = 0; e.bottom = -1;
-          return;
-        }
-        // 绝对定位瀑布流的位置已经缓存在 figure 上，直接算文档坐标，
-        // 不再对 1951 张卡逐个 getBoundingClientRect（那会反复触发布局）。
-        if (e.fig._mTop != null && e.fig._mH > 0) {
-          e.visible = true;
-          e.top = gridTop + e.fig._mTop;
-          e.bottom = e.top + e.fig._mH;
-          return;
-        }
-        var r = e.el.getBoundingClientRect();
-        if (!r.width && !r.height) {
-          e.visible = false; e.top = 0; e.bottom = -1;
-          return;
-        }
-        e.visible = true;
-        e.top = r.top + sy;
-        e.bottom = r.bottom + sy;
-      });
-      dirty = false;
-    }
-
-    function load(el, real) {
-      if (!real) return;
-      var url = encodeURI(real);     // 中文/空格转义成合法 CSS url，避免模板吃反斜杠
-      el.style.backgroundImage = 'url("' + url + '")';
-      el._thumbOn = true;
-      var fig = el.closest ? el.closest('figure') : null;
-      if (fig) ensureCardControls(fig);
-    }
-    function unload(el) {
-      if (el._thumbOn) {
-        el.style.backgroundImage = 'none';
-        el._thumbOn = false;
-      }
-      var fig = el.closest ? el.closest('figure') : null;
-      if (fig) dropCardControls(fig);
-    }
-
-    function requestTick() {
-      if (frame) return;
-      frame = window.requestAnimationFrame
-        ? window.requestAnimationFrame(run)
-        : setTimeout(run, 60);
-    }
-
-    function run() {
-      frame = 0;
-      if (!entries) collect();
-      else if (dirty) measure();
-      var sy = window.pageYOffset || document.documentElement.scrollTop || 0;
-      var vh = window.innerHeight || document.documentElement.clientHeight || 0;
-      var loadTop = sy - LOAD_AHEAD, loadBottom = sy + vh + LOAD_AHEAD;
-      var keepTop = sy - KEEP_AHEAD, keepBottom = sy + vh + KEEP_AHEAD;
-      var loads = [];
-      var unloaded = 0;
-      var more = false;
-
-      for (var i = 0; i < entries.length; i++) {
-        var e = entries[i];
-        if (!e.el.isConnected) continue;
-        var loaded = !!e.real && !!e.el._thumbOn;
-        // 隐藏（被筛选掉）或离视野超过 2400px：有成批预算就释放位图。
-        if (!e.visible || e.bottom < keepTop || e.top > keepBottom) {
-          if (loaded) {
-            if (unloaded < UNLOAD_BUDGET) { unload(e.el); unloaded++; }
-            else more = true;
-          }
-          continue;
-        }
-        if (loaded) continue;
-        if (e.bottom >= loadTop && e.top <= loadBottom) {
-          // 恢复顺序：先补离视野最近的，滚动途中也不会先解码远处图片。
-          var dist = 0;
-          if (e.top > sy + vh) dist = e.top - (sy + vh);
-          else if (e.bottom < sy) dist = sy - e.bottom;
-          loads.push({e: e, dist: dist});
-        }
-      }
-
-      if (loads.length) {
-        loads.sort(function (a, b) { return a.dist - b.dist; });
-        var n = Math.min(loads.length, LOAD_BUDGET);
-        for (var k = 0; k < n; k++) load(loads[k].e.el, loads[k].e.real);
-        if (loads.length > n) more = true;
-      }
-      if (more) requestTick();
-    }
-
-    window.addEventListener('scroll', requestTick, {passive: true});
+    cardsGrid.replaceChildren();
+    requestAnimationFrame(function () {
+      masonryReady = true;
+      masonryLayout();
+      cardsGrid.classList.remove('masonry-init');
+      updateWindow();
+    });
+    window.addEventListener('scroll', refreshThumbs, {passive:true});
+    var resizeTimer;
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () { dirty = true; requestTick(); }, 120);
-    }, {passive: true});
-
-    requestTick();
-
-    // apply()（筛选）/ 删除图片后布局变了，位置缓存要重新量；平时滚动只读缓存。
-    return function (remeasure) {
-      if (remeasure) dirty = true;
-      requestTick();
-    };
-  })();
+      resizeTimer = setTimeout(masonryAfterVisibilityChange, 120);
+    }, {passive:true});
+    // 语言切换或下载进度让顶栏换行时，卡片坐标相对于窗口也会变化。
+    if (window.ResizeObserver) new ResizeObserver(refreshThumbs).observe(document.querySelector('.bar'));
+  }
 
   // 悬停放大用 JS 给「当前指针下的那一张」加 .hov，而不是 CSS :hover：
   // 滚轮滚动时卡片会从静止的指针下面快速划过，CSS :hover 会连续给几十张卡片
@@ -1670,7 +1539,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
     stat.classList.toggle('filtered', shown !== figures.length);
     // 筛选后重新按最短列排位；被筛掉的卡不占位
     if (masonryReady && (displayChanged || masonryRepack)) masonryAfterVisibilityChange();
-    else refreshThumbs(true);
+    else refreshThumbs();
   }
 
   // ---- 菜单：stack / path 等长，truncate 只保留前 depth 层 ----
@@ -1964,9 +1833,11 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
     var thumbEl = f.querySelector('.thumb');
     var main = f.querySelector('.cap-main');
     var sub = f.querySelector('.cap-sub');
-    // innerText 会按当前语言跳过 hidden 的 .en / .zh，不再把两种语言拼在一起
-    var mainTxt = main ? (main.innerText || main.textContent || '').replace(/\s+/g, ' ').trim() : '';
-    var subTxt = sub ? (sub.innerText || sub.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    // 离屏卡片没有布局，innerText 会拼出双语。按语言读取文本也避免触发同步布局。
+    var mainTxt = main ? main.textContent.trim() : '';
+    var subTxt = sub ? Array.from(sub.childNodes).filter(function (node) {
+      return node.nodeType === 3 || !node.classList.contains(LANG === 'en' ? 'zh' : 'en');
+    }).map(function (node) { return node.textContent; }).join('').trim() : '';
     var capTxt = mainTxt ? mainTxt + (subTxt ? ' · ' + subTxt : '') : subTxt;
     return {lib: LIB_ID, href: a ? (a.getAttribute('data-href') || '') : '', cap: capTxt,
             thumb: thumbEl ? (thumbEl.getAttribute('data-src') || '') : ''};
@@ -2790,6 +2661,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
   function goLibrary(id, force) {
     if (!force && id === LIB_ID) { closeSources(); return; }
     leavingForLibrary = true;
+    if (SERVE) SERVE.switchingLibrary = true;
     setSrcStatus(T('srcOpening'));
     location.href = id === 'default'
       ? '/wall.html'
@@ -3062,10 +2934,7 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
       var a = figures[i].querySelector('.shot');
       if (a && a.getAttribute('data-href') === href) {
         var f = figures[i];
-        dropCardControls(f);
-        var q = masonryQueue.indexOf(f);
-        if (q >= 0) masonryQueue.splice(q, 1);
-        f.remove();
+        unmountCard(f);
         figures.splice(i, 1);
         masonryRepack = true;
         return true;
@@ -3196,8 +3065,8 @@ PAGE = Template("""<!doctype html><html lang="en"><meta charset="utf-8"><meta na
   });
 
   // 点窗口右上角的 × 要「彻底关掉程序」：窗口消失时给本地服务发一个下班信号。
-  // 服务端会等 0.9 秒，这期间有新页面请求（就是按了 F5）就不退。
-  window.addEventListener('beforeunload', function () {
+  // 下载中用户可能取消关闭。等页面真的离开再通知，服务端还会给刷新留 1.5 秒。
+  window.addEventListener('pagehide', function () {
     if (!SERVE || leavingForLibrary) return;
     try {
       navigator.sendBeacon('/api/quit?t=' + encodeURIComponent(SERVE.token));
@@ -3315,7 +3184,16 @@ def render_page(entries, tree, title: str, base_dir: Path, keep_category: bool =
     )
 
 
+INDEX_LOCK = threading.RLock()
+
+
 def build_index(root: Path, out: Path = None, per_category: bool = False) -> dict:
+    """下载线程与图库删除、重扫操作共用一把锁，避免旧扫描结果覆盖新索引。"""
+    with INDEX_LOCK:
+        return _build_index(root, out, per_category)
+
+
+def _build_index(root: Path, out: Path = None, per_category: bool = False) -> dict:
     """生成索引页。
 
     per_category=True 是 `--each` 用的：root 本身就是某个分类目录，页面里只有它自己，

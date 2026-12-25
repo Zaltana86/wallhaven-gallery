@@ -8,7 +8,7 @@
 English · [中文说明](README.zh-CN.md)
 
 **[Download the latest release →](https://github.com/Zaltana86/wallhaven-gallery/releases/latest)**
-— Windows x64, unzip, double-click `run-wallhaven.cmd`. No Python, no dependencies, no setup.
+— Windows x64, unzip, double-click `run-serve.exe`. No Python, no dependencies, no setup.
 
 ![Gallery demo](docs/demo.gif)
 
@@ -47,18 +47,25 @@ out of the box.
 
 1. Download **`wallhaven-gallery-*-portable.zip`** from the
    [latest release](https://github.com/Zaltana86/wallhaven-gallery/releases/latest) and unzip it.
-2. Open `config.json` in Notepad and set at least `query`, `count`, and `proxy`.
-3. *(Optional, required for NSFW)* Double-click `run-login.cmd` once and sign in. It saves
-   `apikey.txt` and the browser session in `wallhaven/`.
-4. Double-click `run-wallhaven.cmd`. Images are downloaded, sorted, and indexed automatically.
-5. Double-click `run-serve.exe`. This small launcher starts the viewer with `pythonw.exe`, so
-   **no console window appears**. The local gallery opens in a frameless Chrome window. Close
-   that window to stop the viewer; the Windows slideshow keeps running if you started it.
-   (`run-serve.cmd` is still shipped as a compatibility entry that forwards to `run-serve.exe`;
-   double-clicking a `.cmd` briefly flashes its own console window, so prefer the `.exe`.)
+2. Double-click `run-serve.exe`. In **Settings**, review the proxy and download folder. Use the account panel to sign in through your browser if needed.
+3. Open **Downloads**, type a query or choose **Browse tags**, then check categories, ratings, minimum resolution and aspect ratio. Try five SFW images per group first.
+4. Start the download with the current form. Save the configuration separately to reuse it in the app and the scripts.
+5. Browse the gallery while the job runs, pause, resume or stop it. Once indexing finishes, return to the default library to see the new images.
+
+One batch runs at a time. Failed attempts count toward the target. Duplicates and aspect mismatches are counted separately.
+Closing the app stops the job and keeps completed files. Use a dedicated image folder and restart after changing it. Existing images stay in place.
+The `run-login.cmd` and `run-wallhaven.cmd` scripts still work. The legacy `run-serve.cmd` shortcut forwards to `run-serve.exe`.
 
 The slim zip (`wallhaven-gallery-*.zip`) contains the same app but expects Python 3.10+ on
 your machine. Run `setup.cmd` once, then use the same `run-*.cmd` files and `run-serve.exe`.
+
+### Browse category tags offline
+
+1. Open **Downloads → Browse tags**. Select **Entertainment → Movies** and **Nature → Landscapes**, or search by English name, Chinese name or keyword. All 9 categories and 47 subcategories are available offline.
+2. Review your selection and the search terms at the bottom. In the default library you can also see a count and previews of images already in the matching folders. This local count does not predict the number of matches on Wallhaven.
+3. Click **Apply tags**, check the image categories (General, Anime and People), ratings and size filters, then click **Start download**. Downloads require an internet connection. This example runs two separate searches using `movies` and `landscape`.
+
+Existing keywords stay saved. Check **Also download keywords as separate groups** to include them. Click **Save filters** to reuse your selections in the download script. Exact tags saved by earlier builds still run by ID. Click × on a tag to remove it.
 
 ## Run from source
 
@@ -69,16 +76,7 @@ opening the gallery window).
 # 1. install dependencies
 uv sync                              # or: pip install -r requirements.txt
 
-# 2. create your config from the commented template
-copy config.example.json config.json
-
-# 3. sign in once and capture the API key (needed for NSFW)
-python src\wallhaven\wallhaven_login.py
-
-# 4. download + auto-sort + rebuild the gallery index
-python src\wallhaven\wallpaper.py
-
-# 5. open the local gallery (Chrome --app window)
+# 2. Open the gallery to configure and run downloads
 python src\wallhaven\wall_serve.py
 ```
 
@@ -94,7 +92,7 @@ Useful `wall_serve.py` options:
 
 ### Top bar
 
-From left to right: the gallery title, **Local library**, the filter dropdown, the `Showing X / Y` counter,
+The toolbar includes **Downloads**, **Settings**, the gallery title, **Local library**, the filter dropdown, the `Showing X / Y` counter,
 **Favorites**, **Slideshow library**, **Start / Stop slideshow**, and the **中 / EN** language
 switch. The bar floats over the wall while scrolling.
 
@@ -221,13 +219,13 @@ shown.
   that started playback. It contains hard links (or copies across drives) for every available item in
   the shared slideshow list, across libraries, and is excluded from the gallery index.
 - Thumbnails live in each collection's `_thumbs/` cache and are generated/reused automatically.
-- Only the nearby viewport keeps decoded thumbnail backgrounds; far-off images are released and
-  restored in batches as you scroll back.
+- The gallery renders only cards near the viewport. Returning from Downloads and changing language
+  update a small set of cards. Filters and lightbox navigation still cover every matching image.
 
 ## Configuration: `config.json`
 
-Looked up in this order: `config.json` in the repo root → `src/wallhaven/config.json` → the same
-two names with a `.jsonc` extension. Relative paths resolve against the config file's directory.
+Looked up in this order: `config.json` in the repo root → `src/config.json` → `src/wallhaven/config.json` → the same
+paths with a `.jsonc` extension. Relative paths resolve against the config file's directory.
 The repo root ships only the commented template; the release zip includes a clean, comment-free
 `config.json` plus the commented `config.example.json` for reference.
 
@@ -242,6 +240,9 @@ highlighting and validation to agree.
 |---|---|
 | `query` | Search terms using wallhaven's query syntax; empty string = no keyword filter |
 | `queries` | List of queries, each downloaded into its own directory; overrides `query` when non-empty |
+| `selected_categories` | Subcategory IDs such as `[32, 41]` for the searches `movies` and `landscape`. Defaults to `[]` |
+| `selected_tags` | Exact tags from older configurations, e.g. `[{"id":2729,"name":"sky"}]`. Each tag ID runs alone without `exclude`. Defaults to `[]` |
+| `include_keywords` | Also run nonempty keyword groups when tags are selected. Defaults to `false` |
 | `count` | Target number of images per query |
 | `purity` | Three digits for SFW / sketchy / NSFW: `"100"`, `"010"`, `"001"`, `"111"` = all |
 | `categories` | Three digits for general / anime / people: `"010"` = anime only |
@@ -284,7 +285,7 @@ Supported `ratios` values: `16x9`, `16x10`, `21x9`, `32x9`, `4x3`, `5x4`, `3x2`,
 "anime -monochrome"       exclude a term
 "!anime"                  exact tag, do not expand aliases
 "@someone"                uploader
-"id:ogwo8l"               a specific work
+"id:2729"                 exact tag ID for sky, used alone
 "like:ogwo8l"             similar works
 "type:png"                PNG only
 "ratio:16x9"              aspect ratio

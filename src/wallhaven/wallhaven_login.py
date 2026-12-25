@@ -218,7 +218,7 @@ def log(msg):
 def load_credentials(cfg) -> str:
     """从 config.json 读账号密码 / 邮箱 / 代理（和下载脚本共用一个文件）。
 
-    分发出去以后用户只改 JSON，不用碰 .py。返回一句说明写进日志；
+    只认第一个存在的配置，避免界面清空账号后又从旧文件读回。返回一句说明写进日志；
     没配就返回空串，走「打开登录页等你自己登」的流程。
     """
     try:
@@ -235,9 +235,9 @@ def load_credentials(cfg) -> str:
             data = json.loads(strip_json_comments(path.read_text(encoding="utf-8-sig")))
         except (OSError, ValueError):
             log(f"  config.json 解析失败（{path.name}），按未配置账号处理")
-            continue
+            return ""
         if not isinstance(data, dict):
-            continue
+            return ""
 
         user = str(data.get("username") or "").strip()
         pwd = str(data.get("password") or "").strip()
@@ -246,7 +246,7 @@ def load_credentials(cfg) -> str:
         if proxy and proxy.lower() != "auto":
             cfg.proxy_hint = proxy
         if not user or not pwd:
-            continue
+            return ""
         cfg.username, cfg.password = user, pwd
         if mail:
             cfg.email = mail

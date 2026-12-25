@@ -8,7 +8,7 @@
 [English](README.md) · 中文
 
 **[下载最新版 →](https://github.com/Zaltana86/wallhaven-gallery/releases/latest)**
-—— Windows x64，解压，双击 `run-wallhaven.cmd`。不用装 Python、不用装依赖、不用配置。
+—— Windows x64，解压，双击 `run-serve.exe`。不用装 Python、不用装依赖、不用配置。
 
 ![图库演示](docs/demo.gif)
 
@@ -43,17 +43,25 @@
 
 1. 到 [最新 Release](https://github.com/Zaltana86/wallhaven-gallery/releases/latest) 下载
    `wallhaven-gallery-*-portable.zip` 并解压。
-2. 用记事本打开 `config.json`，至少改 `query`、`count` 和 `proxy`。
-3. *（可选，抓取 NSFW 必须）* 双击 `run-login.cmd` 登录一次 wallhaven，程序会把
-   `apikey.txt` 和浏览器登录态保存在 `wallhaven/` 里。
-4. 双击 `run-wallhaven.cmd`，图片会下载、自动归档并重建图库索引。
-5. 双击 `run-serve.exe`，它用 `pythonw.exe` 启动图库，全程没有黑窗口。本地图库会在无边框
-   Chrome 窗口中打开。关掉窗口就等于关掉看图程序；已经启动的 Windows 幻灯片仍会继续换壁纸。
-   （`run-serve.cmd` 文件名仍保留，作为兼容入口转调 `run-serve.exe`；双击 `.cmd` 会闪一下
-   它自己的黑框，所以优先用 `run-serve.exe`。）
+2. 双击 `run-serve.exe`。在 **设置** 里检查代理和下载目录。需要登录时，在账号页打开浏览器登录。
+3. 打开 **下载中心**，输入关键词或点 **浏览标签**。检查图片分类、分级、分辨率和比例。初次可选全年龄，每组先试 5 张。
+4. 点 **开始下载** 用当前条件运行一次。希望下次沿用时再点 **保存配置**。脚本与界面共用同一份配置。
+5. 下载时可切回图库、暂停、继续或停止。停止会保留已完成的图片。等索引生成后，回到默认图库查看。
+
+每次只运行一批任务。每组目标包括失败的尝试，重复和比例不符单独统计。关闭整个窗口会停止下载。
+切换下载目录需保存后重启，原图不会搬迁。请使用独立图片目录。
+仍可用 `run-login.cmd` 登录、`run-wallhaven.cmd` 下载，`run-serve.cmd` 会转到 `run-serve.exe`。
 
 轻量版 `wallhaven-gallery-*.zip` 代码相同，但需要本机有 Python 3.10+：先运行一次 `setup.cmd`，
 之后同样使用 `run-*.cmd` 与 `run-serve.exe`。
+
+### 离线浏览分类标签
+
+1. 在 **下载中心 → 浏览标签** 中选 **娱乐 → 电影** 和 **自然 → 风景**，也可以直接搜索中文、英文或关键词。内置 9 个一级分类和 47 个二级标签，浏览和搜索都可离线使用。
+2. 底部显示已选项和对应的搜索词。在默认图库中，还能看到对应目录已收录的图片数量和缩略图。这里统计的是本地图片，无法预估网站上的匹配数量。
+3. 点 **应用标签**，检查图片分类（通用、动漫、人物）、分级和尺寸，再点 **开始下载**。下载需要联网。上例会用 `movies` 和 `landscape` 各搜索一组，结果取决于关键词和筛选条件。
+
+选了标签后，原来的手填关键词会保留。勾选 **同时下载关键词** 可追加独立的关键词组。点 **保存配置** 后，下载脚本也会沿用这些选择。旧配置中的精确标签仍按原 ID 查询，可点标签旁的 × 移除。
 
 ## 从源码运行
 
@@ -63,16 +71,7 @@
 # 1. 安装依赖
 uv sync                              # 或： pip install -r requirements.txt
 
-# 2. 用带注释的模板生成自己的配置
-copy config.example.json config.json
-
-# 3. 登录一次并抓取 API Key（NSFW 必须）
-python src\wallhaven\wallhaven_login.py
-
-# 4. 下载 + 自动归档 + 重建图库索引
-python src\wallhaven\wallpaper.py
-
-# 5. 打开本地图库（无边框 Chrome 窗口）
+# 2. 直接打开图库，在下载中心配置并运行任务
 python src\wallhaven\wall_serve.py
 ```
 
@@ -88,7 +87,7 @@ python src\wallhaven\wall_serve.py
 
 ### 顶栏
 
-从左到右：图库名称、**本地图库**、筛选下拉框、`显示 X / Y 张`、**收藏夹**、**轮放库**、**开始 / 停止轮放**、
+顶栏提供**下载中心**、**设置**、图库名称、**本地图库**、筛选下拉框、`显示 X / Y 张`、**收藏夹**、**轮放库**、**开始 / 停止轮放**、
 **中 / EN** 语言切换。滚动页面时顶栏会以玻璃条形式吸顶悬浮。
 
 - 筛选生效时，张数胶囊会变成蓝色。
@@ -189,11 +188,11 @@ python src\wallhaven\wall_serve.py
 - Windows 幻灯片素材目录是启动轮放的那个图库页面所用的 `_slideshow/`（默认图库在图片根目录下，本地图库在其缓存目录下），
   里面是公共轮放列表中各图库可用原图的硬链接（跨盘时退化为复制），不会进入图库索引。
 - 缩略图缓存在各分类的 `_thumbs/` 目录里，按需生成、自动复用。
-- 缩略图只保留视野附近的图片；滚出很远的卡片会释放位图，滚回来时分批恢复，避免一次加载几千张图。
+- 页面只渲染视野附近的卡片，滚动时分批加载。返回图库和切换语言时无需重排整面图片墙，筛选和灯箱翻页仍覆盖全部匹配图片。
 
 ## 配置：`config.json`
 
-查找顺序：项目根 `config.json` → `src/wallhaven/config.json` → 同名的 `.jsonc` 文件。
+查找顺序：项目根 `config.json` → `src/config.json` → `src/wallhaven/config.json` → 同名的 `.jsonc` 文件。
 相对路径按配置文件所在目录解析。仓库根只提供带注释的模板；发布包里会另带一份干净的
 `config.json` 和供参考的 `config.example.json`。
 
@@ -207,6 +206,9 @@ python src\wallhaven\wall_serve.py
 |---|---|
 | `query` | 搜索关键词，使用 wallhaven 自己的语法；`""` = 不限关键词 |
 | `queries` | 多组关键词，每组各下一个目录；非空时覆盖 `query` |
+| `selected_categories` | 二级分类编号列表，例如 `[32, 41]`，分别按 `movies` 和 `landscape` 搜索。默认 `[]` |
+| `selected_tags` | 兼容旧配置中的精确标签，例如 `[{"id":2729,"name":"sky"}]`。按标签 ID 搜索，不追加 `exclude`。默认 `[]` |
+| `include_keywords` | 选了标签时，是否追加非空关键词组。默认 `false` |
 | `count` | 每组的目标下载张数 |
 | `purity` | 三位：全年龄 / 擦边 / NSFW，`"100"`、`"010"`、`"001"`、`"111"` 全要 |
 | `categories` | 三位：通用 / 动漫 / 人物，`"010"` 只要动漫 |
@@ -249,7 +251,7 @@ python src\wallhaven\wall_serve.py
 "anime -monochrome"       排除某个词
 "!anime"                  精确标签，不展开别名
 "@someone"                指定上传者
-"id:ogwo8l"               指定作品
+"id:2729"                 按标签 ID 精确搜索 sky，单独使用
 "like:ogwo8l"             相似作品
 "type:png"                只要 PNG
 "ratio:16x9"              限定比例

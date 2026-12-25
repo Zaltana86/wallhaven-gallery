@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""本机看图 + 一键设壁纸的小服务（客户端外壳）。
+"""本机图库、下载中心和壁纸管理服务。
 
 为什么需要它：浏览器里（包括 file:// 页面）**调不到 Windows 的设壁纸 API**，
 所以起一个只监听 127.0.0.1 的本地服务，前端点「设为壁纸」时 POST 过来，
@@ -15,7 +15,7 @@
 关窗口 = 关程序
 ---------------
 窗口是 Chrome 的 `--app`，关掉它时：
-  1. 页面 `beforeunload` 里 `sendBeacon("/api/quit?t=...")` —— 快路径；
+  1. 页面 `pagehide` 里 `sendBeacon("/api/quit?t=...")`，取消关窗时不发送；
   2. 服务端起 Chrome 时留了进程句柄，`proc.wait()` 返回就退出 —— 兜底。
 两条路都会让本进程结束；直接运行 python.exe 时控制台窗口跟着消失，用 pythonw.exe（run-serve.exe）
 启动时本来就没有控制台窗口，都不留后台进程。
@@ -57,6 +57,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wallpaper as W          # noqa: E402
+from download_api import DownloadAPI  # noqa: E402
 import build_index as B        # noqa: E402  删图之后要重建索引，直接复用它的入口
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -81,6 +82,8 @@ STYLE_NAMES = {"fill": "填充", "fit": "适应", "stretch": "拉伸",
 
 TOKEN = secrets.token_urlsafe(18)
 SERVER = None                 # main() 里赋值，/api/quit 和窗口守望都用它
+DOWNLOADS = DownloadAPI()
+WEB_DIR = Path(__file__).with_name("web")
 
 # ---------------- 持久状态：收藏夹 / 轮放库 / 间隔 / 端口 ----------------
 STATE_FILE = W.BASE_DIR / "app_state.json"
@@ -453,7 +456,7 @@ def slideshow_status(lib_id: str = "default") -> dict:
     return info
 
 
-INDEX_LOCK = threading.Lock()
+INDEX_LOCK = B.INDEX_LOCK
 
 
 def _running_lib() -> str:
@@ -1001,6 +1004,9 @@ class Handler(SimpleHTTPRequestHandler):
         if not isinstance(data, dict):
             return self._json({"error": "请求体不是 JSON 对象"}, 400)
 
+        if path.startswith("/api/download/"):
+            return self._download(path.removeprefix("/api/download/"), data)
+
         try:
             lib_id = self._lib_id(parsed, data)
             if path == "/api/libraries/pick-folder":
@@ -1249,6 +1255,25 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": f"设置失败：{exc}"}, 500)
 
     # ---------- 工具 ----------
+    def _download(self, action, data):
+        try:
+            if action == "pick":
+                chosen = pick_folder(str(DOWNLOADS.root), str(data.get("lang") or "zh-CN"))
+                return self._json({"path": chosen or ""})
+            result = DOWNLOADS.handle(action, data)
+        except (ValueError, RuntimeError) as exc:
+            return self._json({"error": str(exc)}, 400)
+        except OSError:
+            return self._json({"error": "无法访问文件，请检查路径和读写权限"}, 500)
+        if not isinstance(result, bytes):
+            return self._json(result)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(result)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(result)
+
     def _quit(self, parsed):
         token = (urllib.parse.parse_qs(parsed.query).get("t") or [""])[0]
         if token != TOKEN:
@@ -1274,7 +1299,14 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as exc:              # noqa: BLE001
                 return self._text("图库索引不存在，且重建失败：" + str(exc), 503)
         try:
-            html = ctx["index"].read_text(encoding="utf-8")
+            with INDEX_LOCK:
+                html = ctx["index"].read_text(encoding="utf-8")
+            # 只在本地服务中加载下载中心，离线索引仍能单独打开。
+            css = "\n".join((WEB_DIR / name).read_text(encoding="utf-8")
+                            for name in ("download.css", "tags.css"))
+            js = "\n;\n".join((WEB_DIR / name).read_text(encoding="utf-8")
+                              for name in ("tags.js", "download.js"))
+            html = html.removesuffix("</html>") + f"<style>{css}</style><script>{js}</script></html>"
         except OSError as exc:
             return self._text("图库页面读取失败：" + str(exc), 503)
         # 窗口标题固定成程序名：Chrome --app 的标题栏取的就是 <title>，
@@ -1300,6 +1332,7 @@ class Handler(SimpleHTTPRequestHandler):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -1528,6 +1561,7 @@ def main() -> None:
         print("\n已退出")
     finally:
         httpd.server_close()
+        DOWNLOADS.shutdown()
         # 正文：服务停了，我们自己起的那个 Chrome 窗口也别留着
         # （它有独立 user-data-dir，不会影响平时用的浏览器；关掉窗口、内存就还回去）
         if proc is not None and proc.poll() is None:
