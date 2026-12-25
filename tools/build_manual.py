@@ -101,6 +101,7 @@ After extraction, open <b>run-serve.exe</b> to configure downloads and browse yo
   <li>In Downloads, enter a query or choose Browse tags. Try five SFW images per group. Click Start download. To reuse these choices, click Save filters.</li>
   <li>Browse, pause or stop during a download. Stopping or closing the window keeps completed files. Return to the default library after indexing. Restart after changing folders. Existing files stay in place.</li>
 </ol>
+<p>Open Settings → About &amp; updates to check for releases or turn off daily startup checks. Save changes and finish downloads and scans first. In a portable release, click Update now and wait for the gallery to restart. Slim builds link to the release page. After an interruption, reopen run-serve.exe and keep the .update folder.</p>
 <p class="small">The folder also contains <code>run-serve.cmd</code>. It is kept for old shortcuts
 and simply forwards to <code>run-serve.exe</code>. Starting from <code>run-serve.exe</code>
 directly avoids the brief console window that any <code>.cmd</code> file shows.</p>
@@ -312,6 +313,7 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
   <li>进入「下载中心」，填写关键词或点「浏览标签」，先选全年龄、每组 5 张，点击「开始下载」。要下次沿用这些条件，可点「保存配置」。</li>
   <li>下载时可以继续看图、暂停或停止。停止或关闭窗口后已下载的文件会保留。索引生成后回到默认图库查看。更改下载目录需保存并重启，原图不会搬迁。</li>
 </ol>
+<p>在「设置 → 关于与更新」查看新版或关闭每日启动检查。先保存设置，等下载和扫描结束。免安装正式版点「立即更新」后等待图库重启，轻量版请前往发布页下载。安装中断时保留 .update 目录并重新打开 run-serve.exe。</p>
 <p class="small">目录中的 <code>run-serve.cmd</code> 是为旧快捷方式保留的兼容入口，它只是转去调用
 <code>run-serve.exe</code>。直接双击 <code>run-serve.exe</code> 不会出现 <code>.cmd</code> 文件启动时
 短暂闪现的控制台窗口。</p>
@@ -471,6 +473,8 @@ Open `run-serve.exe` to configure downloads and browse your gallery.
 3. In Downloads, enter a query or choose Browse tags. Try five SFW images per group. Click Start download. To reuse these choices, click Save filters.
 4. Browse, pause or stop during a download. Stopping or closing the window keeps completed files. Return to the default library after indexing. Restart after changing folders. Existing files stay in place.
 
+Open Settings → About & updates to check for releases or turn off daily startup checks. Save changes and finish downloads and scans first. In a portable release, click Update now and wait for the gallery to restart. Slim builds link to the release page. After an interruption, reopen run-serve.exe and keep the .update folder.
+
 The folder also contains `run-serve.cmd`. It is kept for old shortcuts and simply forwards to
 `run-serve.exe`. Starting from `run-serve.exe` directly avoids the brief console window that
 any `.cmd` file shows.
@@ -625,6 +629,8 @@ MD_ZH = r"""# wallhaven-gallery 使用说明
 2. 双击 run-serve.exe，在「设置」中检查代理和存储目录。需要登录时，在账号页打开浏览器登录。
 3. 进入「下载中心」，填写关键词或点「浏览标签」，先选全年龄、每组 5 张，点击「开始下载」。要下次沿用这些条件，可点「保存配置」。
 4. 下载时可以继续看图、暂停或停止。停止或关闭窗口后已下载的文件会保留。索引生成后回到默认图库查看。更改下载目录需保存并重启，原图不会搬迁。
+
+在「设置 → 关于与更新」查看新版或关闭每日启动检查。先保存设置，等下载和扫描结束。免安装正式版点「立即更新」后等待图库重启，轻量版请前往发布页下载。安装中断时保留 .update 目录并重新打开 run-serve.exe。
 
 目录中的 `run-serve.cmd` 是为旧快捷方式保留的兼容入口，它只是转去调用 `run-serve.exe`。直接双击 `run-serve.exe` 不会出现 `.cmd` 文件启动时短暂闪现的控制台窗口。
 

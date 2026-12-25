@@ -55,6 +55,14 @@
 轻量版 `wallhaven-gallery-*.zip` 代码相同，但需要本机有 Python 3.10+：先运行一次 `setup.cmd`，
 之后同样使用 `run-*.cmd` 与 `run-serve.exe`。
 
+### 更新图库
+
+在「设置 → 关于与更新」查看当前版本、更新说明和检查时间。带更新公钥的分发版启动时最多每 24 小时向 GitHub 检查一次，可在此关闭或手动检查。跳过某个版本后，手动检查可以重新显示它。离线时仍可看图。
+
+- **免安装版**点「立即更新」，下载期间可以取消。保存未提交的设置，等下载、登录和扫描结束后再安装，暂停的下载也要先完成或停止。更新成功后图库自动重启，保留图片、账号、配置、收藏和轮放库。
+- **轻量版**从发布页下载新包，按轻量版步骤安装。源码版、无更新公钥的本地构建和 0.8.0 及更早版本需要手动升级。请先备份原目录，保留自己的配置和图库数据。
+- 安装中断后，重新打开原目录的 `run-serve.exe` 尝试恢复，勿删除 `.update`。如果验证失败，请稍后重试或前往官方发布页。
+
 ### 离线浏览分类标签
 
 1. 在 **下载中心 → 浏览标签** 中选 **娱乐 → 电影** 和 **自然 → 风景**，也可以直接搜索中文、英文或关键词。内置 9 个一级分类和 47 个二级标签，浏览和搜索都可离线使用。
@@ -304,7 +312,7 @@ uv run python tools\build_manual.py        # 只生成中英文说明书（Chrom
 - `tools/build_manual.py` 生成 `Manual-EN.*` / `Manual-ZH.*`（HTML → Chrome/Edge 打印 PDF）。
 - `tools/build_dist.py` 产出 `dist/wallhaven-gallery-<版本>.zip`（轻量版）和
   `dist/wallhaven-gallery-<版本>-portable.zip`（内置运行时的免安装版）。
-- `tools/release.py` 可以用本机 git 凭据把已有 dist 包上传到 GitHub Release（本地补发用）。
+- 发布前按[更新签名说明](PACKAGING.md#signed-updates)配置密钥。正式版同时发布两个 ZIP、`update.json` 和 `update.json.sig`。本地补发工具 `tools/release.py` 也需要同一批签名产物。
 - `.github/workflows/build-release.yml` 在推送 `wallhaven-gallery-<版本>` tag（或手动触发）时，
   自动在 `windows-latest` 上打两个包，并用 `docs/release-notes/<tag>.md` 作为正文发布 Release。
 - `tools/record_gif.py` 是手动录屏转 GIF 的小工具；仓库里的 README 演示 GIF 展示全年龄示例图库的

@@ -11,6 +11,9 @@
 
 ## 版本与文件
 
+- 正式发布前先按 `PACKAGING.md` 的 Signed updates 节配置 Actions 公钥变量和签名私钥 Secret。
+  本地无公钥打包只能手动更新。未配置签名时仅运行构建模式。
+
 - 唯一版本来源：`tools/version.txt`（纯文本如 `0.6.1`）。`tools/build_dist.py` 和
   `tools/build_manual.py` 都读它；tag 必须是 `wallhaven-gallery-<version>`，workflow 会严格校验两者一致。
 - 版本号习惯：功能/界面/启动器变更走 minor（0.5.5 → 0.6.0），修复走 patch（0.6.0 → 0.6.1）；
@@ -158,14 +161,14 @@ latest = release.api(f"{base}/releases/latest", tok)
 验收条件：
 
 - 工作流 `status=completed, conclusion=success`，所有步骤（特别是 Build both zips、Verify build output、
-  Upload zips、Publish GitHub Release）都是 success；
+  Sign release manifest、Verify signed portable upgrade offline、Upload build artifacts、Publish GitHub Release）都是 success；
 - release `draft=False`, `prerelease=False`, tag 正确，`html_url` 可访问；
-- 两个附件 `wallhaven-gallery-<ver>.zip`、`-portable.zip` 均 `state=uploaded`；
+- 两个 ZIP 及 `update.json`、`update.json.sig` 四个附件均 `state=uploaded`；
 - API 返回的 `body` 与 `docs/release-notes/<tag>.md` 去除 `\r` 后一致（GitHub 会把换行规范成 `\r\n`，
   直接字符串比较会假失败）；
 - 最新版本 release 的 `tag_name` 是当前版本（补发旧版时不应抢 Latest）。
 
-本地兜底上传：`tools/release.py` 会读 `dist/` 已有 zip，用 `git credential fill` 拿 token，
+本地兜底上传：`tools/release.py` 用可信公钥核验 `dist/` 同批的清单、签名和两个 ZIP，用 `git credential fill` 拿 token，
 按 `docs/release-notes/<tag>.md` 创建或更新 release 并上传/跳过已存在附件；支持 `--tag`、`--notes`、`--dry-run`。
 CI 正常时不需要本地再跑它。重跑 CI 可手动触发 workflow 的 `workflow_dispatch`（`release=true`、可选 `tag`），
 或推送新的修复 tag；不要移动已发布 tag 来掩盖失败。

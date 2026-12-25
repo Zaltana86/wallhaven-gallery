@@ -59,6 +59,14 @@ The `run-login.cmd` and `run-wallhaven.cmd` scripts still work. The legacy `run-
 The slim zip (`wallhaven-gallery-*.zip`) contains the same app but expects Python 3.10+ on
 your machine. Run `setup.cmd` once, then use the same `run-*.cmd` files and `run-serve.exe`.
 
+### Updating the gallery
+
+Open **Settings → About & updates** to check the version and read release notes. Builds with an update key check GitHub on startup at most once every 24 hours. Turn this off here or check manually to see a skipped release again. Offline browsing remains available.
+
+- **Portable** — Save any pending settings, then click **Update now**. You can cancel during the download. Finish or stop image downloads (including paused jobs), sign-in and scans before installing. The gallery restarts automatically and keeps your pictures, account, settings, favorites and slideshow library.
+- **Slim** — Download the new package from the release page and follow the slim setup steps. Source checkouts, builds without an update key and versions through 0.8.0 require a manual upgrade. Back up your old folder and keep your configuration and gallery data.
+- After an interrupted install, reopen the original `run-serve.exe` to attempt recovery. Keep the `.update` directory intact. If verification fails, retry later or visit the official release page.
+
 ### Browse category tags offline
 
 1. Open **Downloads → Browse tags**. Select **Entertainment → Movies** and **Nature → Landscapes**, or search by English name, Chinese name or keyword. All 9 categories and 47 subcategories are available offline.
@@ -340,8 +348,8 @@ uv run python tools\build_manual.py        # manuals only (Chrome/Edge prints th
 - `tools/build_manual.py` generates `Manual-EN.*` / `Manual-ZH.*` (HTML → PDF via Chrome/Edge).
 - `tools/build_dist.py` creates `dist/wallhaven-gallery-<ver>.zip` (slim) and
   `dist/wallhaven-gallery-<ver>-portable.zip` (bundled runtime).
-- `tools/release.py` is a local fallback that uploads an existing build to GitHub Releases using
-  a stored git credential.
+- [Configure release signing](PACKAGING.md#signed-updates) before publishing. Both the workflow and
+  the local fallback `tools/release.py` require the two ZIPs, `update.json` and `update.json.sig` from the same build.
 - `.github/workflows/build-release.yml` builds both zips on `windows-latest` when a
   `wallhaven-gallery-<version>` tag is pushed and publishes a GitHub Release using
   `docs/release-notes/<tag>.md` as its body.

@@ -5,6 +5,7 @@
     不带参数，两个包一起出：
         dist/wallhaven-gallery-<ver>.zip             轻量版（对方自备 Python 3.10+）
         dist/wallhaven-gallery-<ver>-portable.zip    免安装版（内置精简 CPython，解压即用）
+        dist/update.json                           两个包的摘要与更新日志，另用 sign_update.ps1 签名
 
     说明书（html / md / pdf）会先生成一次，两个包共用同一批文件。
 
@@ -28,7 +29,10 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -105,7 +109,7 @@ RUNTIME_TRIM_GLOBS = [
 ]
 
 # 目录级排除（任意层级命中就跳过）
-SKIP_DIRS = {".wallhaven_profile", "__pycache__", "wallpaper", "pics", "_thumbs",
+SKIP_DIRS = {".wallhaven_profile", ".wall_app_profile", ".local_libraries", "__pycache__", "wallpaper", "pics", "_thumbs",
              "_videos", ".venv", ".idea", "node_modules"}
 # 文件级排除：这些是「本机运行状态」，不是代码
 SKIP_FILES = {"apikey.txt", "auth.json", ".downloaded.txt", ".screen.txt",
@@ -424,6 +428,44 @@ def bundle_runtime(out: Path) -> Path:
     return dst
 
 
+def build_updater(out: Path, portable: bool) -> None:
+    """Include the verifier in both builds. Never pass a private key to the build."""
+    subprocess.run([find_csc(), "/nologo", "/target:winexe", "/optimize+",
+                    "/r:System.Web.Extensions.dll", "/r:System.IO.Compression.dll",
+                    "/r:System.IO.Compression.FileSystem.dll",
+                    "/out:" + str(out / "Updater.exe"), str(ROOT / "tools/updater.cs")], check=True)
+    public = os.environ.get("UPDATE_PUBLIC_KEY", "").strip()
+    if public:
+        if not re.fullmatch(r"<RSAKeyValue><Modulus>[A-Za-z0-9+/=]+</Modulus>"
+                            r"<Exponent>[A-Za-z0-9+/=]+</Exponent></RSAKeyValue>", public):
+            raise SystemExit("UPDATE_PUBLIC_KEY must contain only the public RSA XML")
+        write(out / "update-public.xml", public)
+
+    # Only initial-install defaults live outside the managed inventory.
+    files = [p.relative_to(out).as_posix() for p in out.rglob("*")
+             if p.is_file() and p != out / "config.json"]
+    info = dict(version=VERSION, kind="portable" if portable else "slim",
+                files=sorted(files + ["build-info.json"]))
+    write(out / "build-info.json", json.dumps(info, ensure_ascii=False))
+
+
+def build_manifest(zips: list[Path]) -> None:
+    """Bind the exact two ZIPs and release notes to one detached signature."""
+    notes = ROOT / f"docs/release-notes/{NAME}-{VERSION}.md"
+    packages = {}
+    for path in zips:
+        kind = "portable" if path.stem.endswith("-portable") else "slim"
+        packages[kind] = dict(file=path.name, size=path.stat().st_size,
+                              sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    manifest = dict(version=VERSION, packages=packages,
+                    notes=notes.read_text(encoding="utf-8-sig") if notes.is_file() else "")
+    raw = json.dumps(manifest, ensure_ascii=False, indent=2)
+    if len(raw.encode()) > 128 * 1024:
+        raise SystemExit("Release notes exceed update manifest size limit")
+    (DIST / "update.json.sig").unlink(missing_ok=True)
+    write(DIST / "update.json", raw)
+
+
 def build(portable: bool = False) -> Path:
     """打一个包（portable=True 是内置运行时的免安装版）。两个包由 build_all() 依次调。"""
     tag = f"{NAME}-{VERSION}" + ("-portable" if portable else "")
@@ -437,7 +479,8 @@ def build(portable: bool = False) -> Path:
     copy_tree(SRC / "wallhaven", out / "wallhaven", {".py", ".ps1"})
     web = out / "wallhaven" / "web"
     web.mkdir(exist_ok=True)
-    for asset in ("download.js", "download.css", "tags.js", "tags.css", "tag_categories.json"):
+    for asset in ("download.js", "download.css", "tags.js", "tags.css", "tag_categories.json",
+                  "update.js", "update.css"):
         shutil.copy2(SRC / "wallhaven" / "web" / asset, web / asset)
 
     # 2) 配置：包里给两份，各管一件事
@@ -485,6 +528,7 @@ def build(portable: bool = False) -> Path:
         ]:
             write_cmd(out / name, RUN_TMPL.format(script=script))
 
+    build_updater(out, portable)
     zip_path = DIST / f"{tag}.zip"
     if zip_path.exists():
         zip_path.unlink()
@@ -509,6 +553,7 @@ def build_all() -> list:
         print()
         print("=== %s ===" % label)
         zips.append(build(portable))
+    build_manifest(zips)
     return zips
 
 

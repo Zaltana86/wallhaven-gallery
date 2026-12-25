@@ -52,12 +52,14 @@ import time
 import urllib.parse
 import uuid
 import webbrowser
+from http.client import HTTPConnection
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wallpaper as W          # noqa: E402
 from download_api import DownloadAPI  # noqa: E402
+from update_manager import UpdateManager  # noqa: E402
 import build_index as B        # noqa: E402  删图之后要重建索引，直接复用它的入口
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -84,6 +86,13 @@ TOKEN = secrets.token_urlsafe(18)
 SERVER = None                 # main() 里赋值，/api/quit 和窗口守望都用它
 DOWNLOADS = DownloadAPI()
 WEB_DIR = Path(__file__).with_name("web")
+
+# Stop admitting work between the last idle check and process exit. Do not
+# serialize long scans or downloads with status/progress requests.
+SERVICE_LOCK = threading.Lock()
+ACTIVE_REQUESTS = 0
+UPDATES = UpdateManager(W.BASE_DIR.parent, proxy=lambda: W.resolve_proxy(W.CONFIG.proxy),
+                        busy=lambda: ACTIVE_REQUESTS > 0 or THUMB_PROGRESS["active"] or DOWNLOADS.busy())
 
 # ---------------- 持久状态：收藏夹 / 轮放库 / 间隔 / 端口 ----------------
 STATE_FILE = W.BASE_DIR / "app_state.json"
@@ -998,6 +1007,24 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        path = urllib.parse.urlparse(self.path).path
+        if path.startswith("/api/update/"):
+            return self._post()
+        return self._while_running(self._post)
+
+    def _while_running(self, operation, *args):
+        global ACTIVE_REQUESTS
+        with SERVICE_LOCK:
+            if UPDATES.snapshot()["phase"] == "installing":
+                return self._json({"error": "更新安装中"}, 503)
+            ACTIVE_REQUESTS += 1
+        try:
+            return operation(*args)
+        finally:
+            with SERVICE_LOCK:
+                ACTIVE_REQUESTS -= 1
+
+    def _post(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         if not path.startswith("/api/"):
@@ -1014,6 +1041,18 @@ class Handler(SimpleHTTPRequestHandler):
         if not isinstance(data, dict):
             return self._json({"error": "请求体不是 JSON 对象"}, 400)
 
+        if path.startswith("/api/update/"):
+            action = path.removeprefix("/api/update/")
+            try:
+                with SERVICE_LOCK:
+                    result = UPDATES.handle(action, data)
+            except ValueError:
+                return self._json({"error": "invalid"}, 400)
+            try:
+                return self._json(result)
+            finally:
+                if action == "install" and result["phase"] == "installing":
+                    shutdown_server()
         if path.startswith("/api/download/"):
             return self._download(path.removeprefix("/api/download/"), data)
 
@@ -1292,6 +1331,10 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json({"ok": True, "bye": True})
 
     def _page(self, lib_id: str = "default"):
+        # A GET can rebuild an absent index or rescan an entire local library.
+        return self._while_running(self._render_page, lib_id)
+
+    def _render_page(self, lib_id: str):
         mark_page_alive()                 # 有页面请求 = 没在关窗（刷新会取消退出）
         try:
             ctx = ctx_for(lib_id)
@@ -1313,9 +1356,9 @@ class Handler(SimpleHTTPRequestHandler):
                 html = ctx["index"].read_text(encoding="utf-8")
             # 只在本地服务中加载下载中心，离线索引仍能单独打开。
             css = "\n".join((WEB_DIR / name).read_text(encoding="utf-8")
-                            for name in ("download.css", "tags.css"))
+                            for name in ("download.css", "tags.css", "update.css"))
             js = "\n;\n".join((WEB_DIR / name).read_text(encoding="utf-8")
-                              for name in ("tags.js", "download.js"))
+                              for name in ("tags.js", "download.js", "update.js"))
             html = html.removesuffix("</html>") + f"<style>{css}</style><script>{js}</script></html>"
         except OSError as exc:
             return self._text("图库页面读取失败：" + str(exc), 503)
@@ -1505,18 +1548,45 @@ def index_stale() -> bool:
     return newest > idx_t
 
 
+def check_gallery_page(httpd):
+    """Request the real HTML over loopback before committing an update."""
+    # A previous window can still enqueue requests on the reused port.
+    # Keep accepting until our probe has actually received its full response.
+    worker = threading.Thread(target=httpd.serve_forever, args=(.05,), daemon=True)
+    worker.start()
+    client = HTTPConnection("127.0.0.1", httpd.server_port, timeout=15)
+    try:
+        client.request("GET", "/wall.html")
+        response = client.getresponse()
+        html = response.read()
+        if response.status != 200 or TOKEN.encode() not in html or b"up-install" not in html:
+            raise RuntimeError("更新后图库页面加载失败")
+    finally:
+        client.close()
+        httpd.shutdown()
+        worker.join()
+
+
 def main() -> None:
     global SERVER, HIDE_CONSOLE
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=0, help="端口，0 = 用上次的端口，没有就随机")
     ap.add_argument("--no-open", action="store_true", help="只起服务，不自动开窗口")
+    ap.add_argument("--update-health", help=argparse.SUPPRESS)
     ap.add_argument("--style", default="fill", choices=sorted(STYLES),
                     help="设为壁纸时的填充方式，默认 fill（填充）")
     ap.add_argument("--hide-console", action="store_true",
                     help="旧版 .cmd 兼容选项：开始轮放时隐藏控制台（run-serve.exe 用 pythonw 启动，没有控制台，不需要它）")
     args = ap.parse_args()
 
+    # Keep a headless launch headless across the detached updater and rollback.
+    if args.no_open:
+        os.environ["WALL_GALLERY_NO_OPEN"] = "1"
+    pending = UPDATES.work / "pending.json"
+    if UPDATES.state["kind"] == "portable" and pending.exists() and not args.update_health:
+        raise SystemExit("更新尚未完成，请使用 run-serve.exe 恢复")
+    UPDATES.register_session()
     HIDE_CONSOLE = bool(args.hide_console)
     load_state()
 
@@ -1543,6 +1613,11 @@ def main() -> None:
         httpd = ThreadingHTTPServer(("127.0.0.1", args.port or 0), Handler)
     SERVER = httpd
     port = httpd.server_address[1]
+    if args.update_health:
+        if (not UPDATES.state["enabled"] or not pending.exists()
+                or not re.fullmatch("[0-9a-f]{32}", args.update_health)):
+            raise SystemExit("无效的更新启动请求")
+        check_gallery_page(httpd)
     if APP.get("port") != port:
         APP["port"] = port
         save_state()
@@ -1556,16 +1631,28 @@ def main() -> None:
     print("关掉窗口就等于关掉本程序。", flush=True)
 
     proc = None
-    if not args.no_open:
+    if not args.no_open and os.environ.get("WALL_GALLERY_NO_OPEN") != "1":
         proc = open_app_window(url)
         if proc is None:
             print("没找到 Chrome，改用默认浏览器打开", flush=True)
-            webbrowser.open(url)
+            if not webbrowser.open(url) and args.update_health:
+                raise SystemExit("浏览器启动失败")
         else:
             threading.Thread(target=watch_client, args=(proc,), daemon=True).start()
             _hook_console_close(proc)
 
     try:
+        if args.update_health:
+            marker = UPDATES.work / ("healthy-" + args.update_health)
+            marker.write_text(args.update_health, encoding="ascii")
+            marker.replace(UPDATES.work / "healthy")
+            for _ in range(300):
+                if not pending.exists():
+                    break
+                time.sleep(.05)
+            else:
+                raise SystemExit("更新确认超时")
+        UPDATES.start()
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\n已退出")

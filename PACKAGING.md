@@ -1,4 +1,49 @@
-# 分发给别人的四种方案
+# 分发与升级
+
+## Signed updates
+
+推送正式版标签之前，先完成一次签名配置。两种分发版都用固定的 GitHub Releases 地址检查更新。
+只有免安装版能自动安装。没有公钥的本地构建仅提供发布页链接，源码运行不会自动联网检查。
+首次使用时，从 0.8.0 或更早的版本手动迁移一次，保留原配置、图库、登录文件和 `wallhaven/app_state.json`。
+
+### 首次配置
+
+1. 在可信 Windows 环境中用 .NET RSA 生成独立的发布签名密钥，建议 3072 位。使用
+   `ToXmlString(false)` 导出单行公钥，`ToXmlString(true)` 导出私钥。使用安全存储备份私钥，
+   不要将私钥放入仓库、日志、聊天或压缩包。以后发版沿用同一把密钥，直接换公钥会导致旧版拒绝更新。
+2. 在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中，把公钥设置为
+   **Variables** 下的 `UPDATE_PUBLIC_KEY`，私钥设置为 **Secrets** 下的 `UPDATE_PRIVATE_KEY`。
+   仅允许可信维护者修改发布工作流或运行签名步骤。配置缺失或不匹配会阻止正式发布。
+3. 维护 `tools/version.txt` 和 `docs/release-notes/wallhaven-gallery-<版本>.md`。
+   使用新的三段数字版本号。工作流构建两个 ZIP，签名并执行离线升级冒烟测试，再上传
+   两个 ZIP、`update.json` 和二进制签名 `update.json.sig`。仅构建模式不使用私钥。
+
+### 本机构建与验证
+
+在构建会话设置公钥环境变量后运行 `uv run python tools/build_dist.py`。在单独的受信任签名会话
+中通过安全存储加载私钥环境变量，执行 `./tools/sign_update.ps1`。退出签名会话，在只设置公钥的窗口验证：
+
+```powershell
+./tools/sign_update.ps1 -VerifyOnly
+.venv/Scripts/python.exe tests/smoke_update.py dist
+```
+
+冒烟测试在临时目录模拟旧版号和 GitHub 文件传输，使用真实签名、HTTP 接口、安装器和内置 Python 重启。
+本地补发 `tools/release.py` 也会校验签名，遇到线上同名附件摘要不一致或不可用会停止上传。
+不能混用不同构建的附件。用户已安装同版本时，即使重传附件也不会触发升级。
+
+### 安装与恢复
+
+客户端从固定的 `releases/latest/download/update.json` 获取清单及签名，独立更新器用包内
+`update-public.xml` 验证 RSA-SHA256 签名。稳定版号、包类型和文件名匹配后才按版本下载。
+安装器再次检查签名、用户同意的版本、长度与 SHA-256。只处理 `build-info.json` 列出的程序文件，
+同时限制可写路径。新增程序目录或文件类型时同步检查 `tools/updater.cs` 的路径规则。
+
+`.update` 保存检查偏好、下载包和恢复日志。程序目录必须可写。关闭其他实例，等任务结束后安装。
+新版成功返回图库页面并完成窗口启动步骤后才确认更新。启动检查失败时尝试还原上版，意外中断时
+从原目录启动 `run-serve.exe` 恢复。不要移动该目录或手工删除待恢复的 `.update/pending.json`。
+
+## 历史分发方案
 
 先说明一件事：这个项目的「配置」原本写死在 `Config` 数据类里，`danbooru/fetch.py` 的 tag 也在源码顶部。
 直接打包发出去，每个拿到的人都得改 `.py` —— 所以第一件事是**把配置搬出代码**。

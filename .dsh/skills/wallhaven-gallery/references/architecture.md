@@ -9,6 +9,7 @@ wallpaper.py  ──搜索/下载/归档/去重/缩略图──▶ src/wallhaven
                                                          │
 wall_serve.py（127.0.0.1 + token）──读 HTML/图片/缩略图──┘
       ├─ GET  /wall.html 注入 window.__SERVE__={token}
+      ├─ POST /api/update/*（X-Token）→ update_manager.py → 签名清单、下载、交接 Updater.exe
       ├─ 读写 app_state.json（默认图库状态 + local_libraries + running_lib + port）
       ├─ 本地图库：/api/libraries/* 登记任意图片目录，缓存索引到 .local_libraries/<id>/
       ├─ _slideshow/ 硬链接或副本 ──▶ set_slideshow.ps1 ──▶ Windows 桌面幻灯片
@@ -17,6 +18,10 @@ wall_serve.py（127.0.0.1 + token）──读 HTML/图片/缩略图──┘
 
 仓库里可提交的只有代码、配置模板、文档和脚本；实际图片、收藏状态、凭据、venv、dist、生成的
 `wall.html` 与说明书的 PDF/MD/HTML 都被 `.gitignore` 排除。
+
+更新功能只注入本地服务页面。源码和无公钥构建只显示手动入口，轻量版可检查，免安装版可安装。
+安装期间保护索引和下载任务，更新器按程序清单备份、替换，启动验证后提交。恢复入口与签名步骤见
+`PACKAGING.md` 的 Signed updates 节。
 
 ## `wallpaper.py`（下载器）
 

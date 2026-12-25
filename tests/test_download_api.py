@@ -84,6 +84,29 @@ class GalleryTest(unittest.TestCase):
         self.assertNotIn("secret-fixture", response.text)
         return response.json()
 
+    def test_update_does_not_interrupt_indexing(self):
+        for state in ("indexing", "paused", "stopping"):
+            with patch.object(api.manager, "status", return_value={"state": state}):
+                self.assertTrue(server.UPDATES.busy())
+        with patch.object(server.Handler, "_render_page", return_value=None) as render:
+            render.side_effect = lambda lib: self.assertTrue(server.UPDATES.busy())
+            server.Handler._page(server.Handler.__new__(server.Handler))
+        self.assertFalse(server.UPDATES.busy())
+
+    def test_health_probe_rejects_broken_gallery(self):
+        with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as httpd:
+            with patch.object(server.Handler, "_render_page",
+                              lambda handler, lib: handler._text("missing", 503)):
+                with self.assertRaises(RuntimeError):
+                    server.check_gallery_page(httpd)
+
+    def test_health_probe_handles_queued_request_on_reused_port(self):
+        with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as httpd:
+            with socket.create_connection(httpd.server_address, timeout=3) as old:
+                old.sendall(b"GET /favicon.ico HTTP/1.0\r\n\r\n")
+                server.check_gallery_page(httpd)
+                self.assertIn(b"404", old.recv(256))
+
     def test_gallery_job(self):
         url = self.url + "/api/download/read"
         self.assertEqual(self.client.post(url, json={}, timeout=5).status_code, 403)
@@ -192,6 +215,13 @@ class GalleryTest(unittest.TestCase):
             self.fail(condition)
 
         wait_for("document.querySelector('.grid .heart') !== null")
+        browser.eval("document.querySelector('#dl-settings').click(); document.querySelector('#dl-tab-updates').click()")
+        wait_for("!!document.querySelector('#up-release').offsetWidth")
+        self.assertTrue(browser.eval("document.querySelector('#up-install').hidden"))
+        self.assertTrue(browser.eval("document.querySelector('#dl-options footer').hidden"))
+        browser.eval("document.querySelector('#dl-tab-account').click()")
+        self.assertFalse(browser.eval("document.querySelector('#dl-options footer').hidden"))
+        browser.eval("document.querySelector('#dl-close').click()")
         browser.eval("document.querySelector('#dl-show').click()")
         wait_for("!!document.querySelector('#dl-firstQuery')")
         browser.eval("document.querySelector('#dl-back').click()")

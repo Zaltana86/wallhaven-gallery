@@ -4,7 +4,8 @@
 典型用法：
 
     uv run python tools\\build_dist.py       # 先打包，产物落在 dist/
-    uv run python tools\\release.py          # 打 tag（缺的话）→ 建 release → 传两个 zip
+    # 按 PACKAGING.md 签名，补发时只需可信 UPDATE_PUBLIC_KEY
+    uv run python tools\\release.py          # 打 tag（缺的话）→ 建 release → 传签名清单和两个 zip
 
     uv run python tools\\release.py --dry-run          # 只打印要做什么
     uv run python tools\\release.py --tag wallhaven-gallery-0.5.1
@@ -18,6 +19,7 @@ classic PAT 需要 repo 权限；fine-grained token 需要 Contents 读写 + Met
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -178,7 +180,10 @@ def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
         for f in files:
             print(f"  （dry-run）release 建好后会上传 {f.name}（{f.stat().st_size / 1024 / 1024:.2f} MB）")
         return
-    have = {a["name"] for a in api(f"{api_base()}/releases/{rid}/assets", token)}
+    have = {a["name"]: a for a in api(f"{api_base()}/releases/{rid}/assets", token)}
+    for f in files:
+        if f.name in have and have[f.name].get("digest") != "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest():
+            raise RuntimeError(f"线上附件无法确认与本地一致，停止补发：{f.name}")
     base = rel["upload_url"].split("{", 1)[0]
     for f in files:
         if f.name in have:
@@ -189,7 +194,8 @@ def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
         if dry:
             continue
         url = f"{base}?name={urllib.parse.quote(f.name)}"
-        res = api(url, token, "POST", f.read_bytes(), "application/zip")
+        mime = {".zip": "application/zip", ".json": "application/json"}.get(f.suffix, "application/octet-stream")
+        res = api(url, token, "POST", f.read_bytes(), mime)
         print(f"    -> {res.get('state')} {res.get('size', 0) / 1024 / 1024:.2f} MB")
 
 
@@ -204,17 +210,20 @@ def main() -> int:
     title = f"{NAME} {tag.replace(f'{NAME}-', '')}"
     body = Path(args.notes).read_text(encoding="utf-8") if args.notes else notes_for(tag)
 
-    zips = sorted(DIST.glob(f"{tag}*.zip"))
-    if not zips:
-        print(f"dist/ 里没有 {tag}*.zip —— 先跑 `uv run python tools\\build_dist.py`", file=sys.stderr)
+    manifest = DIST / "update.json"
+    if not manifest.is_file() or tag != NAME + "-" + json.loads(manifest.read_bytes())["version"]:
+        print("找不到此 tag 的签名清单，请按 PACKAGING.md 重新构建及签名", file=sys.stderr)
         return 2
+    subprocess.run(["powershell.exe", "-NoProfile", "-File", str(ROOT / "tools/sign_update.ps1"),
+                    "-Dist", str(DIST), "-VerifyOnly"], check=True)
+    assets = [DIST / f"{tag}.zip", DIST / f"{tag}-portable.zip", manifest, DIST / "update.json.sig"]
 
     print(f"仓库 {repo_slug()}")
-    print(f"tag  {tag}   正文 {len(body)} 字符   附件 {len(zips)} 个")
+    print(f"tag  {tag}   正文 {len(body)} 字符   附件 {len(assets)} 个")
     ensure_tag(tag, args.dry_run)
     token = git_token()
     rel = upsert_release(tag, title, body, token, args.dry_run, is_newest(tag))
-    upload(rel, zips, token, args.dry_run)
+    upload(rel, assets, token, args.dry_run)
     if rel and not args.dry_run:
         print(f"\n完成：{rel.get('html_url')}")
         for a in api(f"{api_base()}/releases/{rel['id']}/assets", token):

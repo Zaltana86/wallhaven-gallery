@@ -136,6 +136,12 @@ class DownloadAPI:
             manager.start(cfg)
             return self._status()
 
+    def busy(self):
+        """Paused downloads still own an unfinished job and cannot be restarted."""
+        with self._lock:
+            return (self._login_state() == "running" or
+                    manager.status()["state"] in {"preparing", "running", "paused", "stopping", "indexing"})
+
     def shutdown(self):
         with self._lock:
             self._closing = True

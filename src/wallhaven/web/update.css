@@ -1,0 +1,23 @@
+/* Scoped to About & updates, using the existing gallery and settings palette. */
+.dl .up-dot, #dl-settings.up-dot{position:relative}
+.dl .up-dot::after, #dl-settings.up-dot::after{
+  content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;
+  background:#ff8c9d;border-radius:50%;box-shadow:0 0 0 2px var(--card)}
+#dl-config #dl-updates{gap:14px}
+#dl-updates small{color:var(--muted-2);line-height:1.55}
+#up-build{display:block;margin-top:3px}
+#up-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:16px;
+  border-radius:14px;border:1px solid #649bf94d;background:linear-gradient(120deg,#508df418,#508df407)}
+#up-state{color:var(--accent-2);font-size:15px}
+#up-card small:empty,#up-card .dl-row:not(:has(>:not([hidden]))){display:none}
+#up-card #up-error{color:#ff95a7}
+#up-progress{width:100%;height:10px;accent-color:var(--accent-2)}
+#up-count{font-size:13px;font-variant-numeric:tabular-nums}
+#up-notes{max-height:min(22vh,160px);overflow:auto;white-space:pre-wrap;
+  line-height:1.6;font-size:13px;color:var(--ink-2);padding-right:7px}
+#dl-updates input[type=checkbox]{flex-shrink:0}
+#dl-config:has(#dl-updates:not([hidden])){grid-template-columns:160px minmax(0,1fr)}
+@media(max-width:560px){
+  #up-card{padding:12px}
+  #dl-tab-updates.up-dot{padding-right:16px}
+}

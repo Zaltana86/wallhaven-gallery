@@ -21,7 +21,8 @@
        check(name,z,e)).join('')}</div></fieldset>`;
   const ratios = '16x9 16x10 21x9 32x9 9x16 10x16 3x4 2x3 4x3 5x4 3x2 2x1 1x1'.split(' ');
   const tabs = [['account','账号管理','Account'],['net','网络设置','Network'],
-                ['storage','存储设置','Storage'],['other','高级设置','Advanced']];
+                ['storage','存储设置','Storage'],['other','高级设置','Advanced'],
+                ['updates','关于与更新','About & updates']];
 
   document.getElementById('srcBtn').insertAdjacentHTML('afterend',
     btn('show','↓ 下载中心','↓ Downloads','tbtn'));
@@ -146,6 +147,7 @@
           ${select('log_level','日志级别','Log level',['DEBUG','INFO','WARNING','ERROR'].map(v=>[v,v]))}
           ${check('dedup','跳过已下载图片','Skip previous downloads')}
         </section>
+        <section id="dl-updates" hidden></section>
       </div>
     </form>
     <footer><div id="dl-notice" role="status"></div>
@@ -342,6 +344,8 @@
     fill(config);
   }
   function tab(name) {
+    // Update preferences are saved separately, without applying pending config edits.
+    $('options').querySelector('footer').hidden = name === 'updates';
     tabs.forEach(([key]) => {
       $('tab-'+key).setAttribute('aria-pressed', String(key === name));
       $(key).hidden = key !== name;

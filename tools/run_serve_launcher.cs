@@ -18,6 +18,19 @@ namespace WallhavenGalleryLauncher
             try
             {
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                // A failed/interrupted transaction may leave Python itself
+                // unavailable. Recover first, even before probing the script.
+                string work = Path.Combine(baseDir, ".update");
+                if (File.Exists(Path.Combine(work, "pending.json")))
+                {
+                    if ((File.GetAttributes(work) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("Cannot recover through a linked update directory.");
+                    Process.Start(new ProcessStartInfo(Path.Combine(work, "Updater.exe"),
+                        "recover " + Process.GetCurrentProcess().Id) {
+                        UseShellExecute = false, WorkingDirectory = baseDir, CreateNoWindow = true
+                    });
+                    return 0;
+                }
                 string script = Path.Combine(baseDir, @"wallhaven\wall_serve.py");
                 if (!File.Exists(script))
                 {
