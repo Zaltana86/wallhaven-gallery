@@ -455,6 +455,12 @@ anime_girl 288  ›
   - **手动设壁纸会顶掉幻灯片**（用户认可这个行为）：`/api/wallpaper` 成功后把 `running` 置 False，
     响应里带 `stopped_slideshow`，页面据此把顶栏按钮变回 `▶ 开始轮放` 并提示「轮放已停止」。
   - **PS 脚本必须纯 ASCII**：PowerShell 5.1 按 ANSI 读无 BOM 文件，中文会破坏引号导致整个脚本语法错误。
+  - **轮放脚本不要用 `Add-Type -TypeDefinition`**：在普通非提权进程（`pythonw.exe` / `run-serve.exe`
+    拉起的 `powershell` 子进程）里，CodeDom 的 `TempFileCollection` 建带 ACL 的临时目录会抛
+    `Win32Exception 0x80004005`（“A required privilege is not held by the client”），界面只看到
+    “启动失败”，Windows 幻灯片根本没被调用。现在用系统 `csc.exe` 把内嵌 C# 编译到
+    `%TEMP%\wallhaven_slideshow_<guid>`，再按字节 `Assembly.Load`（映射盘/网络位置也能加载）并清理目录；
+    `_run_ps` 读原始字节按 UTF-8 → OEM/MBCS 解码，中文错误不再乱码。
 - 之前自建的 `Rotator` 线程已删除（用户明确要求用系统能力）。
 - UI 换成深色渐变 + 卡片圆角/悬停微移，按钮改成胶囊形；说明书同步精简到 3 页（只讲登录取 token / 看图 / 常见问题）。
 - **设为锁屏整条链路已移除**：`set_lockscreen.ps1` 删了，`wall_serve.py` 里的 `/api/lockscreen`

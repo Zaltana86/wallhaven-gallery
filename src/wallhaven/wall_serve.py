@@ -333,20 +333,30 @@ SLIDESHOW_DIR = ROOT / "_slideshow"
 PS1 = Path(__file__).with_name("set_slideshow.ps1")
 
 
+def _decode_console(raw: bytes) -> str:
+    """解码 Windows PowerShell 5.1 被重定向时的输出（管道里是 OEM 代码页，不是 UTF-8）。"""
+    for enc in ("utf-8", "oem", "mbcs"):
+        try:
+            return raw.decode(enc)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
 def _run_ps(args: list) -> tuple:
-    """跑 set_slideshow.ps1，返回 (ok, 说明)。脚本输出是 ASCII 的 ok=.../err=..."""
+    """跑 set_slideshow.ps1，返回 (ok, 说明)。成功行是 ASCII 的 ok=...；err=... 可能是本地化文本。"""
     if not PS1.is_file():
         return False, f"缺少脚本 {PS1.name}"
     try:
         proc = subprocess.run(
             ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
              "-File", str(PS1)] + args,
-            capture_output=True, text=True, timeout=120,
-            encoding="utf-8", errors="replace",
+            capture_output=True, timeout=120,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as exc:
         return False, f"调用 PowerShell 失败：{exc}"
-    out = ((proc.stdout or "") + " " + (proc.stderr or "")).strip().replace("\n", " ")
+    raw = ((proc.stdout or b"") + b"\n" + (proc.stderr or b"")).strip()
+    out = " ".join(_decode_console(raw).split())
     return ("ok=True" in out), out[:300]
 
 

@@ -38,7 +38,7 @@ description: >-
 | `src/wallhaven/wall_serve.py` | 本地 `ThreadingHTTPServer`（只绑 `127.0.0.1`）+ Chrome `--app` 无边框窗口。负责收藏/轮放库状态、**本地图库登记/切换/扫描**、设壁纸、轮放硬链接、**删除图片到回收站并重建索引**；POST 接口校验 `X-Token`（`/api/quit` 用 query token，只读 GET 无需 token）。 |
 | `src/wallhaven/wallhaven_login.py` | Chrome DevTools 登录、抓 API Key 和登录态；产物 `apikey.txt` / `auth.json`。 |
 | `src/wallhaven/reorganize.py`、`reclassify_purity.py` | 旧图按比例/分辨率重排、回查纯度。默认 dry-run，传单集合目录，别对整个 `wallpaper/` 跑。 |
-| `src/wallhaven/set_slideshow.ps1` | Windows `IDesktopWallpaper` 调用；必须保持纯 ASCII（PowerShell 5.1 按 ANSI 读）。 |
+| `src/wallhaven/set_slideshow.ps1` | Windows `IDesktopWallpaper` 调用；必须保持纯 ASCII（PowerShell 5.1 按 ANSI 读）；内嵌 C# 用系统 `csc.exe` 编译，不能用 `Add-Type -TypeDefinition`（非提权子进程里临时目录 ACL 会报“没有所需的特权”）。 |
 | `tools/build_dist.py` | 一条命令产出说明书 + 轻量包 + 免安装包；调用 `build_manual.py`，用 .NET `csc.exe` 编译 `run_serve_launcher.cs` 成 `run-serve.exe`。 |
 | `tools/build_manual.py` | 生成中英 `Manual-*`（HTML → Chrome/Edge `--print-to-pdf`）。 |
 | `tools/version.txt` | 版本号唯一来源。 |

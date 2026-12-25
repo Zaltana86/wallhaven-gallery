@@ -170,6 +170,16 @@ wall_serve.py（127.0.0.1 + token）──读 HTML/图片/缩略图──┘
   `slideshow_status(lib_id="default")` 返回 `{running, count, interval}`，count 数该图库 `slideshow_dir` 文件；
   running 只认 `APP["running"] and running_lib==lib_id`（不读注册表，因为静态壁纸也会落到 TranscodedWallpaper）。
 - `_run_ps(args)` 调 `set_slideshow.ps1`，超时 120s，成功看输出 `ok=True`；脚本必须 ASCII。
+  PowerShell 5.1 被重定向时 stdout/stderr 是 OEM 代码页的原始字节，`_run_ps` 按 UTF-8 → `oem` → `mbcs`
+  严格解码后合并成单行，不能直接 `text=True, encoding="utf-8"`（中文错误会变成乱码）。
+- **`set_slideshow.ps1` 的互操作类型不要用 `Add-Type -TypeDefinition`**：PowerShell 5.1 的 CodeDom
+  `TempFileCollection.CreateTempDirectoryWithAce` 在非提权父进程（`pythonw.exe` / `run-serve.exe`
+  启动的 `powershell` 子进程）里会抛 `Win32Exception 0x80004005`：“A required privilege is not held by
+  the client”，实测 `_run_ps(["-Status"])` 也失败，前端显示“启动失败”，`IDesktopWallpaper` 根本没被调用。
+  脚本现在用 `%WINDIR%` 下 `Microsoft.NET\Framework64\v4.0.30319\csc.exe`（回退 `Framework\...\csc.exe`）
+  把内嵌 C# 编译到 `%TEMP%\wallhaven_slideshow_<guid>`，再 `[Reflection.Assembly]::Load(ReadAllBytes(...))`
+  加载（按字节加载也避开映射盘/网络位置的 CAS 限制），`finally` 删除临时目录。改脚本后保持纯 ASCII，
+  并同时从 Python 子进程验证 `-Status` 与经 HTTP `/api/slideshow` 的 `start`。
 - 设壁纸：`set_wallpaper()` 写 `WallpaperStyle/TileWallpaper` 后 `SystemParametersInfoW(...SENDCHANGE)`；
   `/api/wallpaper` 成功后把 `APP["running"]=False`（手动壁纸顶掉幻灯片）。
 - Chrome 窗口：`open_app_window()` 用独立 profile `BASE_DIR/.wall_app_profile`，居中尺寸

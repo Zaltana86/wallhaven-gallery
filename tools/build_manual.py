@@ -278,6 +278,12 @@ Closing the gallery window exits the viewer started by <code>run-serve.exe</code
     <td>Check the folder spelling and drive letter first. Only existing folders with
         <code>.jpg/.jpeg/.png/.bmp</code> files are shown. After adding or removing pictures
         inside a working local folder, open <b>▦ Local library</b> and choose <b>Rescan</b>.</td></tr>
+<tr><td>Slideshow fails to start</td>
+    <td>Make sure the slideshow library has images whose original files still exist. The desktop
+        helper is compiled on demand by the .NET Framework compiler bundled with Windows
+        (<code>%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe</code>). If the error names a
+        missing compiler, check that this system file is present and not blocked by security
+        software, then reopen the gallery.</td></tr>
 <tr><td>Antivirus warning</td>
     <td>The program launches Chrome and changes the desktop wallpaper through Windows.
         Add the whole folder to your antivirus exclusions.</td></tr>
@@ -435,6 +441,8 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
     <td>图库窗口可能还连着旧版后台进程。请关闭所有图库窗口，重新双击 <code>run-serve.exe</code>，刷新窗口后再添加文件夹。路径建议直接从资源管理器地址栏复制，确保每个字和分隔符都准确。</td></tr>
 <tr><td>本地图库显示“文件夹不存在”或一张图都没有</td>
     <td>先核对文件夹名称、盘符和连字符是否与磁盘一致。只显示真实存在的文件夹及其中的 <code>.jpg/.jpeg/.png/.bmp</code> 图片。在已添加的本地文件夹里增删图片后，打开 <b>▦ 本地图库</b> 点 <b>重新扫描</b>。</td></tr>
+<tr><td>轮放提示启动失败</td>
+    <td>先确认轮放库里有图片，且原文件仍在原位置。桌面轮放助手由 Windows 自带的 .NET Framework C# 编译器（<code>%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe</code>）在点击时编译。如果提示找不到编译器，检查这个系统文件是否还在、是否被杀毒软件拦截，然后重新打开图库。</td></tr>
 <tr><td>杀毒软件提示风险</td>
     <td>程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。</td></tr>
 </table>
@@ -597,6 +605,7 @@ The button below the full-screen image sets the current image as your desktop wa
 | Broken thumbnails or an empty gallery | Keep the folder structure intact and double-click `run-serve.exe` again. It rebuilds the index and any missing thumbnails. |
 | Adding a local library says `not found` | The gallery window may still be connected to an older background process. Close all gallery windows, reopen `run-serve.exe`, then refresh the window before adding the folder. Paste the path from Explorer's address bar so every character and separator is exact. |
 | A local folder is listed as missing or shows no images | Check the folder spelling and drive letter first. Only existing folders with `.jpg/.jpeg/.png/.bmp` files are shown. After adding or removing pictures inside a working local folder, open **▦ Local library** and choose **Rescan**. |
+| Slideshow fails to start | Make sure the slideshow library has images whose original files still exist. The desktop helper is compiled on demand by the .NET Framework compiler bundled with Windows (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). If the error names a missing compiler, check that this system file is present and not blocked by security software, then reopen the gallery. |
 | Antivirus warning | The program launches Chrome and changes the desktop wallpaper through Windows. Add the whole folder to your antivirus exclusions. |
 
 ## 7. Uninstalling
@@ -729,6 +738,7 @@ wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key�
 | 缩略图无法显示或图库空白 | 保持文件夹结构完整，重新双击 `run-serve.exe`。程序会重建索引并补齐缺失的缩略图。 |
 | 添加本地图库时提示 `not found` | 图库窗口可能还连着旧版后台进程。请关闭所有图库窗口，重新双击 `run-serve.exe`，刷新窗口后再添加文件夹。路径建议直接从资源管理器地址栏复制，确保每个字和分隔符都准确。 |
 | 本地图库显示“文件夹不存在”或一张图都没有 | 先核对文件夹名称、盘符和连字符是否与磁盘一致。只显示真实存在的文件夹及其中的 `.jpg/.jpeg/.png/.bmp` 图片。在已添加的本地文件夹里增删图片后，打开 **▦ 本地图库** 点 **重新扫描**。 |
+| 轮放提示启动失败 | 先确认轮放库里有图片，且原文件仍在原位置。桌面轮放助手由 Windows 自带的 .NET Framework C# 编译器（`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`）在点击时编译。如果提示找不到编译器，检查这个系统文件是否还在、是否被杀毒软件拦截，然后重新打开图库。 |
 | 杀毒软件提示风险 | 程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。 |
 
 ## 七、卸载

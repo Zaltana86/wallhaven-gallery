@@ -398,6 +398,11 @@ dist/                           generated release zips (ignored)
   choose **Rescan**. The first scan of a very large folder has to decode every new image and can
   still take several minutes (watch the progress in the status line); cached rescans take seconds.
   If only a few pictures never get a thumbnail, those source files may be corrupted.
+- **Slideshow fails to start:** make sure the slideshow library has images whose original files
+  still exist. The desktop helper is compiled on demand by the .NET Framework compiler that ships
+  with Windows (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). If the message names a
+  missing compiler, check that this system file is present and not blocked by security software,
+  then reopen the gallery. Other failures show the message returned by Windows.
 - **Antivirus flags the app:** it launches Chrome and writes the wallpaper registry key; add an
   exclusion for the folder.
 - To uninstall, delete the folder. Nothing is stored in the registry permanently.

@@ -4,6 +4,14 @@
 #
 # ASCII only: PowerShell 5.1 reads BOM-less .ps1 as ANSI, non-ASCII breaks parsing.
 #
+# The interop type is compiled with the .NET Framework csc.exe and loaded from
+# memory, not with Add-Type -TypeDefinition. Under a normal non-elevated parent
+# process (pythonw.exe / run-serve.exe), CodeDom's TempFileCollection tries to
+# create a temp directory with an explicit ACL and can fail with
+# "A required privilege is not held by the client", which made slideshow start
+# report failure before Windows was even called. csc.exe avoids that temp path;
+# loading the bytes avoids CAS blocking assemblies on mapped/network drives.
+#
 #   -Folder <folder> -Seconds 30   point the slideshow at this folder, 30s per image
 #   -Single <folder>\a.jpg         set one static wallpaper (this turns slideshow off)
 #   -Status                       print current state
@@ -119,7 +127,32 @@ public static class WpSlideshow
 '@
 
 try {
-  Add-Type -TypeDefinition $cs -Language CSharp
+  $tmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("wallhaven_slideshow_" + [Guid]::NewGuid().ToString("N"))
+  New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+  $srcFile = Join-Path $tmpDir "WpSlideshow.cs"
+  $dllFile = Join-Path $tmpDir "WpSlideshow.dll"
+  [System.IO.File]::WriteAllText($srcFile, $cs, [System.Text.Encoding]::ASCII)
+
+  $cscCandidates = @(
+    (Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"),
+    (Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe")
+  )
+  $csc = $null
+  foreach ($candidate in $cscCandidates) {
+    if (Test-Path -LiteralPath $candidate) { $csc = $candidate; break }
+  }
+  if (-not $csc) { throw "C# compiler not found (.NET Framework 4.x)" }
+
+  $oldPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  $compilerOut = & $csc /nologo /target:library /optimize+ ("/out:" + $dllFile) $srcFile 2>&1 | Out-String
+  $compilerExit = $LASTEXITCODE
+  $ErrorActionPreference = $oldPref
+  if ($compilerExit -ne 0 -or -not (Test-Path -LiteralPath $dllFile)) {
+    $detail = ($compilerOut -replace "`r|`n", " ").Trim()
+    throw ("C# compiler failed (exit " + $compilerExit + "): " + $detail)
+  }
+  [Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($dllFile)) | Out-Null
 
   if ($Status -or (-not $Folder -and -not $Single)) {
     $parts = [WpSlideshow]::Info().Split(' ')
@@ -137,6 +170,12 @@ try {
   $st = [WpSlideshow]::Start($Folder, $Seconds)
   Write-Output ("ok=True mode=slideshow status=" + $st + " tick=" + ($Seconds * 1000))
 } catch {
-  $msg = $_.Exception.Message -replace "`r|`n", " "
+  $ex = $_.Exception
+  while ($ex.InnerException -and ($ex -is [System.Reflection.TargetInvocationException] -or $ex -is [System.Management.Automation.MethodInvocationException])) {
+    $ex = $ex.InnerException
+  }
+  $msg = $ex.Message -replace "`r|`n", " "
   Write-Output ("err=" + $msg)
+} finally {
+  if ($tmpDir) { Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
