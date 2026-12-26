@@ -309,6 +309,23 @@ Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-
 - **中文文件名的坑**：zip 里是 UTF-8 名字，Win10 自带解压 / 7-Zip / Bandizip / WinRAR 都正常；
   很老的解压工具会显示乱码，必要时提醒用户用 7-Zip。
 
+## 持续集成（CI）
+
+推送分支、创建或更新 PR 时，[CI](.github/workflows/ci.yml) 在 Windows 上用 Python 3.10
+安装并检查 `requirements.txt` 中的依赖，检查 Python 语法，再运行 `tests/test*.py`。
+也可以在 **Actions → CI → Run workflow** 手动运行。CI 只读仓库，不使用发布密钥，不发布版本。
+
+在仓库根目录用已安装依赖的虚拟环境复现检查：
+
+```powershell
+uv pip check
+.venv\Scripts\python.exe -m compileall -q src tools tests
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+默认跳过需要设置 `GALLERY_BROWSER_TEST=1` 的浏览器布局测试。
+推送版本标签仍由下方的发布工作流处理，签名和整包升级测试只在正式发布时运行。
+
 ## 发布到 GitHub Release
 
 ### 常规新版本
