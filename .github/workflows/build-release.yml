@@ -5,6 +5,7 @@ name: Build & Release
 #   2) 手动点 Run workflow                    -> 默认也是打包 + 发 Release：
 #        - release 勾选（默认）：打包后自动发版
 #        - release 不勾：只打包，zip 在运行页面的 Artifacts 里
+#        - prepare_replacement 勾选：从 master 构建并验证同版本补发材料，不改标签或 Release
 #        - tag 留空：用当前分支代码，tag 自动取 wallhaven-gallery-<tools/version.txt>
 #        - tag 填已有 tag（如 wallhaven-gallery-0.5.4）：按那个 tag 的代码重新打包并更新它的 Release
 on:
@@ -17,6 +18,10 @@ on:
         description: "发布 Release（勾选：打包后自动发版；取消：只打包，zip 在 Artifacts 里）"
         type: boolean
         default: true
+      prepare_replacement:
+        description: "准备已发布版本的签名补发材料（选 master、取消 release、留空 tag）"
+        type: boolean
+        default: false
       tag:
         description: "可选：已有 tag（如 wallhaven-gallery-0.5.4），按它的代码重发；留空=用当前分支代码，自动用 wallhaven-gallery-<version.txt> 当 tag"
         type: string
@@ -45,11 +50,16 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_RELEASE: ${{ inputs.release }}
+          PREPARE: ${{ inputs.prepare_replacement }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
           $ver = (Get-Content tools\version.txt -Raw).Trim()
           $autoTag = "wallhaven-gallery-$ver"
+          if ($env:PREPARE -eq 'true' -and ($env:EVENT_NAME -ne 'workflow_dispatch' -or
+              $env:GITHUB_REF -cne 'refs/heads/master' -or $env:INPUT_RELEASE -ne 'false' -or $env:INPUT_TAG)) {
+            throw 'Prepare replacements from master with release unchecked and tag empty.'
+          }
           if ($env:EVENT_NAME -eq 'push') {
             $publish = $true
             $tag = $env:GITHUB_REF_NAME
@@ -63,7 +73,7 @@ jobs:
           Write-Host "publish=$publish  tag=$tag  version=$ver"
 
       - name: Validate release tag
-        if: steps.rel.outputs.publish == 'true'
+        if: steps.rel.outputs.publish == 'true' || inputs.prepare_replacement
         env:
           TAG: ${{ steps.rel.outputs.tag }}
           VERSION: ${{ steps.rel.outputs.version }}
@@ -74,6 +84,17 @@ jobs:
             exit 1
           }
           Write-Host "ok: $($env:TAG)"
+
+      - name: Check existing release for replacement
+        if: inputs.prepare_replacement
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          $current = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE -ne 0 -or $current -cne $env:TAG) {
+            throw 'The latest published release must match tools/version.txt.'
+          }
 
       - name: Install uv (and Python 3.10)
         uses: astral-sh/setup-uv@v5
@@ -126,13 +147,13 @@ jobs:
           }
 
       - name: Sign update metadata in release notes
-        if: steps.rel.outputs.publish == 'true'
+        if: steps.rel.outputs.publish == 'true' || inputs.prepare_replacement
         env:
           UPDATE_PRIVATE_KEY: ${{ secrets.UPDATE_PRIVATE_KEY }}
         run: .\tools\sign_update.ps1
 
       - name: Verify signed portable upgrade offline
-        if: steps.rel.outputs.publish == 'true'
+        if: steps.rel.outputs.publish == 'true' || inputs.prepare_replacement
         env:
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
         run: |
@@ -144,6 +165,15 @@ jobs:
         with:
           name: wallhaven-gallery-${{ github.run_number }}
           path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload signed notes for replacement
+        if: inputs.prepare_replacement
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-notes-${{ github.run_number }}
+          path: build/release-body.md
           if-no-files-found: error
           retention-days: 7
 
