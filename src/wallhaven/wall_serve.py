@@ -12,6 +12,8 @@
     python wall_serve.py --port 8765    # 指定端口
     pythonw wall_serve.py               # 用 pythonw.exe 启动：没有控制台窗口（打包的 run-serve.exe 就是这样）
 
+Windows 同一安装目录只运行一个图库服务。重复启动尝试唤起已有窗口，--no-open 仅输出提示。
+
 关窗口 = 关程序
 ---------------
 窗口是 Chrome 的 `--app`，关掉它时：
@@ -59,6 +61,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wallpaper as W          # noqa: E402
 from download_api import DownloadAPI  # noqa: E402
+from gallery_instance import GalleryInstance  # noqa: E402
 from update_manager import UpdateManager  # noqa: E402
 import build_index as B        # noqa: E402  删图之后要重建索引，直接复用它的入口
 
@@ -1568,8 +1571,6 @@ def check_gallery_page(httpd):
 
 
 def main() -> None:
-    global SERVER, HIDE_CONSOLE
-
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=0, help="端口，0 = 用上次的端口，没有就随机")
     ap.add_argument("--no-open", action="store_true", help="只起服务，不自动开窗口")
@@ -1579,6 +1580,19 @@ def main() -> None:
     ap.add_argument("--hide-console", action="store_true",
                     help="旧版 .cmd 兼容选项：开始轮放时隐藏控制台（run-serve.exe 用 pythonw 启动，没有控制台，不需要它）")
     args = ap.parse_args()
+
+    headless = args.no_open or os.environ.get("WALL_GALLERY_NO_OPEN") == "1"
+    with GalleryInstance(W.BASE_DIR) as instance:
+        if not instance.primary:
+            if args.update_health:
+                raise SystemExit("Another gallery instance is running during the update.")
+            instance.notify_duplicate(headless)
+            return
+        _serve(args, instance, headless)
+
+
+def _serve(args, instance: GalleryInstance, headless: bool) -> None:
+    global SERVER, HIDE_CONSOLE
 
     # Keep a headless launch headless across the detached updater and rollback.
     if args.no_open:
@@ -1631,13 +1645,14 @@ def main() -> None:
     print("关掉窗口就等于关掉本程序。", flush=True)
 
     proc = None
-    if not args.no_open and os.environ.get("WALL_GALLERY_NO_OPEN") != "1":
+    if not headless:
         proc = open_app_window(url)
         if proc is None:
             print("没找到 Chrome，改用默认浏览器打开", flush=True)
             if not webbrowser.open(url) and args.update_health:
                 raise SystemExit("浏览器启动失败")
         else:
+            instance.register_browser(proc.pid)
             threading.Thread(target=watch_client, args=(proc,), daemon=True).start()
             _hook_console_close(proc)
 

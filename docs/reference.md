@@ -43,6 +43,8 @@ uv sync
 uv run python src\wallhaven\wall_serve.py
 ```
 
+On Windows, each installation folder runs one gallery service, even with a different `--port`. A second launch tries to bring the existing window to the front. With `--no-open`, the second process prints an “already running” message and exits.
+
 Useful `wall_serve.py` options:
 
 | Option | Meaning |

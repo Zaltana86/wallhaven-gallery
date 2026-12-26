@@ -43,6 +43,8 @@ uv sync
 uv run python src\wallhaven\wall_serve.py
 ```
 
+Windows 下每个安装目录只运行一个图库服务，指定不同的 `--port` 也一样。重复启动时默认尝试唤起已有窗口。加上 `--no-open` 后，第二个进程只在控制台提示已运行，随后退出。
+
 `wall_serve.py` 常用参数：
 
 | 参数 | 作用 |

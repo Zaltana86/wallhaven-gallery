@@ -8,6 +8,8 @@ Download wallpapers on Windows x64, browse local folders and rotate your desktop
 1. Extract the entire portable ZIP to a new folder you can write to. For the slim ZIP, install Python 3.10+ and run `setup.cmd` once. Double-click `run-serve.exe`.
 2. If the gallery is empty, choose **Download wallpapers**. You can also open **Downloads** from the toolbar. To browse existing photos, skip to section 5.
 
+Each installation folder runs one gallery. Double-clicking `run-serve.exe` again tries to bring its window to the front. If you see an “already running” message, switch to the original window from the taskbar. Copies in separate folders can run at the same time.
+
 ## 2. Try five landscapes
 1. Enter `landscape` under **Search query**. Set **Images per group** to 5. Select **General** and keep only **SFW** checked under **Rating**.
 2. Select **Use display** to match your screen size and aspect ratio. Choose **Save filters** to reuse these choices next time.
