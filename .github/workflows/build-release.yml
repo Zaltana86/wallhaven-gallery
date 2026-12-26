@@ -69,9 +69,6 @@ jobs:
           VERSION: ${{ steps.rel.outputs.version }}
         run: |
           $expected = "wallhaven-gallery-$($env:VERSION)"
-          if ($env:VERSION -eq '0.9.1') {
-            throw '0.9.1 is a replacement build on the 0.9.0 page. Use build-only mode or see PACKAGING.md.'
-          }
           if ($env:TAG -cne $expected) {
             Write-Error "Tag '$($env:TAG)' does not match tools/version.txt ('$($env:VERSION)' -> expected '$expected')."
             exit 1

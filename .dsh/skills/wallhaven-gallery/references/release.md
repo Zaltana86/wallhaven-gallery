@@ -11,7 +11,7 @@
 
 ## 版本与文件
 
-- 0.9.1 是 0.9.0 页面上的替换包，仅推送 master，不创建 0.9.1 标签或 Release，不移动旧标签。签名时按 `PACKAGING.md` 指定原页面标签。后续新版本恢复常规同名标签流程。
+- 重建 0.9.0 时保留原标签，按「补发已有版本」核验程序版本、签名和两个 ZIP。不要重跑旧标签上的构建。
 
 - 正式发布前先按 `PACKAGING.md` 的 Signed updates 节配置 Actions 公钥变量和签名私钥 Secret。
   本地无公钥打包只能手动更新。未配置签名时仅运行构建模式。
@@ -166,7 +166,7 @@ latest = release.api(f"{base}/releases/latest", tok)
 - release `draft=False`, `prerelease=False`, tag 正确，`html_url` 可访问；
 - 只有两个 ZIP 附件，均 `state=uploaded`；
 - API 返回的 `body` 可见部分与对应版本的源说明一致，末尾有且仅有一个签名注释，用下载的两个 ZIP 和可信公钥核验；
-- 最新版本的 `tag_name` 与签名中的发布标签一致。0.9.1 替换包沿用 0.9.0 标签。
+- 最新版本的 `tag_name` 与签名中的发布标签一致。
 
 本地兜底上传：`tools/release.py` 用可信公钥核验 `build/release-body.md` 内的签名和 `dist/` 内的两个 ZIP，用 `git credential fill` 拿 token，
 已有页面先补齐并核验两个 ZIP，再更新签名正文。旧附件须在验证下载后按授权单独移除。支持 `--tag`、`--notes`、`--dry-run`。

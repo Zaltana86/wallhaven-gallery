@@ -10,7 +10,7 @@ English · [中文说明](README.zh-CN.md)
 **[Download the latest release →](https://github.com/Zaltana86/wallhaven-gallery/releases/latest)**
 On Windows x64, choose **`-portable.zip`**, extract the entire archive and open `run-serve.exe`. Python is included.
 
-**Already have a gallery?** [Upgrade an existing installation](#updating-the-gallery) · [0.9.1 release notes](docs/release-notes/wallhaven-gallery-0.9.1.md). The 0.9.0 release page now hosts the 0.9.1 Windows builds. GitHub’s source archives still correspond to 0.9.0.
+**Already have a gallery?** [Upgrade an existing installation](#updating-the-gallery) · [0.9.0 release notes](docs/release-notes/wallhaven-gallery-0.9.0.md).
 
 ![Gallery demo](docs/demo.gif)
 
@@ -44,7 +44,7 @@ out of the box.
   with live progress in the status line. Existing thumbnails are reused on later scans.
 - **Local and private** — the viewer binds `127.0.0.1` only, protects its API with a per-launch
   token, and never sends telemetry anywhere.
-- **One-click updates** — Starting with 0.9.1, official portable builds can download, verify and install future releases. Slim builds link to the download page.
+- **One-click updates** — Starting with 0.9.0, official portable builds can download, verify and install future releases. Slim builds link to the download page.
 
 ## Quick start — portable release
 
@@ -64,13 +64,13 @@ your machine. Run `setup.cmd` once, then use the same `run-*.cmd` files and `run
 
 ### Updating the gallery
 
-**Upgrading from 0.9.0 or earlier?** Upgrade manually once. Follow these steps for every slim build upgrade too.
+**Upgrading from a version before 0.9.0?** Upgrade manually once. If an earlier 0.9.0 build cannot check for updates, reinstall the current ZIP using these same steps. Follow these steps for every slim build upgrade too.
 
 1. Note your download folder. Close all gallery windows and download scripts. Back up the old app folder, especially your settings, pictures and `wallhaven/app_state.json` (favorites, slideshow and local libraries).
 2. Download the same build type from [GitHub Releases](https://github.com/Zaltana86/wallhaven-gallery/releases/latest). Extract it into a separate folder. Open the folder containing the new `run-serve.exe`. **Skip the new `config.json`** and copy the remaining files into the original app folder. Merge matching folders and keep your pictures, sign-in files and download history.
 3. For slim builds, run `setup.cmd` first. Open the original folder’s `run-serve.exe` and confirm the version in **Settings → About & updates**. Check your favorites and download folder. If the gallery looks empty, check **Settings → Storage → Download folder** before downloading anything again.
 
-**Official portable builds from 0.9.1 onward** — Open **Settings → About & updates → Check for updates**. Save pending settings and select **Update now**. You can cancel during the download. After verification and installation, the gallery restarts. If you see **Ready to install**, close other gallery windows, finish signing in and scanning, finish or stop downloads (including paused jobs), then select **Install & restart**.
+**Official portable builds from 0.9.0 onward** — Open **Settings → About & updates → Check for updates**. Save pending settings and select **Update now**. You can cancel during the download. After verification and installation, the gallery restarts. If you see **Ready to install**, close other gallery windows, finish signing in and scanning, finish or stop downloads (including paused jobs), then select **Install & restart**.
 
 By default, the app checks GitHub on startup at most once every 24 hours. Turn this off in the same panel or check manually to see a skipped version again. Offline browsing still works. Source checkouts and builds without an update key require manual updates.
 
@@ -360,7 +360,7 @@ uv run python tools\build_manual.py        # manuals only (Chrome/Edge prints th
 - [Configure release signing](PACKAGING.md#signed-updates) before publishing. The workflow publishes only the two ZIPs. Keep the hidden comment containing signed update metadata when editing release notes.
 - `.github/workflows/build-release.yml` builds both zips on `windows-latest` when a
   `wallhaven-gallery-<version>` tag is pushed and publishes a GitHub Release using
-  the signed notes in `build/release-body.md`. The 0.9.1 replacement uses the existing 0.9.0 release.
+  the signed notes in `build/release-body.md`.
 - `tools/record_gif.py` is a small screen-to-GIF helper for manual recordings; the committed
   README GIF shows the SFW demo flow (hover zoom, lightbox actions, favorites/library panels,
   filter tree).

@@ -24,12 +24,12 @@ MAX_PACKAGE = 256 * 1024 * 1024
 
 
 def release_tag(manifest):
-    """0.9.1 replaces just the binaries of the existing 0.9.0 release."""
+    """Only accept the release tag for the signed package version."""
     version = manifest["version"]
     version_tuple(version)
     expected = "wallhaven-gallery-" + version
     tag = manifest["release_tag"]
-    if tag != expected and (version, tag) != ("0.9.1", "wallhaven-gallery-0.9.0"):
+    if tag != expected:
         raise ValueError("unexpected release tag")
     return tag
 
@@ -272,10 +272,9 @@ class UpdateManager:
             raise ValueError("oversized update metadata")
         manifest = json.loads(raw)
         version = manifest["version"]
-        # A manual upgrade can leave the verified 0.9.0 cache in place for one day.
-        # Never use that legacy format as an update source or accept it over the network.
-        if (not fresh and version == "0.9.0" and "release_tag" not in manifest
-                and version_tuple(version) < version_tuple(self.state["current"])):
+        # A manual reinstall may leave signed metadata from an earlier build.
+        # Discard stale cache entries without ever accepting them as updates.
+        if not fresh and manifest.get("release_tag") != "wallhaven-gallery-" + version:
             with self.lock:
                 self.state.update(phase="idle")
             return

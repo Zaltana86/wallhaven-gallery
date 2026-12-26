@@ -106,13 +106,13 @@ For a new gallery, start below. If you have an older version, read <b>Updating y
 <div class="cap">The gallery: filter controls at the top, thumbnails below. Click any image to view it full screen.</div>
 
 <h2 class="pb">Updating your gallery</h2>
-<h3>Manual upgrade for 0.9.0 and earlier, and all slim builds</h3>
+<h3>Manual updates for versions before 0.9.0 and all slim builds</h3>
 <ol>
   <li>Close the gallery and download scripts. Back up the original app folder, including pictures, settings and <code>wallhaven/app_state.json</code> (favorites, slideshow and local libraries).</li>
   <li>Download the same build type and extract it to a separate folder. Locate the new <code>run-serve.exe</code>. <b>Skip the new config.json.</b> Copy the other files and folders from that directory into the original app folder and merge matching folders. Keep your sign-in files and download history.</li>
   <li>For slim builds, run <code>setup.cmd</code> again. Open the original folder’s <code>run-serve.exe</code>. Confirm the version under <b>Settings → About &amp; updates</b>. Check your favorites and <b>Settings → Storage → Download folder</b>.</li>
 </ol>
-<h3>One-click updates for official portable builds from 0.9.1 onward</h3>
+<h3>One-click updates for official portable builds from 0.9.0 onward</h3>
 <ol>
   <li>Open <b>Settings → About &amp; updates</b>. By default, the gallery checks GitHub on startup at most once every 24 hours. Turn this off here or use <b>Check for updates</b> to show a skipped version again.</li>
   <li>Save your settings and select <b>Update now</b>. You can cancel during the download. After verification and installation the gallery restarts. Confirm the new version in the same panel.</li>
@@ -324,13 +324,13 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 <div class="cap">图库界面：上方是筛选和翻页控件，下方是缩略图。点击缩略图可以全屏查看。</div>
 
 <h2 class="pb">更新图库</h2>
-<h3>0.9.0 及更早版本需手动升级一次，轻量版每次均需手动升级</h3>
+<h3>低于 0.9.0 的版本需手动升级一次，轻量版每次均需手动升级</h3>
 <ol>
   <li>关闭图库窗口和下载脚本。备份原程序目录，尤其是图片、配置和 <code>wallhaven/app_state.json</code>（收藏、轮放库和本地图库列表）。</li>
   <li>下载同类型的新包，先解压到其他文件夹。找到新版 <code>run-serve.exe</code> 所在目录，<b>跳过新版 config.json</b>，把其余文件复制到原程序目录，合并同名文件夹。保留原有登录文件和下载记录。</li>
   <li>轻量版先重新运行 <code>setup.cmd</code>。双击原目录的 <code>run-serve.exe</code>，在「设置 → 关于与更新」确认版本，再核对收藏和「设置 → 存储设置 → 下载目录」。</li>
 </ol>
-<h3>从 0.9.1 起，免安装正式版可以一键更新</h3>
+<h3>从 0.9.0 起，免安装正式版可以一键更新</h3>
 <ol>
   <li>打开「设置 → 关于与更新」。默认在启动时检查 GitHub，每 24 小时最多一次。可以在这里关闭自动检查，或点「检查更新」重新查看已跳过的版本。</li>
   <li>先保存设置，再点「立即更新」。下载期间可以取消。验证并安装成功后，图库会自动重启。回到同一页面核对新版本号。</li>
@@ -489,13 +489,13 @@ For a new gallery, start below. If you have an older version, read **Updating yo
 
 ### Updating your gallery
 
-**Manual upgrade for 0.9.0 and earlier, and all slim builds**
+**Manual updates for versions before 0.9.0 and all slim builds**
 
 1. Close the gallery and download scripts. Back up the original app folder, including pictures, settings and `wallhaven/app_state.json` (favorites, slideshow and local libraries).
 2. Download the same build type and extract it to a separate folder. Locate the new `run-serve.exe`. **Skip the new config.json.** Copy the other files and folders from that directory into the original app folder and merge matching folders. Keep your sign-in files and download history.
 3. For slim builds, run `setup.cmd` again. Open the original folder’s `run-serve.exe`. Confirm the version under **Settings → About & updates**. Check your favorites and **Settings → Storage → Download folder**.
 
-**One-click updates for official portable builds from 0.9.1 onward**
+**One-click updates for official portable builds from 0.9.0 onward**
 
 1. Open **Settings → About & updates**. By default, the gallery checks GitHub on startup at most once every 24 hours. Turn this off here or use **Check for updates** to show a skipped version again.
 2. Save your settings and select **Update now**. You can cancel during the download. After verification and installation the gallery restarts. Confirm the new version in the same panel.
@@ -655,13 +655,13 @@ MD_ZH = r"""# wallhaven-gallery 使用说明
 
 ### 更新图库
 
-**0.9.0 及更早版本需手动升级一次，轻量版每次均需手动升级**
+**低于 0.9.0 的版本需手动升级一次，轻量版每次均需手动升级**
 
 1. 关闭图库窗口和下载脚本。备份原程序目录，尤其是图片、配置和 `wallhaven/app_state.json`（收藏、轮放库和本地图库列表）。
 2. 下载同类型的新包，先解压到其他文件夹。找到新版 `run-serve.exe` 所在目录，**跳过新版 config.json**，把其余文件复制到原程序目录，合并同名文件夹。保留原有登录文件和下载记录。
 3. 轻量版先重新运行 `setup.cmd`。双击原目录的 `run-serve.exe`，在「设置 → 关于与更新」确认版本，再核对收藏和「设置 → 存储设置 → 下载目录」。
 
-**从 0.9.1 起，免安装正式版可以一键更新**
+**从 0.9.0 起，免安装正式版可以一键更新**
 
 1. 打开「设置 → 关于与更新」。默认在启动时检查 GitHub，每 24 小时最多一次。可以在这里关闭自动检查，或点「检查更新」重新查看已跳过的版本。
 2. 先保存设置，再点「立即更新」。下载期间可以取消。验证并安装成功后，图库会自动重启。回到同一页面核对新版本号。

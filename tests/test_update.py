@@ -24,7 +24,7 @@ class UpdateTests(unittest.TestCase):
             (self.root / name).touch()
         self.pkg = b"example portable"
         self.version = "0.10.0"
-        self.info = dict(version="0.9.1", kind="portable")
+        self.info = dict(version="0.9.0", kind="portable")
         self.manifest = dict(version=self.version, release_tag="wallhaven-gallery-0.10.0", notes="test", packages={
             kind: dict(file="wallhaven-gallery-0.10.0" + suffix + ".zip",
                        sha256=hashlib.sha256(self.pkg).hexdigest(), size=len(self.pkg))
@@ -98,13 +98,13 @@ class UpdateTests(unittest.TestCase):
         self.manager._stream = lambda url: [self.release(tag="wallhaven-gallery-0.9.0")]
         self.assertEqual(self.action("check")["error"], "invalid")
 
-    def test_replacement_build_uses_signed_host_tag_for_download(self):
+    def test_release_requires_matching_version_for_download(self):
         self.info["version"] = "0.0.0"
         self.new()
-        self.version = "0.9.1"
+        self.version = "0.9.0"
         tag = "wallhaven-gallery-0.9.0"
         self.manifest.update(version=self.version, release_tag=tag)
-        name = "wallhaven-gallery-0.9.1-portable.zip"
+        name = "wallhaven-gallery-0.9.0-portable.zip"
         self.manifest["packages"]["portable"]["file"] = name
         self.manager._stream = lambda url: [self.release(tag=tag)]
         self.assertEqual(self.action("check")["url"], updates.RELEASES + "/tag/" + tag)
@@ -114,6 +114,16 @@ class UpdateTests(unittest.TestCase):
         self.manifest["release_tag"] = "wallhaven-gallery-0.8.0"
         with self.assertRaises(ValueError):
             updates.release_metadata(self.release(tag=self.manifest["release_tag"]))
+
+    def test_same_version_reinstall_cannot_offer_cached_cross_tag_package(self):
+        self.manifest["release_tag"] = "wallhaven-gallery-0.9.0"
+        (self.manager.work / "update.json").write_text(json.dumps(self.manifest))
+        self.manager._save(attempt=int(time.time()))
+        self.manager.start()
+        self.assertEqual(self.action("status")["phase"], "idle")
+        self.assertIsNone(self.manager.asset)
+        self.manager._stream = lambda url: [self.release(tag=self.manifest["release_tag"])]
+        self.assertEqual(self.action("check")["error"], "invalid")
 
     def test_installer_only_after_explicit_valid_download(self):
         self.action("check")

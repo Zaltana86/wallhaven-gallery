@@ -14,14 +14,14 @@ class ReplacementTests(unittest.TestCase):
             root = Path(tmp)
             notes = root / "notes.md"
             notes.write_text("verified notes")
-            files = ["wallhaven-gallery-0.9.1.zip", "wallhaven-gallery-0.9.1-portable.zip"]
+            files = ["wallhaven-gallery-0.9.0.zip", "wallhaven-gallery-0.9.0-portable.zip"]
             for name in files:
                 (root / name).write_bytes(name.encode())
             remote = dict(id=1, upload_url="https://example.invalid/upload", assets=[])
             replies = [dict(name=name, state="uploaded", digest="sha256:" +
                             hashlib.sha256(name.encode()).hexdigest()) for name in files]
             with (patch.object(release, "DIST", root), patch.object(release, "SIGNED_NOTES", notes),
-                  patch.object(release, "load_version", return_value="0.9.1"),
+                  patch.object(release, "load_version", return_value="0.9.0"),
                   patch.object(release.subprocess, "run"), patch.object(release, "git_token"),
                   patch.object(release, "repo_slug", return_value="example/test"),
                   patch.object(release, "find_release", return_value=remote) as find,

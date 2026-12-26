@@ -1,6 +1,6 @@
 [project]
 name = "wallhaven-gallery"
-version = "0.9.1"
+version = "0.9.0"
 description = "wallhaven bulk downloader + local gallery (filters / lightbox / favorites / slideshow)"
 readme = "README.md"
 license = "MIT"

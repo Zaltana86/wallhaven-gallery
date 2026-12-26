@@ -175,14 +175,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="把 dist/ 的分发包发到 GitHub Release")
     version = load_version()
     stem = f"{NAME}-{version}"
-    # 0.9.1 is distributed on the existing 0.9.0 page without a new tag.
-    target = f"{NAME}-0.9.0" if version == "0.9.1" else stem
-    ap.add_argument("--tag", default=target, choices=[target])
+    ap.add_argument("--tag", default=stem, choices=[stem])
     ap.add_argument("--notes", type=Path, default=SIGNED_NOTES, help="已签名的 Release 正文文件")
     ap.add_argument("--dry-run", action="store_true", help="只打印，不动远端")
     args = ap.parse_args()
     tag = args.tag
-    title = f"{NAME} {version}" if tag == stem else f"{NAME} 0.9.0 (Windows builds 0.9.1)"
+    title = f"{NAME} {version}"
     subprocess.run(["powershell.exe", "-NoProfile", "-File", str(ROOT / "tools/sign_update.ps1"),
                     "-Dist", str(DIST), "-BodyPath", str(args.notes.resolve()), "-ReleaseTag", tag,
                     "-VerifyOnly"], check=True)
@@ -193,19 +191,16 @@ def main() -> int:
     print(f"tag  {tag}   正文 {len(body)} 字符   附件 {len(assets)} 个")
     token = git_token()
     rel = find_release(tag, token)
-    if tag != stem and not rel:
-        raise RuntimeError("缺少原始 Release，无法补发替换包")
     have = {a["name"]: a for a in (rel or {}).get("assets", [])}
     for path in assets:
         if path.name in have:
             check_asset(path, have[path.name])
-    if tag == stem:
-        ensure_tag(tag, args.dry_run)
     if rel:
         # Leave the existing signed feed intact if an upload fails.
         upload(rel, assets, token, args.dry_run, have)
         rel = upsert_release(rel, tag, title, body, token, args.dry_run, is_newest(tag))
     else:
+        ensure_tag(tag, args.dry_run)
         rel = upsert_release(None, tag, title, body, token, args.dry_run, is_newest(tag))
         upload(rel, assets, token, args.dry_run, have)
     if rel and not args.dry_run:

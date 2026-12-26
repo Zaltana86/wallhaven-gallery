@@ -34,7 +34,7 @@ wall_serve.main()
 
 def run(dist, root, body, release_tag=None):
     version = (Path(__file__).resolve().parents[1] / "tools/version.txt").read_text().strip()
-    tag = release_tag or "wallhaven-gallery-" + ("0.9.0" if version == "0.9.1" else version)
+    tag = release_tag or "wallhaven-gallery-" + version
     feed = root / "github.json"
     feed.write_text(json.dumps(dict(body=body, draft=False, prerelease=False, tag_name=tag)))
     package = dist / ("wallhaven-gallery-" + version + "-portable.zip")

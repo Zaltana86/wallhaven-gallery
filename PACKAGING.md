@@ -4,7 +4,7 @@
 
 推送正式版标签之前，先完成一次签名配置。两种分发版都用固定的 GitHub Releases 地址检查更新。
 只有免安装版能自动安装。没有公钥的本地构建仅提供发布页链接，源码运行不会自动联网检查。
-0.9.0 及更早版本需要[手动迁移一次](README.zh-CN.md#更新图库)。0.9.1 的两个 ZIP 位于原 0.9.0 页面，旧标签和源码归档保持不变。
+从旧版升级或替换使用旧更新方式的安装包时，请先[手动迁移一次](README.zh-CN.md#更新图库)。
 
 ### 首次配置
 
@@ -321,16 +321,9 @@ Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-
 随后从 Artifacts 下载两个 ZIP。手动发布时标签留空则按所选分支的版本生成，填写已有标签时按该标签检出。
 不要重跑旧版发布工作流覆盖替换包。
 
-### 0.9.1 替换包
+### 补发已有版本
 
-0.9.1 只沿用 `wallhaven-gallery-0.9.0` 页面，不另建标签或 Release。双语说明源为
-`docs/release-notes/wallhaven-gallery-0.9.1.md`。签名时用 `./tools/sign_update.ps1 -ReleaseTag wallhaven-gallery-0.9.0`。
-在仅设置了可信公钥的环境执行以下验证。
-
-```powershell
-./tools/sign_update.ps1 -VerifyOnly -ReleaseTag wallhaven-gallery-0.9.0
-.venv/Scripts/python.exe tests/smoke_update.py dist build/release-body.md wallhaven-gallery-0.9.0
-```
+程序版本、标签、两个 ZIP 文件名和签名清单必须一致。重建 0.9.0 时保留原标签，使用已验证的更新代码和同一把签名密钥，不要重跑旧标签上的构建。
 
 `tools/release.py --dry-run` 可以预览本地补发，`--notes` 指向已签名正文。脚本核验同名附件后跳过相同文件，
 不自动移除任何旧附件。替换时先上传并核对新 ZIP，再更新说明，验证客户端读取和下载，最后按授权移除指定旧附件。

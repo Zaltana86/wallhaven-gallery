@@ -26,7 +26,7 @@ try {
     $Dist = (Resolve-Path -LiteralPath $Dist).Path
     $version = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'version.txt')).Trim()
     if ($version -notmatch '^(0|[1-9][0-9]{0,5})(\.(0|[1-9][0-9]{0,5})){2}$') { throw 'Invalid version.' }
-    $target = if ($version -ceq '0.9.1') { 'wallhaven-gallery-0.9.0' } else { "wallhaven-gallery-$version" }
+    $target = "wallhaven-gallery-$version"
     if (-not $ReleaseTag) { $ReleaseTag = $target }
     if ($ReleaseTag -cne $target) { throw 'Unexpected release tag.' }
     $BodyPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BodyPath)
