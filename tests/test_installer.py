@@ -82,6 +82,9 @@ class InstallerTest(unittest.TestCase):
                        "run-serve.exe": (self.bin / "run-serve.exe").read_bytes()}
         self.before = dict(self.common, **{"wallhaven/wall_serve.py": b"old",
                                            "wallhaven/obsolete.py": b"retired"})
+        # Older installations list offline guides as managed files.
+        self.before.update({f"Manual-{lang}.{ext}": b"old guide"
+                            for lang in ("EN", "ZH") for ext in ("pdf", "md")})
         self.after = dict(self.common, **{"wallhaven/wall_serve.py": b"new",
                                           "wallhaven/added.py": b"added"})
         self.user = {"config.json": b"custom", "wallhaven/app_state.json": b"favorites",
@@ -120,7 +123,8 @@ class InstallerTest(unittest.TestCase):
         self.wait_restart()
         if success:
             self.assert_files(self.after)
-            self.assertFalse((self.home / "wallhaven/obsolete.py").exists())
+            for name in self.before.keys() - self.after.keys():
+                self.assertFalse((self.home / name).exists(), name)
         else:
             self.assert_files(self.before)
             self.assertTrue((self.work / "rollback").exists())

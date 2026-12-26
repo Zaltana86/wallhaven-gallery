@@ -43,7 +43,6 @@ Two Windows-specific things that cost the most time:
    not tkinter — the bundled runtime deliberately removes Tcl/Tk, and adding it back just for a
    dialog felt wrong.
 
-MIT licensed, Windows x64. The README has a 1152×648 demo GIF and both English and Chinese
-manuals. Feedback on the downloader/gallery split or the folder layout is welcome.
+MIT licensed, Windows x64. The README links to illustrated guides in English and Chinese. Feedback on the downloader/gallery split or the folder layout is welcome.
 
 https://github.com/Zaltana86/wallhaven-gallery

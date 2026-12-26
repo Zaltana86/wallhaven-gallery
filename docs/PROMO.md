@@ -43,7 +43,7 @@ wallhaven 壁纸批量下载 + 本地图库：按分级/比例/分辨率自动�
 
 ```
 wallhaven 壁纸批量下载 + 本地图库：按分级/比例/分辨率自动归档，自带筛选菜单、全屏灯箱、
-收藏夹和 Windows 幻灯片轮放。解压即用，不用装 Python。 Bilingual UI; manual in EN + 中文.
+收藏夹和 Windows 幻灯片轮放。解压即用，不用装 Python。 Bilingual UI; online guides in EN + 中文.
 ```
 
 ### Topics（同一处，空格分隔）
@@ -112,7 +112,7 @@ Bulk-download from wallhaven with your own query, then auto-organise into
 full screen, favorite, delete, and hand favorites to the Windows slideshow.
 
 ### Notes
-- Console output is in Chinese; the manual ships in English and Chinese.
+- Console output is in Chinese; online guides are available in English and Chinese.
 - NSFW requires a one-time sign-in via `run-login.cmd`.
 
 ---
@@ -130,7 +130,7 @@ full screen, favorite, delete, and hand favorites to the Windows slideshow.
 筛选、全屏灯箱、收藏、删图，还能把收藏一键交给 Windows 幻灯片轮放。
 
 ### 说明
-- 控制台输出是中文，说明书有中英两份（`Manual-ZH.pdf` / `Manual-EN.pdf`）。
+- 控制台输出是中文，中英文图文指南可在 GitHub 上查看。
 - 成人内容需要在 `run-login.cmd` 里登录一次。
 - 首次运行默认用 `toplist` 排序，保证能下到东西；想要新图就把 `config.json`
   里的 `sorting` 改成 `"random"`。
@@ -298,8 +298,7 @@ Two Windows-specific things that cost the most time:
    not tkinter — the bundled runtime deliberately removes Tcl/Tk, and adding it back just for a
    dialog felt wrong.
 
-MIT licensed, Windows x64. The README has a 1152×648 demo GIF and both English and Chinese
-manuals. Feedback on the downloader/gallery split or the folder layout is welcome.
+MIT licensed, Windows x64. The README links to illustrated guides in English and Chinese. Feedback on the downloader/gallery split or the folder layout is welcome.
 
 https://github.com/Zaltana86/wallhaven-gallery
 ```

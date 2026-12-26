@@ -84,15 +84,8 @@ wallhaven-gallery-<版本>-portable/
   config.json            生效配置：纯 JSON、无注释（用户改这个）
   config.example.json    带 # 注释的参考版（看懂字段用）
   run-wallhaven.cmd  run-login.cmd  run-serve.exe  run-serve.cmd
-  Manual-EN.pdf / Manual-ZH.pdf   ← 英文 / 中文用户手册（带截图）
-  Manual-EN.md  / Manual-ZH.md    ← 同内容纯文字版（记事本/浏览器可读）
   LICENSE.txt  THIRD_PARTY_NOTICES.md  requirements.txt
 ```
-
-说明书由 `<项目根>\tools\build_manual.py` 生成**中英两份**：各一份 HTML（内嵌缩放后的截图），
-再用 Chrome / Edge 的 `--print-to-pdf` 各打一份 A4 PDF，同时写出等价的 Markdown。
-**`build_dist.py` 会自动调用它**，所以打包一条命令就出全套，不用先手动跑一遍；
-生成完把四份文件（2 pdf + 2 md）拷进包里。版本号只有一个来源：`tools/version.txt`。
 
 做法：拿 **python-build-standalone**（uv 管理的那种 CPython）当运行时塞进包里，不是一个 venv：
 
@@ -124,6 +117,10 @@ python <项目根>\tools\build_dist.py    # 不带参数，两个包一起出：
                                         #   wallhaven-gallery-<ver>-portable.zip  免安装版（16 MB，内置运行时）
 ```
 
+**重复打包时请以 ZIP 为准。** 脚本在 `dist/` 下的临时目录构建每个包，压缩成功后才替换对应 ZIP。
+首次构建还会留下同名解压目录。已有目录即使未运行也会原样保留，避免删除本地配置、图库或正在使用的 DLL。
+要试用新包，请把新 ZIP 解压到另一个空目录。若旧脚本曾在清理目录时报错，旧目录可能已经缺文件。
+
 venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` 也行 ——
 `pyproject.toml` 里声明了 `[tool.uv] package = false`。**没有这一行 `uv run` 会报**
 `Expected a Python module at: src\spider\__init__.py`：uv 默认把项目当包构建，而
@@ -139,7 +136,7 @@ venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` �
 或 `.venv\Scripts\pythonw.exe`（轻量版）启动 `wallhaven\wall_serve.py`，不创建控制台窗口，
 因此双击看图没有黑窗口（连一闪而过的黑框也没有），参数原样转发。
 `run-serve.cmd` 保留原文件名作为兼容入口，内部只转调 `run-serve.exe`；双击 `.cmd` 时 cmd
-自己的窗口仍会闪一下，所以说明书推荐用 `run-serve.exe`。
+自己的窗口仍会闪一下，所以推荐用 `run-serve.exe`。
 `wall_serve.py` 的 `--hide-console` 只保留给更老的 `.cmd` 兼容；精简运行时必须保留 `pythonw.exe`
 （见上面的精简列表）。
 只支持 **Windows x86_64**；要 macOS/Linux 就用对应平台的 python-build-standalone 重打一份。
@@ -150,7 +147,6 @@ venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` �
 
 ```
 wallhaven-gallery-<版本>/
-  Manual-EN.pdf / Manual-ZH.pdf  详细用户手册（带截图）
   LICENSE.txt
   THIRD_PARTY_NOTICES.md
   requirements.txt
@@ -291,23 +287,12 @@ C 等要发到 GitHub 长期维护再说；D 等要定时/多机跑再说。
 3. **礼貌参数**：默认 `sleep=1.0` 秒/请求、`count=300~500`，别让新用户上来就高频扫站——
    被限流（HTTP 429）的锅最后还是会找到你这里。
 
-## 说明书（中英双语 PDF）
+## 在线帮助
 
-`<项目根>\tools\build_manual.py` 生成 `_manual-en.html` / `_manual-zh.html`（含缩放后的截图），用
-Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-EN.md` / `Manual-ZH.md`。
-`build_dist.py` 会在打包前自动跑这个脚本（`ensure_manuals()`），四份都拷进包根目录：
-`Manual-EN.pdf` / `Manual-EN.md` / `Manual-ZH.pdf` / `Manual-ZH.md`。
-找不到浏览器时只跳过 PDF、不中断打包，md 照常可用。
-
-- **版本号只在 `tools/version.txt` 里写一次**：`build_dist.py` 的 `VERSION` 和
-  `build_manual.py` 的 `VER` 都读它，改完重新打包，zip 名字和说明书封面自动同步。
-  以前是两处硬编码，漏一处就出「zip 叫 0.4.9、封面写 0.4.8」。
-- 双语正文维护在 `docs/guide.md` 和 `docs/guide.zh-CN.md`。按操作步骤写，每段或每个编号步骤占一行。
-  生成器支持一、二级标题、编号列表、加粗和行内代码。单独一行 `---` 在 PDF 中另起一页，检查打印结果是否溢出。
-- `docs/images/` 下的 `downloads-{zh,en}.png` 与 `account-{zh,en}.png` 来自隔离的示例图库。
-  PDF 内嵌截图，可离线查看。包内 Markdown 保留所有步骤，去掉对外部图片的引用。
-- **中文文件名的坑**：zip 里是 UTF-8 名字，Win10 自带解压 / 7-Zip / Bandizip / WinRAR 都正常；
-  很老的解压工具会显示乱码，必要时提醒用户用 7-Zip。
+- 在“设置 → 关于与更新 → 使用帮助”中，中文界面打开 [中文 README](README.zh-CN.md)，英文界面打开 [English README](README.md)。查看帮助需要联网。
+- 详细步骤和截图维护在 [中文图文指南](docs/guide.zh-CN.md)、[英文图文指南](docs/guide.md) 和 `docs/images/`。更新在线文档无需重新打包。
+- 两个 ZIP 都保留许可证与第三方声明，省去离线手册。构建无需启动浏览器。升级器仍识别旧版清单中的手册文件，便于升级和回滚。
+- 发布说明只写版本变化、下载选择和升级注意事项，操作步骤链接到对应语言的 README。签名后请保留正文末尾的更新记录。
 
 ## 持续集成（CI）
 
@@ -332,7 +317,7 @@ uv pip check
 
 1. 按[签名配置](#signed-updates)准备版本号、密钥和双语说明。发布前检查版本号、提交、测试和工作区。
 2. 将已验证的提交推送到 `master`，再推送指向该提交的注释标签 `wallhaven-gallery-<版本>`。
-   `.github/workflows/build-release.yml` 校验标签、生成中英文手册和两个 ZIP、签名、验签并执行整包升级测试。
+   `.github/workflows/build-release.yml` 校验标签、构建并检查两个 ZIP、签名、验签并执行整包升级测试。
 3. 在 GitHub 核对正式版标签、两个 ZIP 及说明。使用下载的 ZIP、原始 Release 正文和受信任公钥验证签名与摘要。
    若同版本重传，已安装相同版本的用户不会收到更新。
 

@@ -99,11 +99,13 @@ jobs:
               exit 1
             }
             Write-Host ("{0}  {1:N2} MB" -f (Split-Path $z -Leaf), ((Get-Item $z).Length / 1MB))
-          }
-          foreach ($m in @("Manual-EN.pdf", "Manual-ZH.pdf", "Manual-EN.md", "Manual-ZH.md")) {
-            if (-not (Test-Path $m)) {
-              Write-Error "Manual not generated: $m (Chrome/Edge PDF step failed?)"
-              exit 1
+            $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $z).Path)
+            try {
+              if ($archive.Entries.Name -match '^Manual-(EN|ZH)\.(pdf|md)$') {
+                throw "Unexpected offline guide in $z"
+              }
+            } finally {
+              $archive.Dispose()
             }
           }
           # 看图启动器：run-serve.exe（WinExe，带图标）为主入口，run-serve.cmd 为兼容入口

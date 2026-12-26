@@ -6,7 +6,7 @@
         dist/wallhaven-gallery-<ver>.zip             轻量版（对方自备 Python 3.10+）
         dist/wallhaven-gallery-<ver>-portable.zip    免安装版（内置精简 CPython，解压即用）
 
-    说明书（html / md / pdf）会先生成一次，两个包共用同一批文件。
+    首次构建同时留下解压目录。同名目录可能已在运行，重建时保留原目录，只更新 ZIP。
 
 放在 tools/ 而不是 src/ 的原因：src/ 下的东西会被原样复制进包，构建脚本不该进去。
 所以这里没有任何「排除我自己」的黑名单 —— copy_tree(SRC/"wallhaven") 天然不含本文件。
@@ -34,15 +34,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
 def read_version() -> str:
-    """版本号只在 tools/version.txt 里写一次，打包脚本和说明书脚本都读它。
-
-    以前 VERSION 和 build_manual.py 的 VER 是两处硬编码，改包版本时漏一处就会
-    出现「zip 叫 0.4.9、说明书封面写 0.4.8」这种不一致。
-    """
+    """从 tools/version.txt 读取分发版本号。"""
     f = Path(__file__).with_name("version.txt")
     try:
         v = f.read_text(encoding="utf-8-sig").strip()
@@ -60,8 +57,6 @@ NAME = "wallhaven-gallery"
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 DIST = ROOT / "dist"
-MANUAL_DIR = ROOT
-MANUALS = ("Manual-EN.pdf", "Manual-EN.md", "Manual-ZH.pdf", "Manual-ZH.md")
 
 # 剥注释的实现在运行时代码里（读配置和打包出干净版共用同一套扫描逻辑）
 sys.path.insert(0, str(SRC / "wallhaven"))
@@ -343,37 +338,6 @@ def scrub_credentials(path: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def ensure_manuals() -> None:
-    """打包前先跑一遍说明书生成器（html + md + pdf），再往包里拷。
-
-    不要求用户先手动跑 build_manual.py —— 一条 `build_dist.py` 出全套。
-    生成失败不中断打包：bundle_manuals() 会把缺的文件列出来。
-    """
-    here = Path(__file__).resolve().parent
-    if str(here) not in sys.path:
-        sys.path.insert(0, str(here))
-    try:
-        import build_manual
-        print("生成说明书…")
-        build_manual.main()
-    except Exception as exc:                     # noqa: BLE001
-        print("警告：说明书生成失败（%s），继续打包" % exc)
-
-
-def bundle_manuals(out: Path) -> None:
-    """把生成好的双语说明书拷进包里（PDF 给人看，MD 给记事本/浏览器看）。"""
-    missing = []
-    for name in MANUALS:
-        src = MANUAL_DIR / name
-        if not src.is_file():
-            missing.append(name)
-            continue
-        shutil.copy2(src, out / name)
-    if missing:
-        print("警告：说明书缺失，包里没有：" + "、".join(missing)
-              + "\n  （正常情况下打包时会自动生成，这里说明生成器跑失败了）")
-
-
 def bundle_runtime(out: Path) -> Path:
     """把便携 CPython 复制进 out/python，装好依赖并精简。
 
@@ -389,8 +353,6 @@ def bundle_runtime(out: Path) -> Path:
         )
 
     dst = out / "python"
-    if dst.exists():
-        shutil.rmtree(dst)
     shutil.copytree(RUNTIME, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for marker in (dst / "Lib" / "EXTERNALLY-MANAGED", dst / "EXTERNALLY-MANAGED"):
         marker.unlink(missing_ok=True)
@@ -447,14 +409,8 @@ def build_updater(out: Path, portable: bool) -> None:
     write(out / "build-info.json", json.dumps(info, ensure_ascii=False))
 
 
-def build(portable: bool = False) -> Path:
-    """打一个包（portable=True 是内置运行时的免安装版）。两个包由 build_all() 依次调。"""
-    tag = f"{NAME}-{VERSION}" + ("-portable" if portable else "")
-    out = DIST / tag
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
-
+def _assemble(out: Path, portable: bool) -> None:
+    """只向本次构建的空目录写入分发文件。"""
     # 1) 代码：只带 wallhaven/（含 common/ 及下载中心静态资源）。
     #    danbooru 那套要代理、要另配 tag，小白用不上，不往包里塞。
     copy_tree(SRC / "wallhaven", out / "wallhaven", {".py", ".ps1"})
@@ -477,9 +433,8 @@ def build(portable: bool = False) -> Path:
 
     scrub_credentials(out / "wallhaven" / "wallhaven_login.py")
 
-    # 3) 依赖与说明书（说明书由 build_all() 统一生成一次，两个包共用）
+    # 3) 依赖和许可声明
     write(out / "requirements.txt", REQUIREMENTS)
-    bundle_manuals(out)
     # 许可证与第三方声明直接取仓库根的单一来源，避免打包脚本里再维护一份过期副本
     write(out / "LICENSE.txt", (ROOT / "LICENSE.txt").read_text(encoding="utf-8"))
     write(out / "THIRD_PARTY_NOTICES.md", (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8"))
@@ -510,24 +465,36 @@ def build(portable: bool = False) -> Path:
             write_cmd(out / name, RUN_TMPL.format(script=script))
 
     build_updater(out, portable)
+
+
+def build(portable: bool = False) -> Path:
+    """在 dist 同卷暂存，完整写出并关闭 ZIP 后再替换旧包。"""
+    tag = f"{NAME}-{VERSION}" + ("-portable" if portable else "")
     zip_path = DIST / f"{tag}.zip"
-    if zip_path.exists():
-        zip_path.unlink()
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for f in sorted(out.rglob("*")):
-            if f.is_file():
-                zf.write(f, f"{tag}/{f.relative_to(out).as_posix()}")
+    DIST.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=DIST, prefix=".build-") as tmp:
+        out = Path(tmp) / "pkg"
+        out.mkdir()
+        _assemble(out, portable)
+        archive = Path(tmp) / "package.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            for f in sorted(out.rglob("*")):
+                if f.is_file():
+                    zf.write(f, f"{tag}/{f.relative_to(out).as_posix()}")
+        archive.replace(zip_path)
+
+        # 旧目录可能正在运行。递归删除遇到被占用的 DLL 时，配置等文件可能已经被删。
+        target = DIST / tag
+        if target.exists():
+            print(f"  已保留原目录 {target.name}，请解压 {zip_path.name} 到新目录试用本次构建。")
+        else:
+            out.rename(target)
     print("  %-44s %.1f MB" % (zip_path.name, zip_path.stat().st_size / 1024 / 1024))
     return zip_path
 
 
 def build_all() -> list:
-    """一次打两个包：轻量版 + 免安装版。
-
-    说明书（html/md/pdf）只生成一次，两个包共用同一批文件；先打轻量版（快），
-    再打免安装版（要复制精简运行时 + 装依赖，慢）。
-    """
-    ensure_manuals()
+    """先构建轻量版，再构建内置 Python 运行时的免安装版。"""
     zips = []
     for portable, label in ((False, "轻量版（对方自备 Python）"),
                             (True, "免安装版（内置 Python 运行时）")):

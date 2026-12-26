@@ -29,11 +29,12 @@ pics/
 *.log
 *.csv
 
-# 构建产物（说明书由 tools/build_manual.py 生成，pdf 由 Chrome 打印）
+# 构建产物
 dist/
 build/
 wheels/
 *.egg-info
+# 历史构建遗留的离线手册
 _manual*.html
 Manual-EN.pdf
 Manual-ZH.pdf
