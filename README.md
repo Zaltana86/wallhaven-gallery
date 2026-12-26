@@ -25,11 +25,12 @@ Need ideas? Select **Browse tags**, pick some tags and choose **Apply tags**. Ea
 
 ## Sign in and adjust settings
 
-When you need account access, the gallery retrieves your Wallhaven API key automatically.
+Open **Settings → Account** and choose one option.
 
-1. Select **Settings → Account → Sign in**. Complete sign-in and any verification in the browser window.
-2. Return to the gallery and wait for **API key configured**. If it already appears, go straight to step 3.
-3. Select **Check sign-in** and look for **Sign-in verified**. The key stays on your computer. Keep your sign-in files and app folder private.
+- **Browser sign-in** — Select **Sign in** and complete sign-in on Wallhaven. When the gallery shows **API key configured**, choose **Check sign-in** and look for **Sign-in verified**.
+- **Already have an API key?** Copy it from your [Wallhaven account](https://wallhaven.cc/settings/account), paste it into the manual entry field and select **Verify & save API key**. Wait for **API key verified and saved**. A failed check leaves your previous key intact.
+
+The saved key stays on your computer and never appears in the input. Keep keys, sign-in files and your app folder private. If your build has no manual entry field, use browser sign-in.
 
 | Task | Where to go |
 | --- | --- |
@@ -37,6 +38,7 @@ When you need account access, the gallery retrieves your Wallhaven API key autom
 | Change the download location | **Settings → Storage → Choose folder**. Save and restart the gallery. Old pictures stay where they are. Add the previous folder as a local library to see them. |
 | Organize downloads | Under **Storage**, group by rating, aspect ratio or resolution. Under **Advanced**, enable **Skip previous downloads** to reduce duplicates. |
 | Adjust speed and retries | Open **Settings → Advanced**, adjust **Request interval (seconds)** and **Max attempts**, then click **Save settings**. |
+| Open this page again | **Settings → About & updates → Help** opens the README on GitHub in the current interface language. |
 
 ## Browse and rotate wallpapers
 

@@ -89,22 +89,29 @@ html:has(dialog.dl[open]){overflow:hidden}
     border-radius:10px;color:#c5d5eb;font:12px/1.65 Consolas,monospace}
 #dl-error:empty,#dl-msg:empty,#dl-notice:empty{display:none}
 #dl-msg,#dl-notice{margin-bottom:10px}
-#dl-options{width:650px;max-width:95vw;max-height:92vh}
-#dl-config{display:grid;grid-template-columns:150px 1fr;min-height:310px}
-#dl-config nav{display:flex;flex-direction:column;gap:8px;padding:16px;border-right:1px solid var(--line)}
+.dl-key-entry{display:grid;gap:8px;min-width:0;border-top:1px solid var(--line);padding-top:16px}
+.dl-key-entry label{color:var(--ink);font-weight:600}
+.dl-key-entry small{line-height:1.5}
+/* Keep the dialog and navigation in place even when a tab hides the footer. */
+#dl-options{width:650px;height:576px;max-width:95vw;max-height:92vh}
+#dl-options[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#dl-config{display:grid;grid-template-columns:160px minmax(0,1fr);min-height:0}
+#dl-config nav{display:flex;flex-direction:column;gap:8px;padding:16px;overflow:auto;border-right:1px solid var(--line)}
 #dl-config nav button{text-align:left;border-color:transparent;background:none}
 #dl-config nav button:is(:hover,[aria-pressed=true]){color:#bfdeff;background:#4b88ed29}
-#dl-config section{padding:22px}
+#dl-config>div{min-height:0}
+#dl-config section{height:100%;overflow:auto;align-content:start;padding:22px}
 #dl-config .dl-row{justify-content:flex-start}
 #dl-options footer{padding:14px 22px;border-top:1px solid var(--line)}
+#dl-notice{max-height:20vh;overflow:auto}
 @media(max-width:850px){
   .dl-layout{grid-template-columns:100%;max-width:650px;padding:12px}
   .dl-card{padding:16px}
   .dl :is(input,button,summary){scroll-margin-block:100px}
 }
 @media(max-width:560px){
-  #dl-config{display:block}
-  #dl-config nav{flex-direction:row;flex-wrap:wrap;padding:10px 12px;border:0}
+  #dl-config{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+  #dl-config nav{flex-direction:row;flex-wrap:wrap;max-height:30vh;padding:10px 12px;border:0}
   #dl-config section,#dl-options footer{padding:12px}
   #dl-center header{position:static;padding:12px;gap:6px}
   .dl h2{font-size:16px}

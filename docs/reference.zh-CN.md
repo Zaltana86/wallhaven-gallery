@@ -33,7 +33,7 @@
 
 ## 从源码运行
 
-需要 Windows 10/11 x64、Python 3.10+，以及 Chrome 或 Edge（用于打印说明书、打开图库窗口）。
+需要 Windows 10/11 x64、Python 3.10+，以及 Chrome 或 Edge（用于打开图库窗口）。
 
 ```powershell
 # 1. 安装依赖
@@ -67,6 +67,8 @@ uv run python src\wallhaven\wall_serve.py
 ## 脚本参数参考
 
 日常操作请用图库的 **设置** 和 **下载中心**。以下字段供脚本和排障时查阅。请在图库的 **设置 → 账号管理** 登录，凭据只留在本机。
+
+浏览器登录和手动填写共用本机的 API Key。手动填写只更新官方 API 使用的密钥，不会创建或更换网页登录状态。使用 `wallhaven-web` 时请选 **浏览器登录**。
 
 查找顺序：项目根 `config.json` → `src/config.json` → `src/wallhaven/config.json` → 同名的 `.jsonc` 文件。
 相对路径按配置文件所在目录解析。仓库根只提供带注释的模板；发布包里会另带一份干净的

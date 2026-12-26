@@ -16,7 +16,6 @@
 #up-notes{max-height:min(22vh,160px);overflow:auto;white-space:pre-wrap;
   line-height:1.6;font-size:13px;color:var(--ink-2);padding-right:7px}
 #dl-updates input[type=checkbox]{flex-shrink:0}
-#dl-config:has(#dl-updates:not([hidden])){grid-template-columns:160px minmax(0,1fr)}
 @media(max-width:560px){
   #up-card{padding:12px}
   #dl-tab-updates.up-dot{padding-right:16px}

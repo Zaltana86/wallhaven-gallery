@@ -2,6 +2,8 @@
 
 Download wallpapers on Windows x64, browse local folders and rotate your desktop background. You can try SFW downloads and view local pictures without signing in.
 
+[Back to the README](../README.md) · [中文](guide.zh-CN.md)
+
 ## 1. Open the gallery
 1. Extract the entire portable ZIP to a new folder you can write to. For the slim ZIP, install Python 3.10+ and run `setup.cmd` once. Double-click `run-serve.exe`.
 2. If the gallery is empty, choose **Download wallpapers**. You can also open **Downloads** from the toolbar. To browse existing photos, skip to section 5.
@@ -18,12 +20,17 @@ Download wallpapers on Windows x64, browse local folders and rotate your desktop
 
 ---
 
-## 3. Sign in to Wallhaven
-Sign in when you need account access. The gallery retrieves your API key and stores it on this computer. Keep the key, sign-in files and app folder private.
+## 3. Sign in or enter an API key
+Open **Settings → Account**. If you see **API key configured**, select **Check sign-in**. **Sign-in verified** means you can use the saved key.
 
-1. Select **Settings → Account → Sign in**. Complete sign-in and any verification in the browser window that opens.
-2. Return to the gallery and wait for **API key configured**. If you already see it, go straight to step 3.
-3. Choose **Check sign-in**. **Sign-in verified** confirms the key works. If it is invalid, sign in again. For a connection error, check the network settings below.
+**Browser sign-in** — Click **Sign in** and follow the browser prompts. The gallery retrieves your key automatically. Return to the gallery and select **Check sign-in**.
+
+**Enter an API key manually**
+
+1. On Wallhaven, open **Settings → Account** and copy your API key.
+2. Paste the key in the gallery and select **Verify & save API key** or press Enter. Wait for **API key verified and saved**.
+
+If verification fails, your old key stays in place. Check that you copied the entire key or test your connection. Switching tabs or closing Settings clears the field. Saved keys never appear there. Keep keys, sign-in files and your app folder private.
 
 ![Account settings before sign-in](images/account-en.png)
 
@@ -34,7 +41,7 @@ Sign in when you need account access. The gallery retrieves your API key and sto
 
 **Advanced** — Keep **Skip previous downloads** on to reduce duplicates. For HTTP 429, stop the task, increase **Request interval (seconds)**, save and try again later. Adjust **Max attempts** if your connection is unreliable.
 
-**Which Save button?** Use **Save settings** for Network, Storage and Advanced. Use **Downloads → Save filters** for queries, tags and filters. **Start download** uses the current filters for one task.
+**Which Save button?** **Verify & save API key** saves only the key. Use **Save settings** for Network, Storage and Advanced. Use **Downloads → Save filters** for queries, tags and filters. **Start download** uses the current filters for one task.
 
 ---
 
@@ -47,6 +54,8 @@ Sign in when you need account access. The gallery retrieves your API key and sto
 **Before deleting** — Removing a picture from the slideshow leaves the file alone. Removing a local library clears its favorites and slideshow entries but keeps its pictures. Confirming **Delete** on a picture moves the original to the Windows Recycle Bin. To undo, restore it there and rescan.
 
 ## 6. Updates and recovery
+**Online help** — Select **Settings → About & updates → Help** to open the GitHub README in your interface language.
+
 **Portable** — Open **Settings → About & updates → Check for updates**. Save pending changes and select **Update now** when a new release is available. You can cancel during download. If you see **Ready to install**, close other gallery windows, finish sign-in and scanning, finish or stop downloads (including paused jobs), then select **Install & restart**.
 
 **Manual upgrade** — Use these steps for slim builds or if in-app updates are unavailable.

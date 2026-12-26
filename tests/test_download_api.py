@@ -185,6 +185,71 @@ class GalleryTest(unittest.TestCase):
                 response.status_code = 401
                 self.post("check", 400, proxy="")
 
+    def test_manual_key_verified_before_save_and_never_echoed(self):
+        key = "testKey_" * 4
+        original = self.post("read")
+        with patch.object(W, "make_session") as make:
+            for value in (None, {}, "", "x" * 23, "x" * 65, key + "!"):
+                self.post("save-key", 400, key=value, proxy="")
+            make.assert_not_called()
+            request = make.return_value.__enter__.return_value.get
+            request.return_value.status_code = 200
+            request.return_value.json.return_value = {"data": {"purity": ["sfw"]}}
+            result = self.post("save-key", key=f"  {key}\n", proxy="")
+            self.assertEqual(result, {"ok": True, "account": True})
+            self.assertEqual(make.call_args.args[1], key)
+            request.assert_called_once_with("https://wallhaven.cc/api/v1/settings",
+                                            timeout=(5, 10), allow_redirects=False)
+            self.assertEqual(W.load_api_key(), key)
+            self.assertTrue(self.post("check", proxy="")["ok"])
+        self.assertEqual(self.post("read"), dict(original, account=True))
+        self.assertNotIn(key, json.dumps(self.post("status")))
+        self.assertNotIn(key, W.config_paths()[0].read_text())
+
+    def test_manual_key_failure_preserves_previous_and_sanitizes_errors(self):
+        old, candidate = "a" * 32, "b" * 32
+        W.save_api_key(old)
+        with patch.object(W, "make_session") as make:
+            request = make.return_value.__enter__.return_value.get
+            request.return_value.json.return_value = {"data": []}
+            for code in (401, 429, 302, 500, 200):
+                request.return_value.status_code = code
+                result = self.post("save-key", 400, key=candidate, proxy="")
+                self.assertNotIn(candidate, result["error"])
+                self.assertEqual(W.load_api_key(), old)
+            request.side_effect = requests.Timeout("apikey=" + candidate)
+            self.assertNotIn(candidate, self.post("save-key", 400, key=candidate, proxy="")["error"])
+            request.side_effect = None
+            request.return_value.json.return_value = {"data": {"purity": ["sfw"]}}
+            with patch.object(Path, "replace", side_effect=OSError(candidate)):
+                self.assertNotIn(candidate, self.post("save-key", 500, key=candidate, proxy="")["error"])
+        self.assertEqual(W.load_api_key(), old)
+        self.assertFalse(server.DOWNLOADS.busy())
+        self.assertEqual({p.name for p in W.BASE_DIR.iterdir() if p.is_file()}, {"config.json", "apikey.txt"})
+
+    def test_manual_key_conflict_and_browser_login(self):
+        with patch.object(api.subprocess, "Popen") as launch:
+            launch.return_value.poll.return_value = None
+            self.post("login")
+            with patch.object(W, "make_session") as make:
+                self.post("save-key", 400, key="x" * 32)
+                make.assert_not_called()
+            launch.return_value.poll.return_value = 1
+
+            def conflict(*args, **kwargs):
+                self.assertTrue(server.DOWNLOADS.busy())
+                self.post("login", 400)
+                self.post("save-key", 400, key="z" * 32)
+                W.save_api_key("y" * 32)
+
+            with patch.object(server.DOWNLOADS, "_test_connection", side_effect=conflict):
+                self.post("save-key", 400, key="x" * 32)
+            self.assertEqual(W.load_api_key(), "y" * 32)
+            with patch.object(server.DOWNLOADS, "_test_connection"):
+                self.post("save-key", key="x" * 32)
+            self.assertEqual(self.post("status")["login"], "idle")
+            self.assertEqual(W.load_api_key(), "x" * 32)
+
     @unittest.skipUnless(os.environ.get("GALLERY_BROWSER_TEST") == "1",
                          "Set GALLERY_BROWSER_TEST=1 to run the isolated Chrome layout test")
     def test_large_gallery_after_download_center(self):
@@ -219,8 +284,50 @@ class GalleryTest(unittest.TestCase):
         wait_for("!!document.querySelector('#up-release').offsetWidth")
         self.assertTrue(browser.eval("document.querySelector('#up-install').hidden"))
         self.assertTrue(browser.eval("document.querySelector('#dl-options footer').hidden"))
+        # Check both languages without opening GitHub or leaving the isolated gallery.
+        browser.eval("window.open = (...args) => { window.helpRequest = args; }")
+        for _ in range(2):
+            english = browser.eval("document.documentElement.lang === 'en'")
+            readme = "README.md" if english else "README.zh-CN.md"
+            self.assertEqual(browser.eval("document.querySelector('#up-help').textContent"),
+                             "Help ↗" if english else "使用帮助 ↗")
+            browser.eval("document.querySelector('#up-help').click()")
+            self.assertEqual(browser.eval("window.helpRequest"),
+                             ["https://github.com/Zaltana86/wallhaven-gallery/blob/master/" + readme,
+                              "_blank", "noopener,noreferrer"])
+            browser.eval("document.querySelector('#dl-close').click(); document.querySelector('#langBtn').click()")
+            browser.eval("document.querySelector('#dl-settings').click(); document.querySelector('#dl-tab-updates').click()")
         browser.eval("document.querySelector('#dl-tab-account').click()")
         self.assertFalse(browser.eval("document.querySelector('#dl-options footer').hidden"))
+        wait_for("!document.querySelector('#dl-login').disabled")
+        self.assertEqual(browser.eval("document.querySelector('#dl-api-key').type"), "password")
+        enter_key = """(() => {
+            const input = document.querySelector('#dl-api-key');
+            input.value = 'x'.repeat(32);
+            input.dispatchEvent(new Event('input', {bubbles:true}));
+        })()"""
+        # A queued close event from the previous visit must not wipe a fresh edit.
+        browser.eval("""
+            window.sawClose = false;
+            document.querySelector('#dl-options').addEventListener('close',
+                () => { window.sawClose = true; }, {once:true});
+            document.querySelector('#dl-cancel').click();
+            document.querySelector('#dl-settings').click();
+        """ + enter_key)
+        wait_for("window.sawClose")
+        self.assertEqual(browser.eval("document.querySelector('#dl-api-key').value.length"), 32)
+        browser.eval("document.querySelector('#dl-tab-net').click(); document.querySelector('#dl-tab-account').click()")
+        self.assertEqual(browser.eval("document.querySelector('#dl-api-key').value"), "")
+        self.assertTrue(browser.eval("document.querySelector('#dl-save-key').disabled"))
+        with patch.object(W, "make_session") as make:
+            response = make.return_value.__enter__.return_value.get.return_value
+            response.status_code = 200
+            response.json.return_value = {"data": {"purity": ["sfw"]}}
+            browser.eval(enter_key)
+            browser.eval("document.querySelector('#dl-save-key').click()")
+            wait_for("!document.querySelector('#dl-check').disabled")
+            self.assertEqual(W.load_api_key(), "x" * 32)
+        self.assertEqual(browser.eval("document.querySelector('#dl-api-key').value"), "")
         browser.eval("document.querySelector('#dl-close').click()")
         browser.eval("document.querySelector('#dl-show').click()")
         wait_for("!!document.querySelector('#dl-firstQuery')")

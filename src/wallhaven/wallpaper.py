@@ -37,6 +37,7 @@ import random
 import re
 import socket
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -636,11 +637,27 @@ def resolve_proxy(setting: str) -> str:
     return ""
 
 
+API_KEY_PATTERN = re.compile(r"[0-9a-zA-Z_-]{24,64}")
+
+
+def save_api_key(key: str) -> None:
+    """原子替换已验证的密钥，避免写入中断时丢失旧密钥。"""
+    target = BASE_DIR / "apikey.txt"
+    tmp = tempfile.NamedTemporaryFile(dir=target.parent, delete=False)
+    path = Path(tmp.name)
+    try:
+        with tmp:
+            tmp.write(key.encode("ascii"))
+        path.replace(target)
+    finally:
+        path.unlink(missing_ok=True)
+
+
 def load_api_key() -> str:
     """从同目录的 apikey.txt 读 API Key —— 配置类里不放这个字段。
 
     key 是会过期的凭据，写进 Config / 代码里容易跟着分发出去；
-    统一放 apikey.txt（wallhaven_login.py 生成并在线校验），每次运行现读。
+    浏览器登录和账号管理中的手动保存共用 apikey.txt，每次运行现读。
     文件里可能是纯 key，也可能被人加了注释，取第一段像 key 的内容。
     """
     key_file = BASE_DIR / "apikey.txt"
@@ -648,7 +665,7 @@ def load_api_key() -> str:
         log.debug("没有 %s（API 通道会按匿名身份跑）", key_file.name)
         return ""
     text = key_file.read_text(encoding="utf-8", errors="ignore").strip()
-    match = re.search(r"[0-9a-zA-Z_-]{24,64}", text)
+    match = API_KEY_PATTERN.search(text)
     if match:
         log.debug("从 %s 读取 API Key", key_file.name)
         return match.group(0)

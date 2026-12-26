@@ -22,6 +22,7 @@ class DownloadAPI:
         self._lock = threading.Lock()
         self._closing = False
         self._login = None
+        self._saving_key = False
 
     def _login_state(self):
         if self._login is None:
@@ -42,13 +43,13 @@ class DownloadAPI:
                 "account": bool(W.load_api_key())}
 
     @staticmethod
-    def _test_connection(proxy, check_account):
+    def _test_connection(proxy, check_account, candidate=None):
         if proxy == "***":
             # 配置中的代理可能包含认证信息，网页只知道占位符。
             proxy = config.snapshot({}, config.read()["revision"]).proxy
         else:
             proxy = config.validate_proxy(proxy)
-        key = W.load_api_key() if check_account else ""
+        key = candidate if candidate is not None else (W.load_api_key() if check_account else "")
         if check_account and not key:
             raise ValueError("未配置 API Key，请先登录")
         # 网站连通性与账号有效性分开判断，未开启某个内容分级不等同于登录失效。
@@ -58,7 +59,7 @@ class DownloadAPI:
                 session.trust_env = False
                 response = session.get(url, timeout=(5, 10), allow_redirects=False)
                 if response.status_code == 401 and check_account:
-                    raise ValueError("API Key 无效，请重新登录")
+                    raise ValueError("API Key 无效，请检查密钥或重新登录")
                 if response.status_code != 200:
                     raise ValueError(f"Wallhaven 返回 HTTP {response.status_code}")
                 body = response.json()
@@ -69,6 +70,30 @@ class DownloadAPI:
             # 异常可能包含带认证参数的 URL，不能原样传给前端。
             raise ValueError("无法连接 Wallhaven，请检查代理或稍后重试") from None
         return {"ok": True}
+
+    def _save_key(self, data):
+        # Never route a credential through the general settings document or status.
+        key = data.get("key")
+        if not isinstance(key, str) or not W.API_KEY_PATTERN.fullmatch(key.strip()):
+            raise ValueError("请粘贴完整的 API Key")
+        key = key.strip()
+        with self._lock:
+            if self._closing or self._saving_key or self._login_state() == "running":
+                raise ValueError("请等待当前账号操作结束")
+            previous = W.load_api_key()
+            self._saving_key = True
+        try:
+            # Keep status, shutdown and update checks responsive during the network call.
+            self._test_connection(data.get("proxy", "auto"), True, candidate=key)
+            with self._lock:
+                if self._closing or previous != W.load_api_key():
+                    raise ValueError("账号状态已变化，请重新打开设置")
+                W.save_api_key(key)
+                self._login = None
+            return {"ok": True, "account": True}
+        finally:
+            with self._lock:
+                self._saving_key = False
 
     def _preview(self, data):
         status = manager.status()
@@ -94,6 +119,8 @@ class DownloadAPI:
             return self._preview(data)
         if action in ("network", "check"):
             return self._test_connection(data.get("proxy", "auto"), action == "check")
+        if action == "save-key":
+            return self._save_key(data)
         if action == "open":
             paths = W.config_paths()
             base = next((p for p in paths if p.is_file()), paths[0]).parent
@@ -112,6 +139,8 @@ class DownloadAPI:
             if self._closing:
                 raise ValueError("图库正在退出")
             if action == "login":
+                if self._saving_key:
+                    raise ValueError("请等待当前账号操作结束")
                 if self._login_state() != "running":
                     # 复用原登录入口。凭据及登录输出不经过图库页面。
                     self._login = subprocess.Popen(
@@ -139,7 +168,7 @@ class DownloadAPI:
     def busy(self):
         """Paused downloads still own an unfinished job and cannot be restarted."""
         with self._lock:
-            return (self._login_state() == "running" or
+            return (self._saving_key or self._login_state() == "running" or
                     manager.status()["state"] in {"preparing", "running", "paused", "stopping", "indexing"})
 
     def shutdown(self):

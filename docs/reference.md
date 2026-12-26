@@ -33,8 +33,7 @@
 
 ## Run from source
 
-Requirements: Python 3.10+ on Windows 10/11 x64, Chrome or Edge (for printing manuals and
-opening the gallery window).
+Requirements: Python 3.10+ on Windows 10/11 x64, Chrome or Edge to open the gallery window.
 
 ```powershell
 # 1. install dependencies
@@ -68,6 +67,8 @@ Useful `wall_serve.py` options:
 ## Script settings
 
 Use **Settings** and **Downloads** in the gallery for everyday changes. The fields below are for scripts and troubleshooting. Sign in under **Settings → Account** and keep your credentials private.
+
+Both sign-in options share the same local API key. Manual entry updates only the official API key. It leaves browser sessions unchanged. Use **Sign in** for the `wallhaven-web` source.
 
 Looked up in this order: `config.json` in the repo root → `src/config.json` → `src/wallhaven/config.json` → the same
 paths with a `.jsonc` extension. Relative paths resolve against the config file's directory.

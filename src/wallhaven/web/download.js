@@ -123,8 +123,14 @@
         <section id="dl-account">
           <h3>Wallhaven</h3>
           <div id="dl-key"></div>
-          <small>${tr('在浏览器中登录。登录成功后，密钥仅保存在本机。','Sign in using your browser. The key stays on this computer.')}</small>
+          <small>${tr('浏览器登录会自动获取 API Key，密钥仅保存在本机。','Sign in to get an API key automatically. It stays on this computer.')}</small>
           <div class="dl-row">${btn('login','浏览器登录','Sign in','dl-main')}${btn('check','检查登录状态','Check sign-in')}</div>
+          <div class="dl-key-entry">
+            <label for="dl-api-key">${tr('或手动填写 API Key','Or enter an API key manually')}</label>
+            <input id="dl-api-key" type="password" autocomplete="off" spellcheck="false"
+                   autocapitalize="none" aria-describedby="dl-key-hint">
+            <small id="dl-key-hint">${tr('从 Wallhaven 网站的 Settings → Account 复制密钥。验证通过后才会替换本机密钥。','Copy your key from Settings → Account on Wallhaven. Only a verified key replaces the saved one.')}</small>
+          </div>
         </section>
         <section id="dl-net">
           <small>${tr('自动检测会检查系统代理和常用端口。测试连接后请保存设置。','Auto-detect checks system settings and common ports. Save settings after testing.')}</small>
@@ -151,12 +157,15 @@
       </div>
     </form>
     <footer><div id="dl-notice" role="status"></div>
-      <div class="dl-row">${btn('cancel','取消','Cancel')}${btn('apply','保存设置','Save settings','dl-main')}</div>
+      <div class="dl-row">${btn('cancel','取消','Cancel')}${btn('apply','保存设置','Save settings','dl-main')}
+        ${btn('save-key','验证并保存 API Key','Verify & save API key','dl-main')}</div>
     </footer>
   </dialog>`);
 
   const search = $('search'), config = $('config'), options = $('options'), center = $('center');
   const q = search.elements, c = config.elements;
+  const keyInput = $('api-key');
+  let verifyingKey = false;
   const browse = window.createTagBrowser({t,tr});
   let selectedTags = [];
   function setTags(items) {
@@ -346,6 +355,13 @@
   function tab(name) {
     // Update preferences are saved separately, without applying pending config edits.
     $('options').querySelector('footer').hidden = name === 'updates';
+    $('apply').hidden = name === 'account';
+    $('save-key').hidden = name !== 'account';
+    if (name !== 'account' && keyInput.value) {
+      keyInput.value = '';
+      render();
+    }
+    $('notice').textContent = '';
     tabs.forEach(([key]) => {
       $('tab-'+key).setAttribute('aria-pressed', String(key === name));
       $(key).hidden = key !== name;
@@ -362,7 +378,46 @@
     options.showModal();
     run(async () => { await load(); fill(config); });
   };
-  $('close').onclick = $('cancel').onclick = () => options.close();
+  // The dialog's close event may run after the next open. Clear this edit synchronously.
+  function closeSettings() {
+    if (verifyingKey) return;
+    keyInput.value = '';
+    $('notice').textContent = '';
+    options.close();
+  }
+  $('close').onclick = $('cancel').onclick = closeSettings;
+  options.addEventListener('cancel', e => { e.preventDefault(); closeSettings(); });
+  keyInput.oninput = () => { message(); render(); };
+  keyInput.onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      $('save-key').click();
+    }
+  };
+  $('save-key').onclick = () => run(async () => {
+    const key = keyInput.value.trim();
+    if (!key) return;
+    const route = proxy();
+    verifyingKey = true;
+    render();
+    message(t('正在验证 API Key…','Verifying API key…'));
+    try {
+      await api('save-key', {key, proxy:route});
+      keyInput.value = '';
+      status.account = true;
+      status.login = 'completed';
+      message(t('API Key 已验证并保存','API key verified and saved'));
+    } catch (e) {
+      const english = {
+        '请粘贴完整的 API Key':'Paste the complete API key.',
+        'API Key 无效，请检查密钥或重新登录':'Invalid API key. Check the key or sign in again.',
+        '请等待当前账号操作结束':'Wait for the current sign-in or verification to finish.',
+        '账号状态已变化，请重新打开设置':'Account changed. Reopen Settings and try again.',
+        '无法访问文件，请检查路径和读写权限':'Cannot save the key. Check folder permissions.',
+      };
+      message(t(e.message, english[e.message] || 'Could not verify the key. Check the connection and try again.'), true);
+    } finally { verifyingKey = false; }
+  });
   $('back').onclick = () => center.close();
   search.oninput = config.oninput = update;
   search.onsubmit = config.onsubmit = e => e.preventDefault();
@@ -472,8 +527,13 @@
     for (const key of ['start','save','apply','login','check','network','pick','open','pause','resume','stop','match','add','prefs','warn','browse'])
       $(key).disabled = pending || !saved;
     $('start').disabled ||= busy;
-    $('login').disabled ||= s.login === 'running';
-    $('check').disabled ||= !s.account;
+    const enteringKey = !!keyInput.value.trim();
+    keyInput.disabled = verifyingKey || s.login === 'running';
+    $('save-key').disabled = pending || !saved || keyInput.disabled || !enteringKey;
+    $('login').disabled ||= s.login === 'running' || enteringKey;
+    $('check').disabled ||= !s.account || s.login === 'running' || enteringKey;
+    $('close').disabled = $('cancel').disabled = verifyingKey;
+    for (const [name] of tabs) $('tab-'+name).disabled = verifyingKey;
     $('key').textContent = s.login === 'running' ? t('请在浏览器中完成登录…','Finish signing in in the browser…') :
       s.login === 'failed' ? t('登录失败，请重试','Sign-in failed. Try again.') :
       s.account ? t('API Key 已配置','API key configured') : t('尚未登录','Signed out');

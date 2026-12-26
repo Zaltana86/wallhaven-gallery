@@ -6,10 +6,17 @@
   const $ = id => document.getElementById('up-' + id);
   const tab = document.getElementById('dl-tab-updates');
   const t = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
-  const releases = 'https://github.com/Zaltana86/wallhaven-gallery/releases/';
+  const repository = 'https://github.com/Zaltana86/wallhaven-gallery';
+  const releases = repository + '/releases/';
   const mib = bytes => (bytes / 1048576).toFixed(1) + ' MiB';
   panel.innerHTML = `
-    <div><h3>Wallhaven Gallery</h3><small id="up-build"></small></div>
+    <div>
+      <div class="dl-row">
+        <h3>Wallhaven Gallery</h3>
+        <button type="button" class="dl-link" id="up-help"></button>
+      </div>
+      <small id="up-build"></small>
+    </div>
     <div id="up-card">
       <strong id="up-state" role="status"></strong>
       <small id="up-error" role="alert"></small>
@@ -45,6 +52,7 @@
     const kind = portable ? t('免安装版','Portable') :
       s.kind === 'slim' ? t('轻量版','Slim') : t('源码版','Source');
     $('build').textContent = s.kind ? [s.current && 'v'+s.current, kind].filter(Boolean).join(' · ') : '';
+    $('help').textContent = t('使用帮助 ↗','Help ↗');
     $('state').textContent = !s.kind ? t('读取更新状态','Update status') :
       !s.enabled ? t('此版本需手动更新','Manual updates only') :
       loading ? t('正在检查更新…','Checking for updates…') :
@@ -139,6 +147,8 @@
     request('download', {version});
   };
   $('cancel').onclick = () => { installingVersion = ''; request('cancel'); };
+  $('help').onclick = () => window.open(repository + '/blob/master/' + t('README.zh-CN.md','README.md'),
+                                         '_blank', 'noopener,noreferrer');
   $('release').onclick = () => window.open(state.url?.startsWith(releases) ? state.url : releases + 'latest',
                                              '_blank', 'noopener,noreferrer');
   $('skip').onclick = () => request('skip', {version:state.version});
