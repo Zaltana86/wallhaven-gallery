@@ -302,8 +302,10 @@ Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-
 - **版本号只在 `tools/version.txt` 里写一次**：`build_dist.py` 的 `VERSION` 和
   `build_manual.py` 的 `VER` 都读它，改完重新打包，zip 名字和说明书封面自动同步。
   以前是两处硬编码，漏一处就出「zip 叫 0.4.9、封面写 0.4.8」。
-- 截图来自工作目录的 `menu_ok.png`（筛选菜单）与 `lightbox.png`（看大图），按 1000px 宽转 JPEG
-  再 base64 内嵌，所以 PDF 离线可看，约 700 KB。
+- 双语正文维护在 `docs/guide.md` 和 `docs/guide.zh-CN.md`。按操作步骤写，每段或每个编号步骤占一行。
+  生成器支持一、二级标题、编号列表、加粗和行内代码。单独一行 `---` 在 PDF 中另起一页，检查打印结果是否溢出。
+- `docs/images/` 下的 `downloads-{zh,en}.png` 与 `account-{zh,en}.png` 来自隔离的示例图库。
+  PDF 内嵌截图，可离线查看。包内 Markdown 保留所有步骤，去掉对外部图片的引用。
 - **中文文件名的坑**：zip 里是 UTF-8 名字，Win10 自带解压 / 7-Zip / Bandizip / WinRAR 都正常；
   很老的解压工具会显示乱码，必要时提醒用户用 7-Zip。
 
