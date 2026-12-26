@@ -13,8 +13,19 @@
 #up-card #up-error{color:#ff95a7}
 #up-progress{width:100%;height:10px;accent-color:var(--accent-2)}
 #up-count{font-size:13px;font-variant-numeric:tabular-nums}
-#up-notes{max-height:min(22vh,160px);overflow:auto;white-space:pre-wrap;
-  line-height:1.6;font-size:13px;color:var(--ink-2);padding-right:7px}
+#up-notes{max-height:min(24vh,164px);overflow:auto;overflow-wrap:anywhere;min-width:0;
+  line-height:1.65;font-size:13px;color:var(--ink-2);padding:10px 8px 0 0;
+  border-top:1px solid var(--line);scrollbar-width:thin}
+#up-notes>*{margin:0}
+#up-notes>*+*{margin-top:7px}
+#up-notes :is(h4,strong){color:var(--ink);font-weight:650}
+#up-notes :is(ul,ol){padding-inline-start:1.6em}
+#up-notes li+li{margin-top:4px}
+#up-notes li::marker{color:var(--accent-2)}
+#up-notes code{font:0.95em Consolas,monospace;background:#95baff1c;border-radius:4px;padding:1px 4px}
+#up-notes a,#up-notes a strong{color:var(--accent-2);text-underline-offset:3px}
+#up-notes a:hover{text-decoration-thickness:2px}
+#up-notes:focus-visible,#up-notes a:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}
 #dl-updates input[type=checkbox]{flex-shrink:0}
 @media(max-width:560px){
   #up-card{padding:12px}

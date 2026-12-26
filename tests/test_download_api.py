@@ -250,10 +250,7 @@ class GalleryTest(unittest.TestCase):
             self.assertEqual(self.post("status")["login"], "idle")
             self.assertEqual(W.load_api_key(), "x" * 32)
 
-    @unittest.skipUnless(os.environ.get("GALLERY_BROWSER_TEST") == "1",
-                         "Set GALLERY_BROWSER_TEST=1 to run the isolated Chrome layout test")
-    def test_large_gallery_after_download_center(self):
-        """Bound the rendered card count, not the machine-dependent frame time."""
+    def _open_gallery(self, per_category):
         from common.cdp import CDP
 
         root = server.ROOT
@@ -261,8 +258,8 @@ class GalleryTest(unittest.TestCase):
         sample = root / "sample.jpg"
         Image.new("RGB", (640, 360), "#5283bd").save(sample)
         entries = [(sample, root, cat, "ratio_16_9", "FHD", 1920, 1080, "全年龄")
-                   for cat in ("sky", "sea") for _ in range(1100)]
-        tree = {cat: {"count": 1100, "ratios": {}} for cat in ("sky", "sea")}
+                   for cat in ("sky", "sea") for _ in range(per_category)]
+        tree = {cat: {"count": per_category, "ratios": {}} for cat in ("sky", "sea")}
         server.INDEX.write_text(server.B.render_page(entries, tree, "Test", root), encoding="utf-8")
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -280,6 +277,109 @@ class GalleryTest(unittest.TestCase):
             self.fail(condition)
 
         wait_for("document.querySelector('.grid .heart') !== null")
+        return browser, wait_for
+
+    @unittest.skipUnless(os.environ.get("GALLERY_BROWSER_TEST") == "1",
+                         "Set GALLERY_BROWSER_TEST=1 to run the isolated Chrome update panel test")
+    def test_localized_release_notes(self):
+        # Exercise the real status route with isolated post-verification data. No external requests.
+        docs = Path(__file__).resolve().parents[1] / "docs/release-notes"
+        # Keep the original format covered after the same-version rebuild.
+        legacy = """### Windows x64
+
+The portable app can now install updates from the gallery.
+
+1. Double-click `run-serve.exe`.
+
+---
+
+### 中文说明
+
+修复轮放无法启动的问题。
+
+1. 双击 `run-serve.exe`。"""
+        with patch.dict(server.UPDATES.state, enabled=True, kind="portable", current="0.8.9",
+                        phase="available", version="0.9.0", size=16777216, notes=legacy):
+            browser, wait_for = self._open_gallery(1)
+            evaluate = browser.eval
+            evaluate("window.notesBox = document.querySelector('#up-notes')")
+            evaluate("if (document.documentElement.lang === 'en') document.querySelector('#langBtn').click()")
+            evaluate("document.querySelector('#dl-settings').click(); document.querySelector('#dl-tab-updates').click()")
+            wait_for("notesBox.offsetHeight && notesBox.textContent.includes('轮放')")
+            self.assertNotIn("The portable app", evaluate("notesBox.textContent"))
+            self.assertNotIn("run-serve.exe", evaluate("notesBox.textContent"))
+            self.assertTrue(evaluate("!!notesBox.querySelector('p')"))
+
+            def switch_language():
+                evaluate("document.querySelector('#dl-close').click(); document.querySelector('#langBtn').click()")
+                text = evaluate("notesBox.textContent")  # Before reopening or polling the service.
+                evaluate("document.querySelector('#dl-settings').click(); document.querySelector('#dl-tab-updates').click()")
+                return text
+
+            self.assertIn("The portable app", switch_language())
+            self.assertNotIn("轮放", evaluate("notesBox.textContent"))
+
+            def show(notes, expected):
+                with server.UPDATES.lock:
+                    server.UPDATES.state.update(version="0.9.1", notes=notes)
+                evaluate("document.querySelector('#dl-tab-updates').click()")
+                wait_for("notesBox.textContent.includes(" + json.dumps(expected) + ")" if expected else "notesBox.hidden")
+
+            show((docs / "wallhaven-gallery-0.9.0.md").read_text(encoding="utf-8"), "Rebuilt 0.9.0")
+            self.assertNotIn("run-serve.exe", evaluate("notesBox.textContent"))
+            self.assertIn("同一目录", switch_language())
+            self.assertNotIn("run-serve.exe", evaluate("notesBox.textContent"))
+            switch_language()
+
+            show("""## What's new
+
+### Accounts
+- **Verify** your `API key`.
+- Read the [**guide**](https://github.com/Zaltana86/wallhaven-gallery).
+
+## Download
+Installation only
+---
+## 更新内容
+
+### 账号管理
+1. 在设置中填写 **API Key**。
+2. 点击 `验证并保存`。
+
+## 下载
+安装步骤""".replace("\n", "\r\n"), "Accounts")
+            self.assertEqual(evaluate("notesBox.querySelector('h4')?.textContent"), "Accounts")
+            self.assertEqual(evaluate("notesBox.querySelectorAll('ul li').length"), 2)
+            self.assertEqual(evaluate("notesBox.querySelector('strong')?.textContent"), "Verify")
+            self.assertEqual(evaluate("notesBox.querySelector('code')?.textContent"), "API key")
+            self.assertEqual(evaluate("notesBox.querySelector('a strong')?.textContent"), "guide")
+            self.assertEqual(evaluate("notesBox.querySelector('a')?.rel"), "noopener noreferrer")
+            self.assertNotIn("Installation only", evaluate("notesBox.textContent"))
+            self.assertIn("账号管理", switch_language())
+            self.assertEqual(evaluate("notesBox.querySelectorAll('ol li').length"), 2)
+            self.assertNotIn("安装步骤", evaluate("notesBox.textContent"))
+            self.assertNotIn("Accounts", evaluate("notesBox.textContent"))
+
+            show((docs / "wallhaven-gallery-0.8.0.md").read_text(encoding="utf-8"), "离线浏览标签")
+            self.assertNotIn("Download", evaluate("notesBox.textContent"))
+            self.assertNotIn("<details>", evaluate("notesBox.textContent"))
+            show("## What's new\n\nEnglish only\n\n## Download\nSetup instructions", "English only")
+            self.assertEqual(evaluate("notesBox.textContent"), "English only")
+
+            browser.send("Emulation.setDeviceMetricsOverride", width=375, height=667, deviceScaleFactor=1, mobile=False)
+            show("单语说明\n\n[不安全](javascript:void) <b>文本</b>\n\n" + "x" * 800, "单语说明")
+            self.assertFalse(evaluate("!!notesBox.querySelector('a, b')"))
+            self.assertTrue(evaluate("notesBox.scrollWidth <= notesBox.clientWidth && "
+                                     "notesBox.scrollHeight > notesBox.clientHeight"))
+            self.assertTrue(evaluate("notesBox.focus(); document.activeElement === notesBox"))
+            show("", "")
+            self.assertEqual(evaluate("notesBox.textContent"), "")
+
+    @unittest.skipUnless(os.environ.get("GALLERY_BROWSER_TEST") == "1",
+                         "Set GALLERY_BROWSER_TEST=1 to run the isolated Chrome layout test")
+    def test_large_gallery_after_download_center(self):
+        """Bound the rendered card count, not the machine-dependent frame time."""
+        browser, wait_for = self._open_gallery(1100)
         browser.eval("document.querySelector('#dl-settings').click(); document.querySelector('#dl-tab-updates').click()")
         wait_for("!!document.querySelector('#up-release').offsetWidth")
         self.assertTrue(browser.eval("document.querySelector('#up-install').hidden"))

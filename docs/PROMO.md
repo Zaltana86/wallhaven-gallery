@@ -95,47 +95,39 @@ docs/social-preview.png（1280×640，已更新为 0.6.0 深色玻璃界面 + �
 
 ### Release Notes
 
-每个版本的正文存在 `docs/release-notes/<tag>.md`，GitHub Actions 发 Release 时会自动读取。模板：
+每个版本的完整双语正文保存在 `docs/release-notes/<tag>.md`。GitHub Actions 从这里读取并签名。
+保留下面的二级标题。客户端读取 `## What's new` 和 `## 更新内容`，各自到下一个二级标题或文末为止。
+安装和下载步骤放在各自独立的二级标题下，只在 GitHub 发布页展示。发版前请把示例内容替换为本次变化。
 
-Release 只有一个 body，所以中英放同一份：英文在上（国际用户默认看到），
-中文用 `<details>` 折起来（想看的点开，不想看的也不碍事）。GitHub 的 Release
-正文支持 HTML，折叠块是有效的。
+更新章节可用三级标题、段落、单层有序或无序列表、粗体、行内代码和 HTTPS 链接。
+不要嵌入图片或 HTML。影响升级的注意事项请同时写入中英文更新章节。
 
 ````markdown
-### Download
-- **`wallhaven-gallery-<ver>-portable.zip`** — Windows x64, unzip and double-click, no Python needed (16 MB)
-- `wallhaven-gallery-<ver>.zip` — slim build, requires Python 3.10+
+## What's new
 
-### What it does
-Bulk-download from wallhaven with your own query, then auto-organise into
-`<query>/<purity>/ratio_x/resolution/`. A local gallery lets you filter, view
-full screen, favorite, delete, and hand favorites to the Windows slideshow.
+### Account settings
 
-### Notes
-- Console output is in Chinese; online guides are available in English and Chinese.
-- NSFW requires a one-time sign-in via `run-login.cmd`.
+- **Verify an API key** before saving it. A failed check keeps your previous key.
+- Open the [illustrated guide](https://github.com/Zaltana86/wallhaven-gallery/blob/master/docs/guide.md) from the README.
+
+## Download
+
+For Windows x64, extract the portable ZIP to a new folder and run `run-serve.exe`.
+The slim ZIP requires Python 3.10+. See the [installation guide](https://github.com/Zaltana86/wallhaven-gallery/blob/master/README.md).
 
 ---
 
-<details>
-<summary>中文说明</summary>
+## 更新内容
 
-### 下载
-- **`wallhaven-gallery-<ver>-portable.zip`** — Windows x64，解压双击即用，不用装 Python（16 MB）
-- `wallhaven-gallery-<ver>.zip` — 轻量版，需要 Python 3.10+
+### 账号设置
 
-### 它做什么
-用你自己的关键词从 wallhaven 批量下载，下完自动按
-`<关键词>/<分级>/ratio_x/<分辨率>/` 归档。自带本地图库：按分类/分级/比例/分辨率
-筛选、全屏灯箱、收藏、删图，还能把收藏一键交给 Windows 幻灯片轮放。
+- 支持在保存前**验证 API Key**。验证失败时保留原密钥。
+- 可从项目首页打开[图文指南](https://github.com/Zaltana86/wallhaven-gallery/blob/master/docs/guide.zh-CN.md)。
 
-### 说明
-- 控制台输出是中文，中英文图文指南可在 GitHub 上查看。
-- 成人内容需要在 `run-login.cmd` 里登录一次。
-- 首次运行默认用 `toplist` 排序，保证能下到东西；想要新图就把 `config.json`
-  里的 `sorting` 改成 `"random"`。
+## 下载
 
-</details>
+Windows x64 用户可将免安装版解压到新目录，双击 `run-serve.exe` 启动。
+轻量版需要 Python 3.10+，详见[安装指南](https://github.com/Zaltana86/wallhaven-gallery/blob/master/README.zh-CN.md)。
 ````
 
 ---
