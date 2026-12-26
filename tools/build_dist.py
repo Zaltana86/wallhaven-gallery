@@ -5,7 +5,6 @@
     不带参数，两个包一起出：
         dist/wallhaven-gallery-<ver>.zip             轻量版（对方自备 Python 3.10+）
         dist/wallhaven-gallery-<ver>-portable.zip    免安装版（内置精简 CPython，解压即用）
-        dist/update.json                           两个包的摘要与更新日志，另用 sign_update.ps1 签名
 
     说明书（html / md / pdf）会先生成一次，两个包共用同一批文件。
 
@@ -29,7 +28,6 @@
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -449,23 +447,6 @@ def build_updater(out: Path, portable: bool) -> None:
     write(out / "build-info.json", json.dumps(info, ensure_ascii=False))
 
 
-def build_manifest(zips: list[Path]) -> None:
-    """Bind the exact two ZIPs and release notes to one detached signature."""
-    notes = ROOT / f"docs/release-notes/{NAME}-{VERSION}.md"
-    packages = {}
-    for path in zips:
-        kind = "portable" if path.stem.endswith("-portable") else "slim"
-        packages[kind] = dict(file=path.name, size=path.stat().st_size,
-                              sha256=hashlib.sha256(path.read_bytes()).hexdigest())
-    manifest = dict(version=VERSION, packages=packages,
-                    notes=notes.read_text(encoding="utf-8-sig") if notes.is_file() else "")
-    raw = json.dumps(manifest, ensure_ascii=False, indent=2)
-    if len(raw.encode()) > 128 * 1024:
-        raise SystemExit("Release notes exceed update manifest size limit")
-    (DIST / "update.json.sig").unlink(missing_ok=True)
-    write(DIST / "update.json", raw)
-
-
 def build(portable: bool = False) -> Path:
     """打一个包（portable=True 是内置运行时的免安装版）。两个包由 build_all() 依次调。"""
     tag = f"{NAME}-{VERSION}" + ("-portable" if portable else "")
@@ -553,7 +534,6 @@ def build_all() -> list:
         print()
         print("=== %s ===" % label)
         zips.append(build(portable))
-    build_manifest(zips)
     return zips
 
 

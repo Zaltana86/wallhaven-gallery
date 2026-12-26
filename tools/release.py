@@ -5,13 +5,12 @@
 
     uv run python tools\\build_dist.py       # 先打包，产物落在 dist/
     # 按 PACKAGING.md 签名，补发时只需可信 UPDATE_PUBLIC_KEY
-    uv run python tools\\release.py          # 打 tag（缺的话）→ 建 release → 传签名清单和两个 zip
+    uv run python tools\\release.py          # 已有页面先补齐并核验两个 ZIP，最后切换签名正文
 
     uv run python tools\\release.py --dry-run          # 只打印要做什么
-    uv run python tools\\release.py --tag wallhaven-gallery-0.5.1
 
-正文来源：docs/release-notes/<tag>.md；没有这个文件就用
-「上一个 tag 到 HEAD 的提交列表」自动拼一段。
+正文来源：用 tools/sign_update.ps1 生成的 build/release-body.md。签名包含准确的附件摘要。
+补发前确认线上同名附件与本地相同，否则保留现有正文和附件。
 
 凭据：用 `git credential fill` 取（和你 git push 用的是同一份，脚本不落盘、不回显）。
 classic PAT 需要 repo 权限；fine-grained token 需要 Contents 读写 + Metadata 只读。
@@ -31,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-NOTES_DIR = ROOT / "docs" / "release-notes"
+SIGNED_NOTES = ROOT / "build" / "release-body.md"
 DEFAULT_REPO = "Zaltana86/wallhaven-gallery"
 NAME = "wallhaven-gallery"
 
@@ -94,34 +93,6 @@ def _version_key(tag: str) -> tuple:
     return tuple(int(n) for n in nums)
 
 
-def previous_tag(tag: str) -> str:
-    """比当前 tag 小的最近一个 tag（4.10 要排在 4.9 后面，字典序会弄错）。"""
-    key = _version_key(tag)
-    older = [t for t in run_git("tag", "-l").splitlines() if _version_key(t) < key]
-    return max(older, key=_version_key) if older else ""
-
-
-def auto_notes(tag: str) -> str:
-    prev = previous_tag(tag)
-    rng = f"{prev}..HEAD" if prev else "HEAD"
-    log = run_git("log", "--pretty=format:- %s (%h)", rng)
-    ver = tag.replace(f"{NAME}-", "")
-    return (
-        f"### Download\n"
-        f"- **`{NAME}-{ver}-portable.zip`** — Windows x64, unzip and double-click, no Python needed\n"
-        f"- `{NAME}-{ver}.zip` — slim build, requires Python 3.10+\n\n"
-        f"### Changes\n{log}\n"
-    )
-
-
-def notes_for(tag: str) -> str:
-    f = NOTES_DIR / f"{tag}.md"
-    if f.exists():
-        return f.read_text(encoding="utf-8").strip() + "\n"
-    print(f"  没有 {f.relative_to(ROOT)}，用 git log 自动生成正文")
-    return auto_notes(tag)
-
-
 def ensure_tag(tag: str, dry: bool) -> None:
     if tag in run_git("tag", "-l").splitlines():
         print(f"  tag 已存在：{tag}")
@@ -154,9 +125,8 @@ def is_newest(tag: str) -> bool:
     return all(_version_key(t) <= key for t in run_git("tag", "-l").splitlines())
 
 
-def upsert_release(tag: str, title: str, body: str, token: str, dry: bool,
+def upsert_release(rel: dict | None, tag: str, title: str, body: str, token: str, dry: bool,
                    make_latest: bool = True) -> dict:
-    rel = find_release(tag, token)
     # 补发旧版本时 make_latest 必须是 false，否则 GitHub 会把 Latest 指到旧版上去
     common = {"name": title, "body": body, "draft": False, "prerelease": False,
               "make_latest": "true" if make_latest else "false"}
@@ -173,17 +143,19 @@ def upsert_release(tag: str, title: str, body: str, token: str, dry: bool,
     return api(f"{api_base()}/releases", token, "POST", data)
 
 
-def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
+def check_asset(path: Path, asset: dict) -> None:
+    if (asset.get("name") != path.name or asset.get("state") != "uploaded"
+            or asset.get("digest") != "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()):
+        raise RuntimeError(f"线上附件无法确认与本地一致，停止补发：{path.name}")
+
+
+def upload(rel: dict, files: list[Path], token: str, dry: bool, have: dict) -> None:
     rid = rel.get("id")
     if not rid:
         # dry-run 且 release 还不存在：没有 upload_url 可用，只报计划
         for f in files:
             print(f"  （dry-run）release 建好后会上传 {f.name}（{f.stat().st_size / 1024 / 1024:.2f} MB）")
         return
-    have = {a["name"]: a for a in api(f"{api_base()}/releases/{rid}/assets", token)}
-    for f in files:
-        if f.name in have and have[f.name].get("digest") != "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest():
-            raise RuntimeError(f"线上附件无法确认与本地一致，停止补发：{f.name}")
     base = rel["upload_url"].split("{", 1)[0]
     for f in files:
         if f.name in have:
@@ -194,36 +166,48 @@ def upload(rel: dict, files: list[Path], token: str, dry: bool) -> None:
         if dry:
             continue
         url = f"{base}?name={urllib.parse.quote(f.name)}"
-        mime = {".zip": "application/zip", ".json": "application/json"}.get(f.suffix, "application/octet-stream")
-        res = api(url, token, "POST", f.read_bytes(), mime)
+        res = api(url, token, "POST", f.read_bytes(), "application/zip")
+        check_asset(f, res)
         print(f"    -> {res.get('state')} {res.get('size', 0) / 1024 / 1024:.2f} MB")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="把 dist/ 的分发包发到 GitHub Release")
-    ap.add_argument("--tag", default=f"{NAME}-{load_version()}", help="默认 wallhaven-gallery-<version.txt>")
-    ap.add_argument("--notes", help="release 正文文件；默认 docs/release-notes/<tag>.md")
+    version = load_version()
+    stem = f"{NAME}-{version}"
+    # 0.9.1 is distributed on the existing 0.9.0 page without a new tag.
+    target = f"{NAME}-0.9.0" if version == "0.9.1" else stem
+    ap.add_argument("--tag", default=target, choices=[target])
+    ap.add_argument("--notes", type=Path, default=SIGNED_NOTES, help="已签名的 Release 正文文件")
     ap.add_argument("--dry-run", action="store_true", help="只打印，不动远端")
     args = ap.parse_args()
-
     tag = args.tag
-    title = f"{NAME} {tag.replace(f'{NAME}-', '')}"
-    body = Path(args.notes).read_text(encoding="utf-8") if args.notes else notes_for(tag)
-
-    manifest = DIST / "update.json"
-    if not manifest.is_file() or tag != NAME + "-" + json.loads(manifest.read_bytes())["version"]:
-        print("找不到此 tag 的签名清单，请按 PACKAGING.md 重新构建及签名", file=sys.stderr)
-        return 2
+    title = f"{NAME} {version}" if tag == stem else f"{NAME} 0.9.0 (Windows builds 0.9.1)"
     subprocess.run(["powershell.exe", "-NoProfile", "-File", str(ROOT / "tools/sign_update.ps1"),
-                    "-Dist", str(DIST), "-VerifyOnly"], check=True)
-    assets = [DIST / f"{tag}.zip", DIST / f"{tag}-portable.zip", manifest, DIST / "update.json.sig"]
+                    "-Dist", str(DIST), "-BodyPath", str(args.notes.resolve()), "-ReleaseTag", tag,
+                    "-VerifyOnly"], check=True)
+    body = args.notes.read_text(encoding="utf-8-sig")
+    assets = [DIST / f"{stem}.zip", DIST / f"{stem}-portable.zip"]
 
     print(f"仓库 {repo_slug()}")
     print(f"tag  {tag}   正文 {len(body)} 字符   附件 {len(assets)} 个")
-    ensure_tag(tag, args.dry_run)
     token = git_token()
-    rel = upsert_release(tag, title, body, token, args.dry_run, is_newest(tag))
-    upload(rel, assets, token, args.dry_run)
+    rel = find_release(tag, token)
+    if tag != stem and not rel:
+        raise RuntimeError("缺少原始 Release，无法补发替换包")
+    have = {a["name"]: a for a in (rel or {}).get("assets", [])}
+    for path in assets:
+        if path.name in have:
+            check_asset(path, have[path.name])
+    if tag == stem:
+        ensure_tag(tag, args.dry_run)
+    if rel:
+        # Leave the existing signed feed intact if an upload fails.
+        upload(rel, assets, token, args.dry_run, have)
+        rel = upsert_release(rel, tag, title, body, token, args.dry_run, is_newest(tag))
+    else:
+        rel = upsert_release(None, tag, title, body, token, args.dry_run, is_newest(tag))
+        upload(rel, assets, token, args.dry_run, have)
     if rel and not args.dry_run:
         print(f"\n完成：{rel.get('html_url')}")
         for a in api(f"{api_base()}/releases/{rel['id']}/assets", token):

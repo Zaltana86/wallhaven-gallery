@@ -11,6 +11,8 @@
 
 ## 版本与文件
 
+- 0.9.1 是 0.9.0 页面上的替换包，仅推送 master，不创建 0.9.1 标签或 Release，不移动旧标签。签名时按 `PACKAGING.md` 指定原页面标签。后续新版本恢复常规同名标签流程。
+
 - 正式发布前先按 `PACKAGING.md` 的 Signed updates 节配置 Actions 公钥变量和签名私钥 Secret。
   本地无公钥打包只能手动更新。未配置签名时仅运行构建模式。
 
@@ -18,8 +20,7 @@
   `tools/build_manual.py` 都读它；tag 必须是 `wallhaven-gallery-<version>`，workflow 会严格校验两者一致。
 - 版本号习惯：功能/界面/启动器变更走 minor（0.5.5 → 0.6.0），修复走 patch（0.6.0 → 0.6.1）；
   历史 tag 用轻量/annotated 均可，但本仓库用的是 annotated tag。
-- 正文文件：`docs/release-notes/<tag>.md`（例如 `wallhaven-gallery-0.6.1.md`）。workflow 发布时读取它；
-  没有时 workflow 走 `gh release create --generate-notes`，所以正式发布必须写该文件。
+- 正文源为 `docs/release-notes/wallhaven-gallery-<版本>.md`。正式发版需提供正文，由签名脚本生成 `build/release-body.md`。保留末尾签名注释，不单独上传清单和签名。
 - 同步检查：如果新增/改变用户可见功能，要更新 `README.md`、`README.zh-CN.md`；
   手册模板在 `tools/build_manual.py`（`VER` 自动取版本号），`Manual-*` 是生成物且被 `.gitignore` 忽略，
   **不要手工提交它们**。用户要求“同步文档”时同时改 `BODY_EN/BODY_ZH` 与 `MD_EN/MD_ZH` 四处并运行
@@ -161,15 +162,14 @@ latest = release.api(f"{base}/releases/latest", tok)
 验收条件：
 
 - 工作流 `status=completed, conclusion=success`，所有步骤（特别是 Build both zips、Verify build output、
-  Sign release manifest、Verify signed portable upgrade offline、Upload build artifacts、Publish GitHub Release）都是 success；
+  Sign update metadata in release notes、Verify signed portable upgrade offline、Upload build artifacts、Publish GitHub Release）都是 success；
 - release `draft=False`, `prerelease=False`, tag 正确，`html_url` 可访问；
-- 两个 ZIP 及 `update.json`、`update.json.sig` 四个附件均 `state=uploaded`；
-- API 返回的 `body` 与 `docs/release-notes/<tag>.md` 去除 `\r` 后一致（GitHub 会把换行规范成 `\r\n`，
-  直接字符串比较会假失败）；
-- 最新版本 release 的 `tag_name` 是当前版本（补发旧版时不应抢 Latest）。
+- 只有两个 ZIP 附件，均 `state=uploaded`；
+- API 返回的 `body` 可见部分与对应版本的源说明一致，末尾有且仅有一个签名注释，用下载的两个 ZIP 和可信公钥核验；
+- 最新版本的 `tag_name` 与签名中的发布标签一致。0.9.1 替换包沿用 0.9.0 标签。
 
-本地兜底上传：`tools/release.py` 用可信公钥核验 `dist/` 同批的清单、签名和两个 ZIP，用 `git credential fill` 拿 token，
-按 `docs/release-notes/<tag>.md` 创建或更新 release 并上传/跳过已存在附件；支持 `--tag`、`--notes`、`--dry-run`。
+本地兜底上传：`tools/release.py` 用可信公钥核验 `build/release-body.md` 内的签名和 `dist/` 内的两个 ZIP，用 `git credential fill` 拿 token，
+已有页面先补齐并核验两个 ZIP，再更新签名正文。旧附件须在验证下载后按授权单独移除。支持 `--tag`、`--notes`、`--dry-run`。
 CI 正常时不需要本地再跑它。重跑 CI 可手动触发 workflow 的 `workflow_dispatch`（`release=true`、可选 `tag`），
 或推送新的修复 tag；不要移动已发布 tag 来掩盖失败。
 

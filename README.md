@@ -8,7 +8,9 @@
 English · [中文说明](README.zh-CN.md)
 
 **[Download the latest release →](https://github.com/Zaltana86/wallhaven-gallery/releases/latest)**
-— Windows x64, unzip, double-click `run-serve.exe`. No Python, no dependencies, no setup.
+On Windows x64, choose **`-portable.zip`**, extract the entire archive and open `run-serve.exe`. Python is included.
+
+**Already have a gallery?** [Upgrade an existing installation](#updating-the-gallery) · [0.9.1 release notes](docs/release-notes/wallhaven-gallery-0.9.1.md). The 0.9.0 release page now hosts the 0.9.1 Windows builds. GitHub’s source archives still correspond to 0.9.0.
 
 ![Gallery demo](docs/demo.gif)
 
@@ -42,11 +44,12 @@ out of the box.
   with live progress in the status line. Existing thumbnails are reused on later scans.
 - **Local and private** — the viewer binds `127.0.0.1` only, protects its API with a per-launch
   token, and never sends telemetry anywhere.
+- **One-click updates** — Starting with 0.9.1, official portable builds can download, verify and install future releases. Slim builds link to the download page.
 
 ## Quick start — portable release
 
 1. Download **`wallhaven-gallery-*-portable.zip`** from the
-   [latest release](https://github.com/Zaltana86/wallhaven-gallery/releases/latest) and unzip it.
+   [latest release](https://github.com/Zaltana86/wallhaven-gallery/releases/latest) and extract it to a writable folder. You only need one ZIP.
 2. Double-click `run-serve.exe`. In **Settings**, review the proxy and download folder. Use the account panel to sign in through your browser if needed.
 3. Open **Downloads**, type a query or choose **Browse tags**, then check categories, ratings, minimum resolution and aspect ratio. Try five SFW images per group first.
 4. Start the download with the current form. Save the configuration separately to reuse it in the app and the scripts.
@@ -61,11 +64,17 @@ your machine. Run `setup.cmd` once, then use the same `run-*.cmd` files and `run
 
 ### Updating the gallery
 
-Open **Settings → About & updates** to check the version and read release notes. Builds with an update key check GitHub on startup at most once every 24 hours. Turn this off here or check manually to see a skipped release again. Offline browsing remains available.
+**Upgrading from 0.9.0 or earlier?** Upgrade manually once. Follow these steps for every slim build upgrade too.
 
-- **Portable** — Save any pending settings, then click **Update now**. You can cancel during the download. Finish or stop image downloads (including paused jobs), sign-in and scans before installing. The gallery restarts automatically and keeps your pictures, account, settings, favorites and slideshow library.
-- **Slim** — Download the new package from the release page and follow the slim setup steps. Source checkouts, builds without an update key and versions through 0.8.0 require a manual upgrade. Back up your old folder and keep your configuration and gallery data.
-- After an interrupted install, reopen the original `run-serve.exe` to attempt recovery. Keep the `.update` directory intact. If verification fails, retry later or visit the official release page.
+1. Note your download folder. Close all gallery windows and download scripts. Back up the old app folder, especially your settings, pictures and `wallhaven/app_state.json` (favorites, slideshow and local libraries).
+2. Download the same build type from [GitHub Releases](https://github.com/Zaltana86/wallhaven-gallery/releases/latest). Extract it into a separate folder. Open the folder containing the new `run-serve.exe`. **Skip the new `config.json`** and copy the remaining files into the original app folder. Merge matching folders and keep your pictures, sign-in files and download history.
+3. For slim builds, run `setup.cmd` first. Open the original folder’s `run-serve.exe` and confirm the version in **Settings → About & updates**. Check your favorites and download folder. If the gallery looks empty, check **Settings → Storage → Download folder** before downloading anything again.
+
+**Official portable builds from 0.9.1 onward** — Open **Settings → About & updates → Check for updates**. Save pending settings and select **Update now**. You can cancel during the download. After verification and installation, the gallery restarts. If you see **Ready to install**, close other gallery windows, finish signing in and scanning, finish or stop downloads (including paused jobs), then select **Install & restart**.
+
+By default, the app checks GitHub on startup at most once every 24 hours. Turn this off in the same panel or check manually to see a skipped version again. Offline browsing still works. Source checkouts and builds without an update key require manual updates.
+
+**Interrupted install?** Keep the original folder and its `.update` directory intact. Reopen `run-serve.exe` to attempt recovery. If verification fails, retry later or download a fresh copy from GitHub Releases.
 
 ### Browse category tags offline
 
@@ -348,11 +357,10 @@ uv run python tools\build_manual.py        # manuals only (Chrome/Edge prints th
 - `tools/build_manual.py` generates `Manual-EN.*` / `Manual-ZH.*` (HTML → PDF via Chrome/Edge).
 - `tools/build_dist.py` creates `dist/wallhaven-gallery-<ver>.zip` (slim) and
   `dist/wallhaven-gallery-<ver>-portable.zip` (bundled runtime).
-- [Configure release signing](PACKAGING.md#signed-updates) before publishing. Both the workflow and
-  the local fallback `tools/release.py` require the two ZIPs, `update.json` and `update.json.sig` from the same build.
+- [Configure release signing](PACKAGING.md#signed-updates) before publishing. The workflow publishes only the two ZIPs. Keep the hidden comment containing signed update metadata when editing release notes.
 - `.github/workflows/build-release.yml` builds both zips on `windows-latest` when a
   `wallhaven-gallery-<version>` tag is pushed and publishes a GitHub Release using
-  `docs/release-notes/<tag>.md` as its body.
+  the signed notes in `build/release-body.md`. The 0.9.1 replacement uses the existing 0.9.0 release.
 - `tools/record_gif.py` is a small screen-to-GIF helper for manual recordings; the committed
   README GIF shows the SFW demo flow (hover zoom, lightbox actions, favorites/library panels,
   filter tree).
@@ -378,6 +386,7 @@ docs/social-preview.png         ready-to-upload 1280×640 GitHub social preview 
 docs/release-notes/             release bodies used by GitHub Actions
 docs/I18N.md                    i18n rules and the "never translate" list
 docs/PROMO.md                   maintainer promotion notes
+tools/updater.cs                Windows installer and recovery helper
 dist/                           generated release zips (ignored)
 ```
 
@@ -392,8 +401,7 @@ dist/                           generated release zips (ignored)
   images are skipped by the dedup archive.
 - **First page returns 0 new images:** the query may already be exhausted — use
   `sorting: "random"` or a new query.
-- **A `.cmd` window flashes and disappears:** non-ASCII path or antivirus block — move the folder
-  to a plain ASCII path and add an exclusion.
+- **A `.cmd` window flashes and closes.** Open `run-serve.exe` directly. Check that the archive is fully extracted, the folder is writable and Windows Security has no relevant alerts.
 - **Broken thumbnails / blank gallery:** keep the folder intact and run `run-serve.exe` again; it
   rebuilds a stale index and regenerates missing `_thumbs/`.
 - **Adding a local library says `not found`:** the window is still connected to an older background
@@ -411,9 +419,8 @@ dist/                           generated release zips (ignored)
   with Windows (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). If the message names a
   missing compiler, check that this system file is present and not blocked by security software,
   then reopen the gallery. Other failures show the message returned by Windows.
-- **Antivirus flags the app:** it launches Chrome and writes the wallpaper registry key; add an
-  exclusion for the folder.
-- To uninstall, delete the folder. Nothing is stored in the registry permanently.
+- **Security warning** — Pause installation and review the download source and alert. Leave the file unopened if you cannot verify it.
+- **Before uninstalling**, back up any pictures, settings and `wallhaven/app_state.json` you want to keep outside the app folder. Close the app and delete its folder.
 
 ## License
 

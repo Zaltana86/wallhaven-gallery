@@ -1,6 +1,11 @@
-# Sign the exact manifest bytes after building. Keep the signing secret out of
-# build tools, child processes, logs, the source tree and release artifacts.
-param([string]$Dist = (Join-Path $PSScriptRoot '..\dist'), [switch]$VerifyOnly)
+# The two ZIPs are the only published assets. Carry the signature and its exact
+# input bytes in a hidden release comment, independent of Markdown line endings.
+param(
+    [string]$Dist = (Join-Path $PSScriptRoot '..\dist'),
+    [string]$BodyPath = (Join-Path $PSScriptRoot '..\build\release-body.md'),
+    [string]$ReleaseTag = '',
+    [switch]$VerifyOnly
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $rsa = [Security.Cryptography.RSACryptoServiceProvider]::new(2048, [Security.Cryptography.CspParameters]::new(24))
@@ -19,18 +24,43 @@ try {
     if ($rsa.KeySize -lt 2048) { throw 'Expected an RSA key of at least 2048 bits.' }
     $public = $rsa.ToXmlString($false)
     $Dist = (Resolve-Path -LiteralPath $Dist).Path
-    $raw = [IO.File]::ReadAllBytes((Join-Path $Dist 'update.json'))
-    $manifest = [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
-    $version = $manifest.version
-    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
+    $version = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'version.txt')).Trim()
+    if ($version -notmatch '^(0|[1-9][0-9]{0,5})(\.(0|[1-9][0-9]{0,5})){2}$') { throw 'Invalid version.' }
+    $target = if ($version -ceq '0.9.1') { 'wallhaven-gallery-0.9.0' } else { "wallhaven-gallery-$version" }
+    if (-not $ReleaseTag) { $ReleaseTag = $target }
+    if ($ReleaseTag -cne $target) { throw 'Unexpected release tag.' }
+    $BodyPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BodyPath)
+    $notesPath = Join-Path $PSScriptRoot "..\docs\release-notes\wallhaven-gallery-$version.md"
+    $notes = [IO.File]::ReadAllText($notesPath).Replace("`r", '').Trim()
+    $marker = '<!-- wallhaven-update-v1:'
+    if (-not $notes -or $notes.Contains($marker)) { throw 'Invalid release notes.' }
+    if ($VerifyOnly) {
+        $body = [IO.File]::ReadAllText($BodyPath).Replace("`r", '').Trim()
+        $prefix = $notes + "`n`n" + $marker
+        if (-not $body.StartsWith($prefix, [StringComparison]::Ordinal) -or -not $body.EndsWith(' -->')) {
+            throw 'Unexpected release body.'
+        }
+        $fields = $body.Substring($prefix.Length, $body.Length - $prefix.Length - 4).Split(':')
+        if ($fields.Length -ne 2) { throw 'Invalid update record.' }
+        $raw = [Convert]::FromBase64String($fields[0])
+        $signature = [Convert]::FromBase64String($fields[1])
+        if (-not $rsa.VerifyData($raw, 'SHA256', $signature)) { throw 'Signature verification failed.' }
+        $manifest = [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
+        if ($manifest.version -cne $version -or $manifest.release_tag -cne $ReleaseTag -or
+            $manifest.notes -cne $notes) { throw 'Release mismatch.' }
+    }
+    $packages = @{}
     foreach ($kind in 'portable','slim') {
-        $asset = $manifest.packages.$kind
         $stem = "wallhaven-gallery-$version"
         if ($kind -eq 'portable') { $stem += '-portable' }
-        if ($asset.file -cne "$stem.zip") { throw 'Unexpected asset name.' }
         $zip = Get-Item -LiteralPath (Join-Path $Dist "$stem.zip")
-        if ($zip.Length -ne $asset.size -or (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash -ne $asset.sha256) {
-            throw 'Manifest and package do not match.'
+        $hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        $packages[$kind] = @{ file = $zip.Name; size = $zip.Length; sha256 = $hash }
+        if ($VerifyOnly) {
+            $asset = $manifest.packages.$kind
+            if ($asset.file -cne $zip.Name -or $zip.Length -ne $asset.size -or $hash -cne $asset.sha256) {
+                throw 'Manifest and package do not match.'
+            }
         }
         $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
         try {
@@ -42,9 +72,15 @@ try {
             } finally { $reader.Dispose() }
         } finally { $archive.Dispose() }
     }
-    $sigPath = Join-Path $Dist 'update.json.sig'
-    if ($VerifyOnly) { $signature = [IO.File]::ReadAllBytes($sigPath) }
-    else { $signature = $rsa.SignData($raw, 'SHA256') }
-    if (-not $rsa.VerifyData($raw, 'SHA256', $signature)) { throw 'Signature verification failed.' }
-    if (-not $VerifyOnly) { [IO.File]::WriteAllBytes($sigPath, $signature) }
+    if (-not $VerifyOnly) {
+        $manifest = @{ version = $version; release_tag = $ReleaseTag; packages = $packages; notes = $notes }
+        $raw = [Text.Encoding]::UTF8.GetBytes(($manifest | ConvertTo-Json -Compress -Depth 5))
+        $signature = $rsa.SignData($raw, 'SHA256')
+        if (-not $rsa.VerifyData($raw, 'SHA256', $signature)) { throw 'Signature verification failed.' }
+        $body = $notes + "`n`n" + $marker + [Convert]::ToBase64String($raw) + ':' +
+                [Convert]::ToBase64String($signature) + ' -->'
+        if ($body.Length -gt 65000) { throw 'Shorten the release notes before signing.' }
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($BodyPath))
+        [IO.File]::WriteAllText($BodyPath, $body, [Text.UTF8Encoding]::new($false))
+    }
 } finally { $rsa.Dispose() }

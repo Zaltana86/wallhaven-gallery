@@ -1,6 +1,6 @@
 """Exercise an already signed portable build in a temporary directory, offline.
 
-Run with the path containing update.json, its signature and the release ZIPs.
+Run with the ZIP directory and the signed release body produced by sign_update.ps1.
 Only the GitHub transport and the initial installed version are simulated.
 """
 import json
@@ -18,17 +18,26 @@ BOOT = """
 import sys
 from pathlib import Path
 sys.path.insert(0, 'wallhaven')
-import wall_serve
+import wall_serve, update_manager
 dist = Path(sys.argv.pop(1))
-wall_serve.UPDATES._stream = lambda url: [(dist / url.split('/')[-1]).read_bytes()]
+feed = Path(sys.argv.pop(1))
+def offline(url):
+    if url == update_manager.LATEST_API:
+        return [feed.read_bytes()]
+    if not url.startswith(update_manager.RELEASES + '/download/'):
+        raise ValueError('unexpected URL')
+    return [(dist / url.split('/')[-1]).read_bytes()]
+wall_serve.UPDATES._stream = offline
 wall_serve.main()
 """
 
 
-def run(dist, root):
-    manifest = json.loads((dist / "update.json").read_bytes())
-    version = manifest["version"]
-    package = dist / manifest["packages"]["portable"]["file"]
+def run(dist, root, body, release_tag=None):
+    version = (Path(__file__).resolve().parents[1] / "tools/version.txt").read_text().strip()
+    tag = release_tag or "wallhaven-gallery-" + ("0.9.0" if version == "0.9.1" else version)
+    feed = root / "github.json"
+    feed.write_text(json.dumps(dict(body=body, draft=False, prerelease=False, tag_name=tag)))
+    package = dist / ("wallhaven-gallery-" + version + "-portable.zip")
     with zipfile.ZipFile(package) as archive:
         archive.extractall(root)
     home = root / package.stem
@@ -72,7 +81,7 @@ def run(dist, root):
             time.sleep(.1)
         raise TimeoutError(phase)
 
-    proc = subprocess.Popen([home / "python/python.exe", "-c", BOOT, dist, "--no-open"], cwd=home)
+    proc = subprocess.Popen([home / "python/python.exe", "-c", BOOT, dist, feed, "--no-open"], cwd=home)
     url = token = None
     try:
         url, token = connect()
@@ -105,4 +114,6 @@ def run(dist, root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="gallery test ") as temp:
-        run(Path(sys.argv[1]).resolve(), Path(temp))
+        notes = Path(sys.argv[2] if len(sys.argv) > 2 else "build/release-body.md")
+        run(Path(sys.argv[1]).resolve(), Path(temp), notes.read_text(encoding="utf-8-sig"),
+            sys.argv[3] if len(sys.argv) > 3 else None)

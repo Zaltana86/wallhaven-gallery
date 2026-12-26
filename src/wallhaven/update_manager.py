@@ -1,4 +1,5 @@
 """Signed, stable-channel gallery updates. No account session or client-supplied URLs."""
+import base64
 import hashlib
 import json
 import os
@@ -15,9 +16,44 @@ import requests
 
 RELEASES = "https://github.com/Zaltana86/wallhaven-gallery/releases"
 LATEST = RELEASES + "/latest"
+LATEST_API = "https://api.github.com/repos/Zaltana86/wallhaven-gallery/releases/latest"
+MARKER = "<!-- wallhaven-update-v1:"
 DAY = 86400
 MAX_MANIFEST = 128 * 1024
 MAX_PACKAGE = 256 * 1024 * 1024
+
+
+def release_tag(manifest):
+    """0.9.1 replaces just the binaries of the existing 0.9.0 release."""
+    version = manifest["version"]
+    version_tuple(version)
+    expected = "wallhaven-gallery-" + version
+    tag = manifest["release_tag"]
+    if tag != expected and (version, tag) != ("0.9.1", "wallhaven-gallery-0.9.0"):
+        raise ValueError("unexpected release tag")
+    return tag
+
+
+def release_metadata(response):
+    """Unpack the opaque signed bytes. Only the installed verifier establishes trust."""
+    data = json.loads(response)
+    if data["draft"] is not False or data["prerelease"] is not False:
+        raise ValueError("not a stable release")
+    body = data["body"]
+    if not isinstance(body, str) or body.count(MARKER) != 1:
+        raise ValueError("expected a single signed update")
+    encoded = body.split(MARKER)[1].strip()
+    if not encoded.endswith(" -->"):
+        raise ValueError("incomplete update")
+    payload, signature = encoded[:-4].split(":")
+    raw = base64.b64decode(payload, validate=True)
+    sig = base64.b64decode(signature, validate=True)
+    if len(raw) > MAX_MANIFEST or not 0 < len(sig) <= 1024:
+        raise ValueError("invalid update size")
+    # Reject tag mismatches before caching, including on the next offline startup.
+    if data["tag_name"] != release_tag(json.loads(raw)):
+        raise ValueError("release tag mismatch")
+    return raw, sig
 
 
 def version_tuple(value):
@@ -211,13 +247,15 @@ class UpdateManager:
         self.asset = None
 
         def fetch():
-            for name, limit in (("update.json", MAX_MANIFEST), ("update.json.sig", 1024)):
-                content = bytearray()
-                for block in self._stream(f"{LATEST}/download/{name}"):
-                    content.extend(block)
-                    if len(content) > limit:
-                        raise ValueError("oversized update metadata")
-                _write(self.work / name, content)
+            content = bytearray()
+            for block in self._stream(LATEST_API):
+                content.extend(block)
+                if len(content) > 512 * 1024:
+                    raise ValueError("oversized release")
+            raw, signature = release_metadata(content)
+            # Private installer cache only. No manifest or signature assets on GitHub.
+            _write(self.work / "update.json", raw)
+            _write(self.work / "update.json.sig", signature)
             self._cached(fresh=True)
 
         self._launch("checking", fetch)
@@ -234,11 +272,18 @@ class UpdateManager:
             raise ValueError("oversized update metadata")
         manifest = json.loads(raw)
         version = manifest["version"]
+        # A manual upgrade can leave the verified 0.9.0 cache in place for one day.
+        # Never use that legacy format as an update source or accept it over the network.
+        if (not fresh and version == "0.9.0" and "release_tag" not in manifest
+                and version_tuple(version) < version_tuple(self.state["current"])):
+            with self.lock:
+                self.state.update(phase="idle")
+            return
         newer = version_tuple(version) > version_tuple(self.state["current"])
         kind = self.state["kind"]
         asset = manifest["packages"][kind]
-        tag = "wallhaven-gallery-" + version
-        expected = tag + ("-portable" if kind == "portable" else "") + ".zip"
+        tag = release_tag(manifest)
+        expected = "wallhaven-gallery-" + version + ("-portable" if kind == "portable" else "") + ".zip"
         if (asset["file"] != expected or type(asset["size"]) is not int or
                 not 0 < asset["size"] <= MAX_PACKAGE or
                 not re.fullmatch("[0-9a-f]{64}", asset["sha256"]) or
@@ -249,6 +294,7 @@ class UpdateManager:
                 self._save(last_check=int(time.time()))
             if newer:
                 self.asset = asset
+                self.tag = tag
                 self.state.update(phase="available", version=version, notes=manifest.get("notes", ""),
                                   size=asset["size"], url=f"{RELEASES}/tag/{tag}")
             else:
@@ -259,7 +305,7 @@ class UpdateManager:
         size = asset["size"]
         if shutil.disk_usage(self.work).free < size * 8:
             raise OSError("insufficient free space")
-        url = f"{RELEASES}/download/wallhaven-gallery-{self.state['version']}/{asset['file']}"
+        url = f"{RELEASES}/download/{self.tag}/{asset['file']}"
         digest = hashlib.sha256()
         with tempfile.NamedTemporaryFile(dir=self.work, delete=False) as f:
             part = Path(f.name)

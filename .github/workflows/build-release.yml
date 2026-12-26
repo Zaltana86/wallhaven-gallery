@@ -69,6 +69,9 @@ jobs:
           VERSION: ${{ steps.rel.outputs.version }}
         run: |
           $expected = "wallhaven-gallery-$($env:VERSION)"
+          if ($env:VERSION -eq '0.9.1') {
+            throw '0.9.1 is a replacement build on the 0.9.0 page. Use build-only mode or see PACKAGING.md.'
+          }
           if ($env:TAG -cne $expected) {
             Write-Error "Tag '$($env:TAG)' does not match tools/version.txt ('$($env:VERSION)' -> expected '$expected')."
             exit 1
@@ -123,7 +126,7 @@ jobs:
             exit 1
           }
 
-      - name: Sign release manifest
+      - name: Sign update metadata in release notes
         if: steps.rel.outputs.publish == 'true'
         env:
           UPDATE_PRIVATE_KEY: ${{ secrets.UPDATE_PRIVATE_KEY }}
@@ -131,16 +134,17 @@ jobs:
 
       - name: Verify signed portable upgrade offline
         if: steps.rel.outputs.publish == 'true'
-        run: .venv\Scripts\python.exe tests\smoke_update.py dist
+        env:
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+        run: |
+          .\tools\sign_update.ps1 -VerifyOnly
+          .venv\Scripts\python.exe tests\smoke_update.py dist
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: wallhaven-gallery-${{ github.run_number }}
-          path: |
-            dist/*.zip
-            dist/update.json
-            dist/update.json.sig
+          path: dist/*.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -157,8 +161,9 @@ jobs:
           $tag = $env:TAG
           $ver = $env:VERSION
           $title = "wallhaven-gallery $ver"
-          $notes = "docs\release-notes\$tag.md"
-          $assets = @("dist\$tag.zip", "dist\$tag-portable.zip", "dist\update.json", "dist\update.json.sig")
+          $notes = "build\release-body.md"
+          if (-not (Test-Path -LiteralPath $notes -PathType Leaf)) { throw "Missing signed release notes" }
+          $assets = @("dist\$tag.zip", "dist\$tag-portable.zip")
 
           $head = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0 -or -not $head) {
@@ -201,18 +206,10 @@ jobs:
             Write-Host "Release $tag already exists -> update assets/title"
             gh release upload $tag @assets --clobber
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            gh release edit $tag --title $title
+            gh release edit $tag --title $title --notes-file $notes
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            if (Test-Path $notes) {
-              gh release edit $tag --notes-file $notes
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
           } else {
-            if (Test-Path $notes) {
-              gh release create $tag @assets --title $title --notes-file $notes --verify-tag
-            } else {
-              gh release create $tag @assets --title $title --generate-notes --verify-tag
-            }
+            gh release create $tag @assets --title $title --notes-file $notes --verify-tag
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           Write-Host "Release ready: https://github.com/$($env:GITHUB_REPOSITORY)/releases/tag/$tag"

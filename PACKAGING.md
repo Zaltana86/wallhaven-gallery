@@ -4,7 +4,7 @@
 
 推送正式版标签之前，先完成一次签名配置。两种分发版都用固定的 GitHub Releases 地址检查更新。
 只有免安装版能自动安装。没有公钥的本地构建仅提供发布页链接，源码运行不会自动联网检查。
-首次使用时，从 0.8.0 或更早的版本手动迁移一次，保留原配置、图库、登录文件和 `wallhaven/app_state.json`。
+0.9.0 及更早版本需要[手动迁移一次](README.zh-CN.md#更新图库)。0.9.1 的两个 ZIP 位于原 0.9.0 页面，旧标签和源码归档保持不变。
 
 ### 首次配置
 
@@ -15,8 +15,8 @@
    **Variables** 下的 `UPDATE_PUBLIC_KEY`，私钥设置为 **Secrets** 下的 `UPDATE_PRIVATE_KEY`。
    仅允许可信维护者修改发布工作流或运行签名步骤。配置缺失或不匹配会阻止正式发布。
 3. 维护 `tools/version.txt` 和 `docs/release-notes/wallhaven-gallery-<版本>.md`。
-   使用新的三段数字版本号。工作流构建两个 ZIP，签名并执行离线升级冒烟测试，再上传
-   两个 ZIP、`update.json` 和二进制签名 `update.json.sig`。仅构建模式不使用私钥。
+   发布新版本时同步 `pyproject.toml` 和 `uv.lock`。工作流构建两个 ZIP，签名并执行离线升级测试，
+   只将两个 ZIP 作为附件上传。GitHub 自动提供的源码归档与发布附件分开管理。仅构建模式不使用私钥。
 
 ### 本机构建与验证
 
@@ -34,8 +34,11 @@
 
 ### 安装与恢复
 
-客户端从固定的 `releases/latest/download/update.json` 获取清单及签名，独立更新器用包内
-`update-public.xml` 验证 RSA-SHA256 签名。稳定版号、包类型和文件名匹配后才按版本下载。
+客户端通过 GitHub API 的 `repos/Zaltana86/wallhaven-gallery/releases/latest` 读取正式版说明。
+`tools/sign_update.ps1` 把清单和签名编码为正文末尾的隐藏 HTML 注释，生成 `build/release-body.md`。
+请勿丢弃该注释。修改双语说明后，请对同批 ZIP 和新版说明重新签名、核验。客户端只在本机
+`.update` 中缓存解码结果，调用独立更新器用 `update-public.xml` 验证 RSA-SHA256 签名。
+签名包含软件版本、发布标签、包类型、文件名、大小和摘要。下载地址由客户端根据已验证的标签和文件名拼接。
 安装器再次检查签名、用户同意的版本、长度与 SHA-256。只处理 `build-info.json` 列出的程序文件，
 同时限制可写路径。新增程序目录或文件类型时同步检查 `tools/updater.cs` 的路径规则。
 
@@ -71,12 +74,13 @@
 
 ## 方案 A+：自带 Python 的免安装版（已实现，推荐对外分发）
 
-产物：`dist/wallhaven-gallery-0.3.1-portable.zip`，**17.0 MB**，解压 42 MB，对方什么都不用装。
+产物为 `dist/wallhaven-gallery-<版本>-portable.zip`。Windows x64 用户无需安装 Python。
 
 ```
-wallhaven-gallery-0.3.1-portable/
+wallhaven-gallery-<版本>-portable/
   python/                精简 CPython 3.10.22 + 预装好的 4 个依赖（42 MB）
-  wallhaven/  danbooru/  代码
+  wallhaven/             图库、下载和更新代码
+  Updater.exe  build-info.json  update-public.xml（配置了公钥时）
   config.json            生效配置：纯 JSON、无注释（用户改这个）
   config.example.json    带 # 注释的参考版（看懂字段用）
   run-wallhaven.cmd  run-login.cmd  run-serve.exe  run-serve.cmd
@@ -142,10 +146,10 @@ venv 激活了就直接 `python`；想用 `uv run python tools\build_dist.py` �
 
 ## 方案 A：便携源码包（轻量版的形态，留着做小分发包）
 
-产物：`dist/wallhaven-gallery-0.3.1.zip`（0.6 MB，大头是说明书 PDF），对方需要自己装 Python 3.10+。
+产物为 `dist/wallhaven-gallery-<版本>.zip`，用户需要安装 Python 3.10+。
 
 ```
-wallhaven-gallery-0.3.1/
+wallhaven-gallery-<版本>/
   Manual-EN.pdf / Manual-ZH.pdf  详细用户手册（带截图）
   LICENSE.txt
   THIRD_PARTY_NOTICES.md
@@ -155,14 +159,13 @@ wallhaven-gallery-0.3.1/
   run-login.cmd                 开真实 Chrome 登录，抓 auth.json / apikey.txt
   run-serve.exe                 无黑窗口打开本地图库（pythonw.exe + wall_serve.py）
   wallhaven/                    wallpaper.py build_index.py reorganize.py wallhaven_login.py common/
-  wallhaven/config.example.json
-  danbooru/fetch.py
-  danbooru/config.example.json
+  config.json  config.example.json
+  Updater.exe  build-info.json  update-public.xml（配置了公钥时）
 ```
 
 - 前提：对方装 Python 3.10+（勾选 Add to PATH）。
 - 打包命令：`python <项目根>\tools\build_dist.py`
-- 升级：改 `build_dist.py` 里的 `VERSION`，重新打包；对方覆盖同名文件即可（配置和图片都在自己的目录里）。
+- 升级请按[手动升级步骤](README.zh-CN.md#更新图库)操作，保留用户自己的配置和图片，轻量版重新运行 `setup.cmd`。
 - 适合：会解压、会双击 bat 的人（大多数非程序员够用）。
 
 **不打包的东西**（脚本里已按名字/后缀排除）：`apikey.txt`、`auth.json`、`.wallhaven_profile/`
@@ -304,70 +307,33 @@ Chrome / Edge `--print-to-pdf` 各出一份 A4 PDF，同时写等价的 `Manual-
 - **中文文件名的坑**：zip 里是 UTF-8 名字，Win10 自带解压 / 7-Zip / Bandizip / WinRAR 都正常；
   很老的解压工具会显示乱码，必要时提醒用户用 7-Zip。
 
-## 发布到 GitHub Release（自动化）
+## 发布到 GitHub Release
+
+### 常规新版本
+
+1. 按[签名配置](#signed-updates)准备版本号、密钥和双语说明。发布前检查版本号、提交、测试和工作区。
+2. 将已验证的提交推送到 `master`，再推送指向该提交的注释标签 `wallhaven-gallery-<版本>`。
+   `.github/workflows/build-release.yml` 校验标签、生成中英文手册和两个 ZIP、签名、验签并执行整包升级测试。
+3. 在 GitHub 核对正式版标签、两个 ZIP 及说明。使用下载的 ZIP、原始 Release 正文和受信任公钥验证签名与摘要。
+   若同版本重传，已安装相同版本的用户不会收到更新。
+
+手动运行 **Actions → Build & Release → Run workflow** 时，默认勾选发布。仅测试构建请取消勾选，
+随后从 Artifacts 下载两个 ZIP。手动发布时标签留空则按所选分支的版本生成，填写已有标签时按该标签检出。
+不要重跑旧版发布工作流覆盖替换包。
+
+### 0.9.1 替换包
+
+0.9.1 只沿用 `wallhaven-gallery-0.9.0` 页面，不另建标签或 Release。双语说明源为
+`docs/release-notes/wallhaven-gallery-0.9.1.md`。签名时用 `./tools/sign_update.ps1 -ReleaseTag wallhaven-gallery-0.9.0`。
+在仅设置了可信公钥的环境执行以下验证。
 
 ```powershell
-uv run python tools\build_dist.py      # 打包，产物在 dist/wallhaven-gallery-<ver>*.zip
-uv run python tools\release.py         # 打 tag（缺就补）→ 建/更新 release → 传附件
-uv run python tools\release.py --dry-run   # 只看它要做什么，不动远端
+./tools/sign_update.ps1 -VerifyOnly -ReleaseTag wallhaven-gallery-0.9.0
+.venv/Scripts/python.exe tests/smoke_update.py dist build/release-body.md wallhaven-gallery-0.9.0
 ```
 
-- **版本号仍然只改一处**：`tools/version.txt`。`release.py` 用 `wallhaven-gallery-<ver>` 当 tag，
-  附件从 `dist/` 里按前缀自动找，不用手填文件名。
-- **仓库名从 `git remote get-url origin` 推导**：以后改仓库名只改 remote，`release.py` 里不写死
-  owner/repo（`DEFAULT_REPO` 只是拿不到 remote 时的兜底）。
-- **正文**：放 `docs/release-notes/<tag>.md`（英文在上、中文 `<details>` 折叠，见模板
-  `docs/release-notes/wallhaven-gallery-0.5.1.md`）；没有这个文件时用
-  「上一个 tag 到 HEAD 的提交列表」自动拼一段。
-- **凭据**：脚本用 `git credential fill` 取 github.com 的 token——就是 `git push` 用的那一份，
-  不读环境变量、不写盘、不回显。classic PAT 需要 `repo`；fine-grained 需要
-  Contents 读写 + Metadata 只读。
-- **幂等**：tag 已存在就跳过、release 已存在就 PATCH 正文、附件同名就跳过，
-  所以发版到一半失败，重跑一遍即可。
-
-### GitHub Actions 自动打包 / 发版
-
-工作流：`.github/workflows/build-release.yml`，跑在 `windows-latest` 上。
-
-**两种用法**
-
-1. **打 tag = 自动发版**（主用法）：改 `tools/version.txt` → 提交推送 → 打 tag 并推送：
-
-   ```powershell
-   git add tools/version.txt docs/release-notes/wallhaven-gallery-<ver>.md
-   git commit -m "release <ver>"
-   git push
-   git tag -a wallhaven-gallery-<ver> -m "wallhaven-gallery <ver>"
-   git push origin wallhaven-gallery-<ver>
-   ```
-
-   Actions 自动：装 uv + Python 3.10 → `uv venv` + 装依赖 → `tools/build_dist.py`
-   （会现生成中英说明书 PDF）→ 校验 `tools/version.txt` 与 tag 一致 → `gh release create`
-   建 Release 并上传两个 zip（Release 已存在时改为 `gh release upload --clobber` + 更新标题/正文）。
-   正文仍取 `docs/release-notes/<tag>.md`，没有这个文件就 `--generate-notes`。
-   用的 `GITHUB_TOKEN`（workflow 里 `permissions: contents: write`），**不用配任何 secret**。
-
-2. **手动运行（也能直接发版）**：Actions → Build & Release → Run workflow，有两个输入：
-
-   - `release`：勾选（默认）= 打包完自动发 Release；取消 = 只打包，zip 在运行页面下方
-     Artifacts 里下载（保留 7 天）。
-   - `tag`：留空 = 用当前分支的代码，tag 自动取 `wallhaven-gallery-<tools/version.txt>`；
-     远端没有这个 tag 时自动在当前提交上创建并推送，已有就校验它必须指向同一提交。
-     填已有 tag（如 `wallhaven-gallery-0.5.4`）= 检出那个 tag 的代码重新打包，并更新它的 Release。
-
-   「Use workflow from」选的是跑哪个分支上的 workflow 文件；要发布哪份代码看 `tag`
-   （留空 = 当前分支）。
-
-**注意**
-
-- tag 推送、手动 Run workflow 都会触发；发布时 tag 必须和这次检出的 `version.txt` 一致。
-- 手动触发会自己创建 tag（用 GITHUB_TOKEN，不会再触发本 workflow，不会循环）。
-- 想重新发同一个版本：不要删/重打 tag，直接 Actions 里重跑（或本地 `tools/release.py`），
-  已有 Release 会被更新而不是新建。
-- `tools/build_dist.py` 自动调用 `tools/build_manual.py` 生成 PDF，CI 上依赖 Edge headless；
-  工作流里有一步校验四个说明书文件，缺 PDF 会失败，避免发出缺说明书的包。
-- Release 用 `gh` CLI（runner 自带），和本地 `tools/release.py` 的 tag 命名、正文、标题一致。
-
+`tools/release.py --dry-run` 可以预览本地补发，`--notes` 指向已签名正文。脚本核验同名附件后跳过相同文件，
+不自动移除任何旧附件。替换时先上传并核对新 ZIP，再更新说明，验证客户端读取和下载，最后按授权移除指定旧附件。
 
 ## 分级（purity）目录层与老图重分桶
 

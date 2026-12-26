@@ -3,8 +3,7 @@
     python tools/build_manual.py     # 写 _manual-{en,zh}.html 和 Manual-{EN,ZH}.md
     # 再用 Chrome 各打印一份 PDF：Manual-EN.pdf / Manual-ZH.pdf
 
-刻意写得短：只讲「下载 / 参数 / 登录 / 常见问题」。
-页面上的按钮、面板这些一看就懂的东西不写进说明书。
+面向新用户和已有图库的用户，分别说明首次运行、手动迁移、后续更新和恢复。
 图片按 1000px 宽转 JPEG 再内嵌 base64，离线可渲染。
 
 两条原则：
@@ -47,7 +46,7 @@ CSS = """
          line-height: 1.62; color: #1c1c1c; margin: 0; }
   h1 { font-size: 20pt; margin: 0 0 2px; }
   .sub { color: #666; font-size: 9.5pt; margin-bottom: 14px; }
-  h3 { font-size: 11pt; margin: 13px 0 5px; color: #1c3f66; }
+  h3 { page-break-after: avoid; font-size: 11pt; margin: 13px 0 5px; color: #1c3f66; }
   h2 { font-size: 13pt; margin: 18px 0 7px; padding: 3px 0 3px 9px;
        border-left: 4px solid #2b6cb0; background: #f4f8fd; page-break-after: avoid; }
   p { margin: 6px 0; }
@@ -72,6 +71,8 @@ CSS = """
   .cap { color: #777; font-size: 9pt; text-align: center; margin-bottom: 8px; }
   .small { font-size: 9pt; color: #666; }
   .pb { page-break-before: always; }
+  a { color: #1c548b; }
+  .note, .warn, tr, li { break-inside: avoid; }
 """
 
 HEAD = """<!doctype html>
@@ -89,27 +90,35 @@ BODY_EN = r"""<h1>wallhaven-gallery User Guide</h1>
 <div class="sub">Version {VER} · Windows 10 / 11 (64-bit)</div>
 
 <div class="lead">
-After extraction, open <b>run-serve.exe</b> to configure downloads and browse your gallery.
+For a new gallery, start below. If you have an older version, read <b>Updating your gallery</b> before copying files.
 </div>
 
 <h2>1. Getting started</h2>
 <ol>
-  <li>Extract the zip to a short folder with an ASCII-only path, for example a folder named <code>wallhaven</code>.
-      Avoid spaces, non-ASCII characters, the Desktop and <code>Program Files</code>;
-      the app needs write access to its own folder.</li>
+  <li>Choose one ZIP from <a href="https://github.com/Zaltana86/wallhaven-gallery/releases/latest">GitHub Releases</a>. The <b>-portable.zip</b> build includes Python. Extract the entire archive into a writable folder.</li>
   <li>Open run-serve.exe. Check the proxy and download folder in Settings. Sign in through the account panel if needed.</li>
   <li>In Downloads, enter a query or choose Browse tags. Try five SFW images per group. Click Start download. To reuse these choices, click Save filters.</li>
   <li>Browse, pause or stop during a download. Stopping or closing the window keeps completed files. Return to the default library after indexing. Restart after changing folders. Existing files stay in place.</li>
 </ol>
-<p>Open Settings → About &amp; updates to check for releases or turn off daily startup checks. Save changes and finish downloads and scans first. In a portable release, click Update now and wait for the gallery to restart. Slim builds link to the release page. After an interruption, reopen run-serve.exe and keep the .update folder.</p>
-<p class="small">The folder also contains <code>run-serve.cmd</code>. It is kept for old shortcuts
-and simply forwards to <code>run-serve.exe</code>. Starting from <code>run-serve.exe</code>
-directly avoids the brief console window that any <code>.cmd</code> file shows.</p>
-<p class="small">Slim package only: install Python 3.10 or newer, double-click
-<code>setup.cmd</code> once, then use the same steps.</p>
+<p class="small">Slim build only · Install Python 3.10 or later, then double-click <code>setup.cmd</code> before opening the gallery.</p>
 
 <img src="{SHOT_UI}" alt="Gallery window">
 <div class="cap">The gallery: filter controls at the top, thumbnails below. Click any image to view it full screen.</div>
+
+<h2 class="pb">Updating your gallery</h2>
+<h3>Manual upgrade for 0.9.0 and earlier, and all slim builds</h3>
+<ol>
+  <li>Close the gallery and download scripts. Back up the original app folder, including pictures, settings and <code>wallhaven/app_state.json</code> (favorites, slideshow and local libraries).</li>
+  <li>Download the same build type and extract it to a separate folder. Locate the new <code>run-serve.exe</code>. <b>Skip the new config.json.</b> Copy the other files and folders from that directory into the original app folder and merge matching folders. Keep your sign-in files and download history.</li>
+  <li>For slim builds, run <code>setup.cmd</code> again. Open the original folder’s <code>run-serve.exe</code>. Confirm the version under <b>Settings → About &amp; updates</b>. Check your favorites and <b>Settings → Storage → Download folder</b>.</li>
+</ol>
+<h3>One-click updates for official portable builds from 0.9.1 onward</h3>
+<ol>
+  <li>Open <b>Settings → About &amp; updates</b>. By default, the gallery checks GitHub on startup at most once every 24 hours. Turn this off here or use <b>Check for updates</b> to show a skipped version again.</li>
+  <li>Save your settings and select <b>Update now</b>. You can cancel during the download. After verification and installation the gallery restarts. Confirm the new version in the same panel.</li>
+  <li>If you see <b>Ready to install</b>, close other gallery windows and wait for sign-in and scans to finish. Complete or stop all downloads, including paused jobs. Then select <b>Install &amp; restart</b>.</li>
+</ol>
+<div class="note"><b>Interrupted install?</b> Keep the original folder and its <code>.update</code> directory intact. Reopen <code>run-serve.exe</code> to attempt recovery. If verification fails, retry later or download the ZIP from GitHub Releases.</div>
 
 <h2>2. Getting an API key</h2>
 <p>wallhaven requires a signed-in account for NSFW content. The downloader uses an API key,
@@ -258,9 +267,7 @@ Closing the gallery window exits the viewer started by <code>run-serve.exe</code
 <table>
 <tr><th>Problem</th><th>What to do</th></tr>
 <tr><td>A .cmd window flashes and closes immediately</td>
-    <td>The path may contain non-ASCII characters or spaces, or security software blocked it.
-        Move the whole folder to a short ASCII path (for example a folder named <code>wallhaven</code>) and add it to
-        your antivirus exclusions.</td></tr>
+    <td>Open <code>run-serve.exe</code> directly. Check that the archive was fully extracted, the folder is writable and Windows Security has no relevant alerts.</td></tr>
 <tr><td>No NSFW images</td>
     <td>Check that NSFW is enabled for your account and run <code>run-login.cmd</code> again,
         or check <code>apikey.txt</code> by hand.</td></tr>
@@ -286,12 +293,11 @@ Closing the gallery window exits the viewer started by <code>run-serve.exe</code
         missing compiler, check that this system file is present and not blocked by security
         software, then reopen the gallery.</td></tr>
 <tr><td>Antivirus warning</td>
-    <td>The program launches Chrome and changes the desktop wallpaper through Windows.
-        Add the whole folder to your antivirus exclusions.</td></tr>
+    <td>Pause installation and review the download source and alert. Leave the file unopened if you cannot verify it.</td></tr>
 </table>
 
 <h2>7. Uninstalling</h2>
-<p>Delete the whole folder. The program does not create an uninstall entry or install a service.</p>
+<p>Close the app. Back up your pictures, settings and wallhaven/app_state.json outside the app folder. Verify your backup before deleting the app folder.</p>
 """
 
 # ============================================================
@@ -302,26 +308,35 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 <div class="sub">版本 {VER} · Windows 10 / 11（64 位）</div>
 
 <div class="lead">
-解压后双击 <b>run-serve.exe</b>，即可配置、下载和浏览壁纸。
+首次使用请从下方第一步开始。已有图库请先看<b>「更新图库」</b>，避免覆盖原有配置。
 </div>
 
 <h2>一、开始使用</h2>
 <ol>
-  <li>把压缩包解压到一个简短的纯英文路径，例如名为 <code>wallhaven</code> 的文件夹。路径中尽量不要有中文和空格，
-      也不要放在桌面或 <code>Program Files</code> 下，程序需要写入自己所在的文件夹。</li>
+  <li>从<a href="https://github.com/Zaltana86/wallhaven-gallery/releases/latest">官方发布页</a>选一个 ZIP。推荐文件名以 <b>-portable.zip</b> 结尾的免安装版，内置 Python。完整解压到有写入权限的文件夹。</li>
   <li>双击 run-serve.exe，在「设置」中检查代理和存储目录。需要登录时，在账号页打开浏览器登录。</li>
   <li>进入「下载中心」，填写关键词或点「浏览标签」，先选全年龄、每组 5 张，点击「开始下载」。要下次沿用这些条件，可点「保存配置」。</li>
   <li>下载时可以继续看图、暂停或停止。停止或关闭窗口后已下载的文件会保留。索引生成后回到默认图库查看。更改下载目录需保存并重启，原图不会搬迁。</li>
 </ol>
-<p>在「设置 → 关于与更新」查看新版或关闭每日启动检查。先保存设置，等下载和扫描结束。免安装正式版点「立即更新」后等待图库重启，轻量版请前往发布页下载。安装中断时保留 .update 目录并重新打开 run-serve.exe。</p>
-<p class="small">目录中的 <code>run-serve.cmd</code> 是为旧快捷方式保留的兼容入口，它只是转去调用
-<code>run-serve.exe</code>。直接双击 <code>run-serve.exe</code> 不会出现 <code>.cmd</code> 文件启动时
-短暂闪现的控制台窗口。</p>
-<p class="small">轻量版不包含 Python 运行时：请先安装 Python 3.10 或更高版本，双击一次
-<code>setup.cmd</code>，然后按上面的步骤使用。</p>
+<p class="small">仅轻量版需要先安装 Python 3.10 或更高版本，并在首次打开图库前双击 <code>setup.cmd</code>。</p>
 
 <img src="{SHOT_UI}" alt="图库窗口">
 <div class="cap">图库界面：上方是筛选和翻页控件，下方是缩略图。点击缩略图可以全屏查看。</div>
+
+<h2 class="pb">更新图库</h2>
+<h3>0.9.0 及更早版本需手动升级一次，轻量版每次均需手动升级</h3>
+<ol>
+  <li>关闭图库窗口和下载脚本。备份原程序目录，尤其是图片、配置和 <code>wallhaven/app_state.json</code>（收藏、轮放库和本地图库列表）。</li>
+  <li>下载同类型的新包，先解压到其他文件夹。找到新版 <code>run-serve.exe</code> 所在目录，<b>跳过新版 config.json</b>，把其余文件复制到原程序目录，合并同名文件夹。保留原有登录文件和下载记录。</li>
+  <li>轻量版先重新运行 <code>setup.cmd</code>。双击原目录的 <code>run-serve.exe</code>，在「设置 → 关于与更新」确认版本，再核对收藏和「设置 → 存储设置 → 下载目录」。</li>
+</ol>
+<h3>从 0.9.1 起，免安装正式版可以一键更新</h3>
+<ol>
+  <li>打开「设置 → 关于与更新」。默认在启动时检查 GitHub，每 24 小时最多一次。可以在这里关闭自动检查，或点「检查更新」重新查看已跳过的版本。</li>
+  <li>先保存设置，再点「立即更新」。下载期间可以取消。验证并安装成功后，图库会自动重启。回到同一页面核对新版本号。</li>
+  <li>若显示「更新已就绪」，请关闭其他图库窗口，等登录和扫描结束，完成或停止下载（含已暂停的任务），再点「安装并重启」。</li>
+</ol>
+<div class="note"><b>安装中断时</b>，请保留原目录及其中的 <code>.update</code> 文件夹，重新双击 <code>run-serve.exe</code> 尝试恢复。验证失败时，请稍后重试或从官方发布页重新下载。</div>
 
 <h2>二、取得 API Key</h2>
 <p>wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key，程序会把它保存在
@@ -429,8 +444,7 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 <table>
 <tr><th>现象</th><th>处理方法</th></tr>
 <tr><td>双击 .cmd 后窗口一闪就消失</td>
-    <td>路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到简短的纯英文、无空格路径
-        （例如名为 <code>wallhaven</code> 的文件夹），并把该目录加入安全软件的白名单。</td></tr>
+    <td>看图请双击 <code>run-serve.exe</code>。确认已完整解压、目录可写，并查看 Windows 安全中心的保护历史记录。</td></tr>
 <tr><td>下载不到 NSFW 图片</td>
     <td>确认账号已开启 NSFW，并重新运行 <code>run-login.cmd</code>；也可以手动检查
         <code>apikey.txt</code>。</td></tr>
@@ -446,11 +460,11 @@ BODY_ZH = r"""<h1>wallhaven-gallery 使用说明</h1>
 <tr><td>轮放提示启动失败</td>
     <td>先确认轮放库里有图片，且原文件仍在原位置。桌面轮放助手由 Windows 自带的 .NET Framework C# 编译器（<code>%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe</code>）在点击时编译。如果提示找不到编译器，检查这个系统文件是否还在、是否被杀毒软件拦截，然后重新打开图库。</td></tr>
 <tr><td>杀毒软件提示风险</td>
-    <td>程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。</td></tr>
+    <td>暂停安装，核对下载来源和告警详情。无法确认文件安全时请勿运行。</td></tr>
 </table>
 
 <h2>七、卸载</h2>
-<p>直接删除整个文件夹。程序不会写入卸载项，也不会安装服务。</p>
+<p>关闭程序。把需要保留的图片、配置和 wallhaven/app_state.json 备份到程序目录以外的位置，确认备份可用后再删除程序目录。</p>
 """
 
 
@@ -462,25 +476,32 @@ MD_EN = r"""# wallhaven-gallery User Guide
 
 > Version {VER} · Windows 10 / 11 (64-bit)
 
-Open `run-serve.exe` to configure downloads and browse your gallery.
+For a new gallery, start below. If you have an older version, read **Updating your gallery** before copying files.
 
 ## 1. Getting started
 
-1. Extract the zip to a short folder with an ASCII-only path, for example a folder named `wallhaven`. Avoid spaces,
-   non-ASCII characters, the Desktop and `Program Files`; the app needs write access to its
-   own folder.
+1. Choose one ZIP from [GitHub Releases](https://github.com/Zaltana86/wallhaven-gallery/releases/latest). The **-portable.zip** build includes Python. Extract the entire archive into a writable folder.
 2. Open run-serve.exe. Check the proxy and download folder in Settings. Sign in through the account panel if needed.
 3. In Downloads, enter a query or choose Browse tags. Try five SFW images per group. Click Start download. To reuse these choices, click Save filters.
 4. Browse, pause or stop during a download. Stopping or closing the window keeps completed files. Return to the default library after indexing. Restart after changing folders. Existing files stay in place.
 
-Open Settings → About & updates to check for releases or turn off daily startup checks. Save changes and finish downloads and scans first. In a portable release, click Update now and wait for the gallery to restart. Slim builds link to the release page. After an interruption, reopen run-serve.exe and keep the .update folder.
+**Slim build only** · Install Python 3.10 or later, then double-click `setup.cmd` before opening the gallery.
 
-The folder also contains `run-serve.cmd`. It is kept for old shortcuts and simply forwards to
-`run-serve.exe`. Starting from `run-serve.exe` directly avoids the brief console window that
-any `.cmd` file shows.
+### Updating your gallery
 
-Slim package only: install Python 3.10 or newer, double-click `setup.cmd` once, then use the
-same steps.
+**Manual upgrade for 0.9.0 and earlier, and all slim builds**
+
+1. Close the gallery and download scripts. Back up the original app folder, including pictures, settings and `wallhaven/app_state.json` (favorites, slideshow and local libraries).
+2. Download the same build type and extract it to a separate folder. Locate the new `run-serve.exe`. **Skip the new config.json.** Copy the other files and folders from that directory into the original app folder and merge matching folders. Keep your sign-in files and download history.
+3. For slim builds, run `setup.cmd` again. Open the original folder’s `run-serve.exe`. Confirm the version under **Settings → About & updates**. Check your favorites and **Settings → Storage → Download folder**.
+
+**One-click updates for official portable builds from 0.9.1 onward**
+
+1. Open **Settings → About & updates**. By default, the gallery checks GitHub on startup at most once every 24 hours. Turn this off here or use **Check for updates** to show a skipped version again.
+2. Save your settings and select **Update now**. You can cancel during the download. After verification and installation the gallery restarts. Confirm the new version in the same panel.
+3. If you see **Ready to install**, close other gallery windows and wait for sign-in and scans to finish. Complete or stop all downloads, including paused jobs. Then select **Install & restart**.
+
+**Interrupted install?** Keep the original folder and its `.update` directory intact. Reopen `run-serve.exe` to attempt recovery. If verification fails, retry later or download the ZIP from GitHub Releases.
 
 ## 2. Getting an API key
 
@@ -603,38 +624,50 @@ The button below the full-screen image sets the current image as your desktop wa
 
 | Problem | What to do |
 |---|---|
-| A .cmd window flashes and closes immediately | The path may contain non-ASCII characters or spaces, or security software blocked it. Move the whole folder to a short ASCII path (for example a folder named `wallhaven`) and add it to your antivirus exclusions. |
+| A .cmd window flashes and closes immediately | Open `run-serve.exe` directly. Check that the archive was fully extracted, the folder is writable and Windows Security has no relevant alerts. |
 | No NSFW images | Check that NSFW is enabled for your account and run `run-login.cmd` again, or check `apikey.txt` by hand. |
 | HTTP 429 | You are being rate-limited. Wait 10–30 minutes and increase `sleep` in `config.json`. Already-downloaded images are not fetched again. |
 | Broken thumbnails or an empty gallery | Keep the folder structure intact and double-click `run-serve.exe` again. It rebuilds the index and any missing thumbnails. |
 | Adding a local library says `not found` | The gallery window may still be connected to an older background process. Close all gallery windows, reopen `run-serve.exe`, then refresh the window before adding the folder. Paste the path from Explorer's address bar so every character and separator is exact. |
 | A local folder is listed as missing or shows no images | Check the folder spelling and drive letter first. Only existing folders with `.jpg/.jpeg/.png/.bmp` files are shown. After adding or removing pictures inside a working local folder, open **▦ Local library** and choose **Rescan**. |
 | Slideshow fails to start | Make sure the slideshow library has images whose original files still exist. The desktop helper is compiled on demand by the .NET Framework compiler bundled with Windows (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). If the error names a missing compiler, check that this system file is present and not blocked by security software, then reopen the gallery. |
-| Antivirus warning | The program launches Chrome and changes the desktop wallpaper through Windows. Add the whole folder to your antivirus exclusions. |
+| Antivirus warning | Pause installation and review the download source and alert. Leave the file unopened if you cannot verify it. |
 
 ## 7. Uninstalling
 
-Delete the whole folder. The program does not create an uninstall entry or install a service.
+Close the app. Back up your pictures, settings and wallhaven/app_state.json outside the app folder. Verify your backup before deleting the app folder.
 """
 
 MD_ZH = r"""# wallhaven-gallery 使用说明
 
 > 版本 {VER} · Windows 10 / 11（64 位）
 
-解压后双击 `run-serve.exe`，即可配置、下载和浏览壁纸。
+首次使用请从下方第一步开始。已有图库请先看**「更新图库」**，避免覆盖原有配置。
 
 ## 一、开始使用
 
-1. 把压缩包解压到一个简短的纯英文路径，例如名为 `wallhaven` 的文件夹。路径中尽量不要有中文和空格，也不要放在桌面或 `Program Files` 下，程序需要写入自己所在的文件夹。
+1. 从[官方发布页](https://github.com/Zaltana86/wallhaven-gallery/releases/latest)选一个 ZIP。推荐文件名以 **-portable.zip** 结尾的免安装版，内置 Python。完整解压到有写入权限的文件夹。
 2. 双击 run-serve.exe，在「设置」中检查代理和存储目录。需要登录时，在账号页打开浏览器登录。
 3. 进入「下载中心」，填写关键词或点「浏览标签」，先选全年龄、每组 5 张，点击「开始下载」。要下次沿用这些条件，可点「保存配置」。
 4. 下载时可以继续看图、暂停或停止。停止或关闭窗口后已下载的文件会保留。索引生成后回到默认图库查看。更改下载目录需保存并重启，原图不会搬迁。
 
-在「设置 → 关于与更新」查看新版或关闭每日启动检查。先保存设置，等下载和扫描结束。免安装正式版点「立即更新」后等待图库重启，轻量版请前往发布页下载。安装中断时保留 .update 目录并重新打开 run-serve.exe。
+仅轻量版需要先安装 Python 3.10 或更高版本，并在首次打开图库前双击 `setup.cmd`。
 
-目录中的 `run-serve.cmd` 是为旧快捷方式保留的兼容入口，它只是转去调用 `run-serve.exe`。直接双击 `run-serve.exe` 不会出现 `.cmd` 文件启动时短暂闪现的控制台窗口。
+### 更新图库
 
-轻量版不包含 Python 运行时：请先安装 Python 3.10 或更高版本，双击一次 `setup.cmd`，然后按上面的步骤使用。
+**0.9.0 及更早版本需手动升级一次，轻量版每次均需手动升级**
+
+1. 关闭图库窗口和下载脚本。备份原程序目录，尤其是图片、配置和 `wallhaven/app_state.json`（收藏、轮放库和本地图库列表）。
+2. 下载同类型的新包，先解压到其他文件夹。找到新版 `run-serve.exe` 所在目录，**跳过新版 config.json**，把其余文件复制到原程序目录，合并同名文件夹。保留原有登录文件和下载记录。
+3. 轻量版先重新运行 `setup.cmd`。双击原目录的 `run-serve.exe`，在「设置 → 关于与更新」确认版本，再核对收藏和「设置 → 存储设置 → 下载目录」。
+
+**从 0.9.1 起，免安装正式版可以一键更新**
+
+1. 打开「设置 → 关于与更新」。默认在启动时检查 GitHub，每 24 小时最多一次。可以在这里关闭自动检查，或点「检查更新」重新查看已跳过的版本。
+2. 先保存设置，再点「立即更新」。下载期间可以取消。验证并安装成功后，图库会自动重启。回到同一页面核对新版本号。
+3. 若显示「更新已就绪」，请关闭其他图库窗口，等登录和扫描结束，完成或停止下载（含已暂停的任务），再点「安装并重启」。
+
+**安装中断时**，请保留原目录及其中的 `.update` 文件夹，重新双击 `run-serve.exe` 尝试恢复。验证失败时，请稍后重试或从官方发布页重新下载。
 
 ## 二、取得 API Key
 
@@ -738,18 +771,18 @@ wallhaven 的 NSFW 内容需要登录后才能获取。下载器使用 API Key�
 
 | 现象 | 处理方法 |
 |---|---|
-| 双击 .cmd 后窗口一闪就消失 | 路径中可能有中文或空格，也可能被安全软件拦截。请把整个文件夹移到简短的纯英文、无空格路径（例如名为 `wallhaven` 的文件夹），并把该目录加入安全软件的白名单。 |
+| 双击 .cmd 后窗口一闪就消失 | 看图请双击 `run-serve.exe`。确认已完整解压、目录可写，并查看 Windows 安全中心的保护历史记录。 |
 | 下载不到 NSFW 图片 | 确认账号已开启 NSFW，并重新运行 `run-login.cmd`；也可以手动检查 `apikey.txt`。 |
 | 提示 HTTP 429 | 请求过于频繁，请等待 10–30 分钟，并把 `config.json` 中的 `sleep` 调大。已经下载过的文件不会重复下载。 |
 | 缩略图无法显示或图库空白 | 保持文件夹结构完整，重新双击 `run-serve.exe`。程序会重建索引并补齐缺失的缩略图。 |
 | 添加本地图库时提示 `not found` | 图库窗口可能还连着旧版后台进程。请关闭所有图库窗口，重新双击 `run-serve.exe`，刷新窗口后再添加文件夹。路径建议直接从资源管理器地址栏复制，确保每个字和分隔符都准确。 |
 | 本地图库显示“文件夹不存在”或一张图都没有 | 先核对文件夹名称、盘符和连字符是否与磁盘一致。只显示真实存在的文件夹及其中的 `.jpg/.jpeg/.png/.bmp` 图片。在已添加的本地文件夹里增删图片后，打开 **▦ 本地图库** 点 **重新扫描**。 |
 | 轮放提示启动失败 | 先确认轮放库里有图片，且原文件仍在原位置。桌面轮放助手由 Windows 自带的 .NET Framework C# 编译器（`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`）在点击时编译。如果提示找不到编译器，检查这个系统文件是否还在、是否被杀毒软件拦截，然后重新打开图库。 |
-| 杀毒软件提示风险 | 程序会启动 Chrome，并通过 Windows 设置桌面壁纸。把整个文件夹加入杀毒软件的信任列表即可。 |
+| 杀毒软件提示风险 | 暂停安装，核对下载来源和告警详情。无法确认文件安全时请勿运行。 |
 
 ## 七、卸载
 
-直接删除整个文件夹。程序不会写入卸载项，也不会安装服务。
+关闭程序。把需要保留的图片、配置和 wallhaven/app_state.json 备份到程序目录以外的位置，确认备份可用后再删除程序目录。
 """
 
 
